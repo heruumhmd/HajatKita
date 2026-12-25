@@ -96,7 +96,7 @@ export function PartnerBanner() {
             <CuteAvatarBadge
               cardId={
                 effectivePartner?.avatarCardId ||
-                (currentUser?.role === "GROOM" ? "cat-princess" : "cat-prince")
+                (currentUser?.role === "BRIDE" ? "cat-prince" : "cat-princess")
               }
               size="sm"
             />

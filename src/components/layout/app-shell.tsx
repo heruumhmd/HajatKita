@@ -59,7 +59,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         return;
       }
       event.preventDefault();
-      toggleDesktopCollapse();
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        setIsMobileSidebarOpen((prev) => !prev);
+      } else {
+        toggleDesktopCollapse();
+      }
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);

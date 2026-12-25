@@ -143,6 +143,26 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
         activeDialog.resolve(
           activeDialog.kind === "confirm" ? false : activeDialog.kind === "prompt" ? null : true
         );
+        return;
+      }
+
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -204,7 +224,11 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               onMouseEnter={() => pausedIdsRef.current.add(toast.id)}
               onMouseLeave={() => {
                 pausedIdsRef.current.delete(toast.id);
-                window.setTimeout(() => dismissToast(toast.id), 1800);
+                window.setTimeout(() => {
+                  if (!pausedIdsRef.current.has(toast.id)) {
+                    dismissToast(toast.id);
+                  }
+                }, 1800);
               }}
               className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-3.5 py-3 shadow-editorial-md animate-fade-in ${style.container}`}
             >

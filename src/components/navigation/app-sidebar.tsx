@@ -261,7 +261,7 @@ export function AppSidebar({
           <CuteAvatarBadge
             cardId={
               effectivePartner?.avatarCardId ||
-              (currentUser?.role === "GROOM" ? "cat-princess" : "cat-prince")
+              (currentUser?.role === "BRIDE" ? "cat-prince" : "cat-princess")
             }
             size="xs"
           />
@@ -323,7 +323,7 @@ export function AppSidebar({
           <CuteAvatarBadge
             cardId={
               effectivePartner?.avatarCardId ||
-              (currentUser?.role === "GROOM" ? "cat-princess" : "cat-prince")
+              (currentUser?.role === "BRIDE" ? "cat-prince" : "cat-princess")
             }
             size="xs"
           />
@@ -377,8 +377,11 @@ export function AppSidebar({
       <aside
         data-nav-chrome="mobile-drawer"
         aria-label="Menu navigasi lengkap"
+        aria-hidden={!isMobileOpen}
         className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] bg-white border-r border-[#E6DFD3] flex flex-col transition-transform duration-200 ease-out lg:hidden ${
-          isMobileOpen ? "translate-x-0 shadow-editorial-lg" : "-translate-x-full pointer-events-none"
+          isMobileOpen
+            ? "translate-x-0 visible shadow-editorial-lg"
+            : "-translate-x-full invisible pointer-events-none"
         }`}
       >
         <div className="h-14 px-4 border-b border-[#E6DFD3] flex items-center justify-between gap-2 shrink-0">

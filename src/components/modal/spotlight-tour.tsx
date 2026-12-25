@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId } from "react";
 import { usePathname } from "next/navigation";
 import {
   ArrowRight,
@@ -631,6 +631,7 @@ const accountTourSteps: TourStep[] = [
 
 export function SpotlightTour() {
   const pathname = usePathname();
+  const tourTitleId = useId();
   const { isTourOpen, setIsTourOpen } = useWedding();
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
@@ -675,34 +676,89 @@ export function SpotlightTour() {
     setCurrentStepIndex(0);
   }, [pathname, isTourOpen]);
 
-  // Update spotlight bounding rect when step changes or window resizes
+  // Scroll target into view once per step, and only re-measure on scroll/resize
   useEffect(() => {
     if (!isTourOpen || !step) return;
 
-    const updatePosition = () => {
+    const measureTarget = () => {
       const el = document.querySelector(step.target);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        setTimeout(() => {
-          const rect = el.getBoundingClientRect();
-          setTargetRect(rect);
-        }, 250);
-      } else {
-        setTargetRect(null);
-      }
+      setTargetRect(el ? el.getBoundingClientRect() : null);
     };
 
-    updatePosition();
-    const handleScrollResize = () => updatePosition();
+    const el = document.querySelector(step.target);
+    let settleTimer: number | null = null;
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      measureTarget();
+      settleTimer = window.setTimeout(measureTarget, 260);
+    } else {
+      setTargetRect(null);
+    }
+
+    let rafId: number | null = null;
+    const handleScrollResize = () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(measureTarget);
+    };
     window.addEventListener("resize", handleScrollResize);
     window.addEventListener("scroll", handleScrollResize, { passive: true });
     return () => {
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleScrollResize);
       window.removeEventListener("scroll", handleScrollResize);
     };
   }, [isTourOpen, currentStepIndex, step]);
 
+  // Keyboard navigation while tour is open
+  useEffect(() => {
+    if (!isTourOpen || !step) return;
+
+    const persistSeen = () => {
+      try {
+        localStorage.setItem(`HAJAT_TOUR_SEEN_${pathname}`, "true");
+        localStorage.setItem(`HAJAT_SPOTLIGHT_TOUR_${pathname}`, "true");
+      } catch (e) {
+        logger.warn("Could not persist tour completion state", e);
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsTourOpen(false);
+        setCurrentStepIndex(0);
+        persistSeen();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        if (currentStepIndex < steps.length - 1) {
+          setCurrentStepIndex((prev) => prev + 1);
+        } else {
+          setIsTourOpen(false);
+          setCurrentStepIndex(0);
+          persistSeen();
+          showToastSuccess("Panduan selesai. Selamat merencanakan pernikahan.");
+        }
+      } else if (event.key === "ArrowLeft" && currentStepIndex > 0) {
+        event.preventDefault();
+        setCurrentStepIndex((prev) => prev - 1);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isTourOpen, step, currentStepIndex, steps.length, pathname, setIsTourOpen]);
+
   if (!isTourOpen || !step) return null;
+
+  const persistTourSeen = () => {
+    try {
+      localStorage.setItem(`HAJAT_TOUR_SEEN_${pathname}`, "true");
+      localStorage.setItem(`HAJAT_SPOTLIGHT_TOUR_${pathname}`, "true");
+    } catch (e) {
+      logger.warn("Could not persist tour completion state", e);
+    }
+  };
 
   const handleNext = () => {
     if (currentStepIndex < steps.length - 1) {
@@ -718,15 +774,16 @@ export function SpotlightTour() {
     }
   };
 
+  const handleSkip = () => {
+    setIsTourOpen(false);
+    setCurrentStepIndex(0);
+    persistTourSeen();
+  };
+
   const handleFinish = () => {
     setIsTourOpen(false);
     setCurrentStepIndex(0);
-    try {
-      localStorage.setItem(`HAJAT_TOUR_SEEN_${pathname}`, "true");
-      localStorage.setItem(`HAJAT_SPOTLIGHT_TOUR_${pathname}`, "true");
-    } catch (e) {
-      logger.warn("Could not persist tour completion state", e);
-    }
+    persistTourSeen();
     showToastSuccess("Panduan selesai. Selamat merencanakan pernikahan.");
   };
 
@@ -748,7 +805,7 @@ export function SpotlightTour() {
   return (
     <div className="fixed inset-0 z-50 overflow-hidden pointer-events-auto">
       {/* 1. Transparent SVG Mask Overlay: 100% sharp inside the cutout, dimmed outside */}
-      <svg className="fixed inset-0 w-full h-full pointer-events-none z-50">
+      <svg className="fixed inset-0 w-full h-full pointer-events-none z-50" aria-hidden="true">
         <defs>
           <mask id="spotlight-tour-mask">
             {/* White area retains dark overlay */}
@@ -780,6 +837,7 @@ export function SpotlightTour() {
       {/* 2. Ring Glow around Target Element */}
       {targetRect && (
         <div
+          aria-hidden="true"
           className="fixed pointer-events-none rounded-2xl transition-opacity duration-200 z-50 ring-4 ring-[#C29B52] ring-offset-2 ring-offset-transparent shadow-editorial-lg border-2 border-[#E8CF9A]"
           style={{
             top: safeTop,
@@ -792,6 +850,9 @@ export function SpotlightTour() {
 
       {/* 3. Floating Explanatory Popover Card (Dynamically positioned opposite target) */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={tourTitleId}
         className={`fixed z-50 max-w-lg w-[calc(100%-1.5rem)] sm:w-full mx-auto pointer-events-auto ${
           isTargetInBottomHalf
             ? "top-4 sm:top-8 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
@@ -809,7 +870,10 @@ export function SpotlightTour() {
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#855F22] block truncate">
                   Panduan • Langkah {currentStepIndex + 1} dari {steps.length}
                 </span>
-                <h3 className="text-sm sm:text-base font-bold text-[#1C1917] font-serif leading-tight truncate">
+                <h3
+                  id={tourTitleId}
+                  className="text-sm sm:text-base font-bold text-[#1C1917] font-serif leading-tight truncate"
+                >
                   {step.title}
                 </h3>
               </div>
@@ -817,7 +881,7 @@ export function SpotlightTour() {
 
             <button
               type="button"
-              onClick={handleFinish}
+              onClick={handleSkip}
               className="flex h-11 w-11 items-center justify-center rounded-xl text-[#57534E] hover:text-[#1C1917] hover:bg-[#F3EFE8] transition-colors shrink-0"
               title="Lewati Panduan"
               aria-label="Lewati Panduan"
