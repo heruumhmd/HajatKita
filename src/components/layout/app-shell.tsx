@@ -2,12 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AppSidebar } from "@/components/navigation/app-sidebar";
+import { AppSidebar, ROUTE_LABELS } from "@/components/navigation/app-sidebar";
 import { SpotlightTour } from "@/components/modal/spotlight-tour";
 import { AuthModal } from "@/components/auth/auth-modal";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
-import { HelpCircle, LogIn, Menu, ShieldAlert } from "lucide-react";
+import { ChevronRight, HelpCircle, LogIn, Menu, ShieldAlert } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { getCoupleDisplayName } from "@/lib/partner-helper";
 
@@ -81,6 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const { coupleTitle } = getCoupleDisplayName(wedding, currentUser);
+  const currentRouteLabel = ROUTE_LABELS[pathname];
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] flex flex-col">
@@ -94,11 +95,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div
         className={`flex-1 flex flex-col min-w-0 pb-24 md:pb-10 md:pl-[72px] transition-[padding] duration-200 ${
-          isDesktopCollapsed ? "lg:pl-[72px]" : "lg:pl-60 xl:pl-64"
+          isDesktopCollapsed ? "lg:pl-[68px]" : "lg:pl-[236px] xl:pl-[248px]"
         }`}
       >
-        <header className="sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-sm border-b border-[#E6DFD3] px-3.5 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2 sm:gap-3 no-print">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 bg-[#FAF8F5]/95 backdrop-blur-sm border-b border-[#E6DFD3] px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3 no-print">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setIsMobileSidebarOpen(true)}
@@ -109,23 +110,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-serif font-bold text-[#1C1917] text-sm sm:text-base truncate">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
+              <span className="font-serif font-bold text-[#1C1917] text-sm sm:text-[15px] truncate">
                 {coupleTitle}
               </span>
-              {wedding.city ? (
+              {currentRouteLabel && pathname !== "/" ? (
+                <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-[#57534E] min-w-0">
+                  <ChevronRight className="w-3.5 h-3.5 text-[#78716C] shrink-0" aria-hidden="true" />
+                  <span className="font-medium text-[#57534E] truncate">{currentRouteLabel}</span>
+                </span>
+              ) : wedding.city ? (
                 <span className="text-[#57534E] text-xs hidden md:inline truncate">
-                  · {wedding.city}
+                  — {wedding.city}
                 </span>
               ) : null}
-            </div>
+            </nav>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsTourOpen(true)}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#FBF5E8] hover:bg-[#F5E7C8] text-[#855F22] border border-[#E8CF9A] text-xs font-semibold transition-colors"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FBF5E8] hover:bg-[#F5E7C8] text-[#855F22] border border-[#E8CF9A] text-xs font-semibold transition-colors"
               title="Panduan Fitur Halaman Ini"
               aria-label="Panduan Fitur Halaman Ini"
             >
@@ -149,7 +155,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setIsAuthModalOpen(true)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#8C3B2B] hover:bg-[#732F22] text-white text-xs font-semibold transition-colors shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#8C3B2B] hover:bg-[#732F22] text-white text-xs font-semibold transition-colors shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Masuk</span>
@@ -159,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {!isLoggedIn ? (
-          <div className="bg-[#FBF5E8] border-b border-[#E8CF9A] px-3.5 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B4B1B] no-print">
+          <div className="bg-[#FBF5E8] border-b border-[#E8CF9A] px-3.5 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B4B1B] no-print">
             <div className="flex items-start sm:items-center gap-2 min-w-0">
               <ShieldAlert className="w-4 h-4 text-[#855F22] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
               <span className="leading-relaxed min-w-0">
@@ -188,7 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <main className="max-w-7xl w-full mx-auto px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7 space-y-6 min-w-0">
+        <main className="max-w-[1400px] w-full mx-auto px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7 space-y-6 min-w-0">
           {children}
         </main>
       </div>

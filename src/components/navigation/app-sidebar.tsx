@@ -44,7 +44,7 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const NAV_GROUPS: NavGroup[] = [
+export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Utama",
     items: [
@@ -57,7 +57,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Keuangan",
     items: [
       { label: "Budget Pernikahan", href: "/budget", icon: Wallet },
-      { label: "Tabungan Masa Depan", href: "/savings", icon: TrendingUp, badge: "Life Goals" },
+      { label: "Tabungan Masa Depan", href: "/savings", icon: TrendingUp },
     ],
   },
   {
@@ -80,6 +80,10 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+export const ROUTE_LABELS: Record<string, string> = Object.fromEntries(
+  NAV_GROUPS.flatMap((group) => group.items.map((item) => [item.href, item.label]))
+);
 
 const MOBILE_BOTTOM_TABS = [
   { label: "Beranda", href: "/", icon: LayoutDashboard },
@@ -138,97 +142,178 @@ export function AppSidebar({
 
   const { coupleTitle: coupleDisplay } = getCoupleDisplayName(wedding, currentUser);
 
-  const renderGroupedLinks = (closeOnClick: boolean, compact = false) => (
-    <div className={compact ? "space-y-2" : "space-y-4"}>
-      {NAV_GROUPS.map((group, groupIdx) => (
-        <div key={group.title} className={compact ? "flex flex-col items-center gap-1" : "space-y-1"}>
-          {compact ? (
-            groupIdx > 0 ? <div className="w-6 h-px bg-[#E6DFD3] my-1" aria-hidden="true" /> : null
-          ) : (
-            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-widest text-[#78716C]">
-              {group.title}
-            </p>
-          )}
-          {group.items.map((item) => {
-            const isActive = pathname === item.href;
-            const Icon = item.icon;
-            const isAccountLink = item.href === "/account";
-            const effectiveBadge = isAccountLink
-              ? wedding.isPartnerConnected
-                ? "Terhubung"
-                : undefined
-              : item.badge;
+  const renderGroupedLinks = (
+    closeOnClick: boolean,
+    compact = false,
+    variant: "desktop" | "drawer" = "desktop"
+  ) => {
+    const isDrawer = variant === "drawer";
+    return (
+      <div className={compact ? "space-y-1.5" : isDrawer ? "space-y-3.5" : "space-y-2.5"}>
+        {NAV_GROUPS.map((group, groupIdx) => (
+          <div
+            key={group.title}
+            className={
+              compact
+                ? "flex flex-col items-center gap-1"
+                : isDrawer
+                ? "space-y-1"
+                : "space-y-0.5"
+            }
+          >
+            {compact ? (
+              groupIdx > 0 ? (
+                <div className="w-6 h-px bg-[#E6DFD3] my-1" aria-hidden="true" />
+              ) : null
+            ) : (
+              <p
+                className={`px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#78716C] ${
+                  isDrawer ? "pb-1" : groupIdx > 0 ? "pt-1.5 pb-0.5" : "pb-0.5"
+                }`}
+              >
+                {group.title}
+              </p>
+            )}
+            {group.items.map((item) => {
+              const isActive = pathname === item.href;
+              const Icon = item.icon;
+              const isAccountLink = item.href === "/account";
+              const effectiveBadge = isAccountLink
+                ? wedding.isPartnerConnected
+                  ? "Aktif"
+                  : undefined
+                : item.badge;
 
-            if (compact) {
+              if (compact) {
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={closeOnClick ? onClose : undefined}
+                    title={item.label}
+                    aria-label={item.label}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+                      isActive
+                        ? "bg-[#8C3B2B] text-white"
+                        : "text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917]"
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </Link>
+                );
+              }
+
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={closeOnClick ? onClose : undefined}
-                  title={item.label}
-                  aria-label={item.label}
                   aria-current={isActive ? "page" : undefined}
-                  className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors ${
+                  className={`group flex items-center justify-between gap-2 px-2.5 rounded-lg font-medium transition-colors ${
+                    isDrawer ? "min-h-[44px] py-2 text-xs" : "min-h-[34px] py-1.5 text-[13px]"
+                  } ${
                     isActive
-                      ? "bg-[#8C3B2B] text-white"
+                      ? "bg-[#8C3B2B] text-white font-semibold"
                       : "text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917]"
                   }`}
                 >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 transition-colors ${
+                        isActive ? "text-white" : "text-[#78716C] group-hover:text-[#8C3B2B]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </div>
+                  {effectiveBadge ? (
+                    <span
+                      className={`text-[11px] px-1.5 py-0.5 rounded-md font-semibold shrink-0 leading-none ${
+                        isActive
+                          ? "bg-white/20 text-white"
+                          : isAccountLink && wedding.isPartnerConnected
+                          ? "bg-[#ECFDF5] text-[#166534]"
+                          : "bg-[#FBF5E8] text-[#855F22]"
+                      }`}
+                    >
+                      {effectiveBadge}
+                    </span>
+                  ) : null}
                 </Link>
               );
-            }
+            })}
+          </div>
+        ))}
+      </div>
+    );
+  };
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={closeOnClick ? onClose : undefined}
-                aria-current={isActive ? "page" : undefined}
-                className={`group flex min-h-[40px] items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  isActive
-                    ? "bg-[#8C3B2B] text-white"
-                    : "text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917]"
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Icon
-                    className={`h-4 w-4 shrink-0 transition-colors ${
-                      isActive ? "text-white" : "text-[#78716C] group-hover:text-[#8C3B2B]"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{item.label}</span>
-                </div>
-                {effectiveBadge ? (
-                  <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-semibold shrink-0 leading-none ${
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : isAccountLink && wedding.isPartnerConnected
-                        ? "bg-[#ECFDF5] text-[#166534]"
-                        : "bg-[#FBF5E8] text-[#855F22]"
-                    }`}
-                  >
-                    {effectiveBadge}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
+  const renderDesktopFooter = () => (
+    <div className="flex items-center gap-2.5 min-w-0">
+      <Link
+        href="/account"
+        className="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg p-1 -m-1 hover:bg-[#F3EFE8] transition-colors"
+        title="Buka Akun & Pasangan"
+      >
+        <div className="flex -space-x-1.5 shrink-0">
+          <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
+          <CuteAvatarBadge
+            cardId={
+              effectivePartner?.avatarCardId ||
+              (currentUser?.role === "GROOM" ? "cat-princess" : "cat-prince")
+            }
+            size="xs"
+          />
         </div>
-      ))}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1 min-w-0">
+            <p className="text-xs font-semibold text-[#1C1917] truncate">{coupleDisplay}</p>
+            {wedding.isPartnerConnected ? (
+              <Heart
+                className="h-3 w-3 text-[#8C3B2B] fill-[#8C3B2B] shrink-0"
+                aria-hidden="true"
+              />
+            ) : null}
+          </div>
+          <p className="text-[11px] font-mono text-[#57534E] whitespace-nowrap truncate tabular-nums">
+            {wedding.inviteCode || "—"}
+          </p>
+        </div>
+      </Link>
+
+      {currentUser ? (
+        <button
+          type="button"
+          onClick={handleLogout}
+          aria-label="Keluar Akun"
+          title="Keluar Akun"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#FEF2F2] hover:text-[#991B1B] transition-colors"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsAuthModalOpen(true)}
+          aria-label="Masuk Akun"
+          title="Masuk Akun"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#8C3B2B] hover:bg-[#732F22] text-white transition-colors"
+        >
+          <LogIn className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 
-  const renderDuoCard = () => (
-    <div className="p-3 bg-[#FAF8F5] border border-[#E6DFD3] rounded-2xl space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
+  const renderDrawerFooter = () => (
+    <div className="p-3 bg-[#FAF8F5] rounded-xl space-y-2.5">
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E] whitespace-nowrap">
           Ruang Bersama
         </span>
-        <span className="text-[11px] bg-white text-[#57534E] px-2 py-0.5 rounded-md border border-[#E6DFD3] font-mono font-semibold tabular-nums">
-          {wedding.inviteCode}
+        <span className="text-[11px] bg-white text-[#57534E] px-2 py-0.5 rounded-md font-mono font-semibold whitespace-nowrap tabular-nums">
+          {wedding.inviteCode || "—"}
         </span>
       </div>
 
@@ -244,17 +329,14 @@ export function AppSidebar({
           />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1 min-w-0">
-            <p className="text-xs font-bold text-[#1C1917] truncate">{coupleDisplay}</p>
-            {wedding.isPartnerConnected ? (
-              <Heart className="h-3 w-3 text-[#8C3B2B] fill-[#8C3B2B] shrink-0" aria-hidden="true" />
-            ) : null}
-          </div>
-          {wedding.isPartnerConnected ? (
-            <p className="text-[11px] font-semibold text-[#166534] truncate">Saling Terhubung</p>
-          ) : (
-            <p className="text-[11px] text-[#57534E] truncate">Belum Tersinkron</p>
-          )}
+          <p className="text-xs font-semibold text-[#1C1917] truncate">{coupleDisplay}</p>
+          <p
+            className={`text-[11px] font-medium truncate ${
+              wedding.isPartnerConnected ? "text-[#166534]" : "text-[#57534E]"
+            }`}
+          >
+            {wedding.isPartnerConnected ? "Saling Terhubung" : "Belum Tersinkron"}
+          </p>
         </div>
       </div>
 
@@ -262,20 +344,18 @@ export function AppSidebar({
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white hover:bg-[#FEF2F2] border border-[#E6DFD3] hover:border-[#FECACA] text-[#57534E] hover:text-[#991B1B] text-xs font-semibold transition-colors"
-          title="Keluar dari sesi akun ini"
+          className="w-full min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white hover:bg-[#FEF2F2] border border-[#E6DFD3] hover:border-[#FECACA] text-[#57534E] hover:text-[#991B1B] text-xs font-semibold transition-colors"
         >
-          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          <LogOut className="h-4 w-4" aria-hidden="true" />
           <span>Keluar Akun</span>
         </button>
       ) : (
         <button
           type="button"
           onClick={() => setIsAuthModalOpen(true)}
-          className="w-full min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white text-xs font-semibold transition-colors"
-          title="Masuk ke Akun Anda"
+          className="w-full min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white text-xs font-semibold transition-colors"
         >
-          <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+          <LogIn className="h-4 w-4" aria-hidden="true" />
           <span>Masuk Akun</span>
         </button>
       )}
@@ -284,7 +364,6 @@ export function AppSidebar({
 
   return (
     <>
-      {/* Drawer Backdrop for Mobile & Tablet Expand Overlay */}
       {isMobileOpen ? (
         <div
           data-nav-chrome="drawer-backdrop"
@@ -302,7 +381,7 @@ export function AppSidebar({
           isMobileOpen ? "translate-x-0 shadow-editorial-lg" : "-translate-x-full pointer-events-none"
         }`}
       >
-        <div className="px-4 py-3.5 border-b border-[#E6DFD3] flex items-center justify-between gap-2">
+        <div className="h-14 px-4 border-b border-[#E6DFD3] flex items-center justify-between gap-2 shrink-0">
           <Link href="/" className="flex items-center gap-2.5 min-w-0" onClick={onClose}>
             <BrandMark className="h-7 w-7" />
             <div className="min-w-0">
@@ -325,22 +404,24 @@ export function AppSidebar({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4">{renderGroupedLinks(true, false)}</nav>
+        <nav className="flex-1 overflow-y-auto px-3 py-3 sidebar-scroll">
+          {renderGroupedLinks(true, false, "drawer")}
+        </nav>
 
-        <div className="p-3.5 border-t border-[#E6DFD3] pb-safe">{renderDuoCard()}</div>
+        <div className="p-3 border-t border-[#E6DFD3] pb-safe shrink-0">{renderDrawerFooter()}</div>
       </aside>
 
       {/* Tier 2 — Tablet Portrait Icon Rail (768px – 1023px) */}
       <aside
         data-nav-chrome="tablet-rail"
         aria-label="Navigasi tablet"
-        className="hidden md:flex lg:hidden fixed inset-y-0 left-0 z-40 w-[72px] flex-col items-center bg-white border-r border-[#E6DFD3] py-3 gap-2"
+        className="hidden md:flex lg:hidden fixed inset-y-0 left-0 z-40 w-[72px] flex-col items-center bg-white border-r border-[#E6DFD3] py-2.5 gap-2"
       >
         <Link
           href="/"
           title="HajatKita — Beranda"
           aria-label="HajatKita Beranda"
-          className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-[#F3EFE8] transition-colors shrink-0"
+          className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-[#F3EFE8] transition-colors shrink-0"
         >
           <BrandMark className="h-7 w-7" />
         </Link>
@@ -351,57 +432,52 @@ export function AppSidebar({
           aria-label="Perluas menu navigasi"
           aria-expanded={isMobileOpen}
           title="Perluas Menu"
-          className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors shrink-0"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors shrink-0"
         >
-          <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+          <PanelLeftOpen className="h-[18px] w-[18px]" aria-hidden="true" />
         </button>
 
-        <nav className="flex-1 overflow-y-auto w-full px-1 py-2 scrollbar-none">
-          {renderGroupedLinks(false, true)}
+        <nav className="flex-1 overflow-y-auto w-full px-1 py-1 sidebar-scroll">
+          {renderGroupedLinks(false, true, "desktop")}
         </nav>
 
         <Link
           href="/account"
           title="Akun & Pasangan"
           aria-label="Akun dan Pasangan"
-          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors shrink-0"
+          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors shrink-0"
         >
           <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
         </Link>
       </aside>
 
-      {/* Tier 3 — Laptop & Desktop Collapsible Sidebar (>= 1024px) */}
+      {/* Tier 3 — Laptop & Desktop Compact Collapsible Sidebar (>= 1024px) */}
       <aside
         data-nav-chrome="desktop-sidebar"
         aria-label="Navigasi utama"
         className={`hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col bg-white border-r border-[#E6DFD3] transition-[width] duration-200 ${
-          isDesktopCollapsed ? "w-[72px] items-center" : "w-60 xl:w-64"
+          isDesktopCollapsed ? "w-[68px] items-center" : "w-[236px] xl:w-[248px]"
         }`}
       >
         <div
           className={`border-b border-[#E6DFD3] flex items-center shrink-0 ${
             isDesktopCollapsed
-              ? "flex-col gap-2 py-3 px-2 w-full"
-              : "px-4 py-3.5 justify-between gap-2"
+              ? "flex-col gap-1.5 py-2.5 px-2 w-full"
+              : "h-14 px-3.5 justify-between gap-2"
           }`}
         >
           <Link
             href="/"
-            className={`flex items-center gap-2.5 min-w-0 ${
-              isDesktopCollapsed ? "justify-center h-11 w-11 rounded-xl hover:bg-[#F3EFE8]" : ""
+            className={`flex items-center gap-2 min-w-0 ${
+              isDesktopCollapsed ? "justify-center h-10 w-10 rounded-xl hover:bg-[#F3EFE8]" : ""
             }`}
             title={isDesktopCollapsed ? "HajatKita — Beranda" : undefined}
           >
-            <BrandMark className="h-7 w-7" />
+            <BrandMark className="h-6 w-6" />
             {!isDesktopCollapsed ? (
-              <div className="min-w-0">
-                <span className="font-serif font-bold text-[#1C1917] text-base tracking-tight block leading-tight">
-                  HajatKita
-                </span>
-                <span className="text-[11px] text-[#57534E] block truncate">
-                  Biar Nikah Lebih Terarah
-                </span>
-              </div>
+              <span className="font-serif font-bold text-[#1C1917] text-[15px] tracking-tight truncate">
+                HajatKita
+              </span>
             ) : null}
           </Link>
 
@@ -411,27 +487,27 @@ export function AppSidebar({
             aria-label={isDesktopCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
             aria-expanded={!isDesktopCollapsed}
             title={isDesktopCollapsed ? "Perluas sidebar (Ctrl+B)" : "Ciutkan sidebar (Ctrl+B)"}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors"
           >
             {isDesktopCollapsed ? (
-              <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
         </div>
 
         <nav
-          className={`flex-1 overflow-y-auto scrollbar-none ${
-            isDesktopCollapsed ? "w-full px-1 py-3" : "px-3 py-4"
+          className={`flex-1 overflow-y-auto sidebar-scroll ${
+            isDesktopCollapsed ? "w-full px-1 py-2.5" : "px-2.5 py-2.5"
           }`}
         >
-          {renderGroupedLinks(false, isDesktopCollapsed)}
+          {renderGroupedLinks(false, isDesktopCollapsed, "desktop")}
         </nav>
 
         <div
           className={`border-t border-[#E6DFD3] shrink-0 ${
-            isDesktopCollapsed ? "py-3 px-2 flex flex-col items-center gap-2 w-full" : "p-3.5"
+            isDesktopCollapsed ? "py-2.5 px-2 flex justify-center w-full" : "px-3 py-2.5"
           }`}
         >
           {isDesktopCollapsed ? (
@@ -439,12 +515,12 @@ export function AppSidebar({
               href="/account"
               title="Akun & Pasangan"
               aria-label="Akun dan Pasangan"
-              className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors"
+              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors"
             >
               <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
             </Link>
           ) : (
-            renderDuoCard()
+            renderDesktopFooter()
           )}
         </div>
       </aside>

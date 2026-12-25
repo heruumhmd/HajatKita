@@ -45,10 +45,8 @@ function WorkspaceSummaryCard({
 
   return (
     <div
-      className={`rounded-2xl border p-4 space-y-3 min-w-0 ${
-        isRichest
-          ? "bg-[#FBF5E8]/70 border-[#E8CF9A]"
-          : "bg-[#FAF8F5] border-[#E6DFD3]"
+      className={`rounded-xl p-4 space-y-3 min-w-0 ${
+        isRichest ? "bg-[#FBF5E8]" : "bg-[#FAF8F5]"
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -233,7 +231,7 @@ export function PairPreviewModal({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-[#1C1917]">{opt.title}</span>
                     {opt.recommended ? (
-                      <span className="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 text-[10px] font-semibold text-[#166534]">
+                      <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#166534]">
                         Direkomendasikan
                       </span>
                     ) : null}

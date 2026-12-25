@@ -4,19 +4,19 @@ export type PageHeaderAccent = "soga" | "indigo" | "champagne" | "success";
 
 const ACCENT_STYLES: Record<PageHeaderAccent, { iconBox: string; eyebrow: string }> = {
   soga: {
-    iconBox: "bg-[#F8ECE9] text-[#8C3B2B] border-[#E2AFA4]",
+    iconBox: "bg-[#F8ECE9] text-[#8C3B2B]",
     eyebrow: "text-[#8C3B2B]",
   },
   indigo: {
-    iconBox: "bg-[#EDF2F7] text-[#1E3A5F] border-[#B4C9DE]",
+    iconBox: "bg-[#EDF2F7] text-[#1E3A5F]",
     eyebrow: "text-[#1E3A5F]",
   },
   champagne: {
-    iconBox: "bg-[#FBF5E8] text-[#855F22] border-[#E8CF9A]",
+    iconBox: "bg-[#FBF5E8] text-[#855F22]",
     eyebrow: "text-[#855F22]",
   },
   success: {
-    iconBox: "bg-[#ECFDF5] text-[#166534] border-[#A7F3D0]",
+    iconBox: "bg-[#ECFDF5] text-[#166534]",
     eyebrow: "text-[#166534]",
   },
 };
@@ -47,34 +47,34 @@ export function PageHeader({
   return (
     <section
       id={id}
-      className="rounded-2xl border border-[#E6DFD3] bg-white p-4 sm:p-6 shadow-editorial-sm flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0"
+      className="border-b border-[#E6DFD3] pb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4 min-w-0"
     >
-      <div className="flex items-start gap-3.5 min-w-0">
-        <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${styles.iconBox}`}
-          aria-hidden="true"
-        >
-          {icon}
-        </div>
-        <div className="min-w-0 space-y-0.5">
+      <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${styles.iconBox}`}
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
           {eyebrow ? (
-            <p className={`text-[11px] font-semibold uppercase tracking-widest ${styles.eyebrow}`}>
+            <p className={`text-[11px] font-semibold uppercase tracking-widest ${styles.eyebrow} truncate`}>
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917] leading-tight min-w-0 break-words">
-            {title}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed min-w-0 break-words">
-            {description}
-          </p>
         </div>
+        <h1 className="font-serif text-2xl sm:text-[28px] lg:text-[30px] font-bold tracking-tight text-[#1C1917] leading-[1.18] min-w-0 break-words">
+          {title}
+        </h1>
+        <p className="text-sm text-[#57534E] leading-relaxed max-w-2xl min-w-0 break-words">
+          {description}
+        </p>
       </div>
 
       {actions || meta ? (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full md:w-auto shrink-0">
-          {meta}
-          {actions}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full lg:w-auto lg:max-w-[46%] lg:justify-end">
+          {meta ? <div className="flex flex-wrap items-center gap-2">{meta}</div> : null}
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
       ) : null}
     </section>
