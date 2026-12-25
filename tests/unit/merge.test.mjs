@@ -127,6 +127,31 @@ test("Merge Suite: Unit Tests", async (t) => {
     assert.equal(result.familyQuota.vip, 20);
   });
 
+  await t.test("Family quota LWW keeps newer _updatedAt over stale incoming client", () => {
+    const existing = {
+      familyQuota: { venueCapacity: 650, groomQuota: 150, _updatedAt: 5000 },
+    };
+    const staleIncoming = {
+      familyQuota: { venueCapacity: 500, groomQuota: 125, _updatedAt: 1000 },
+    };
+    const staleResult = mergePlanData(existing, staleIncoming);
+    assert.equal(staleResult.familyQuota.venueCapacity, 650);
+    assert.equal(staleResult.familyQuota.groomQuota, 150);
+
+    const noTsIncoming = {
+      familyQuota: { venueCapacity: 500, groomQuota: 125 },
+    };
+    const noTsResult = mergePlanData(existing, noTsIncoming);
+    assert.equal(noTsResult.familyQuota.venueCapacity, 650);
+
+    const newerIncoming = {
+      familyQuota: { venueCapacity: 700, groomQuota: 175, _updatedAt: 9000 },
+    };
+    const newerResult = mergePlanData(existing, newerIncoming);
+    assert.equal(newerResult.familyQuota.venueCapacity, 700);
+    assert.equal(newerResult.familyQuota.groomQuota, 175);
+  });
+
   await t.test("Alignment topics merges both groom and bride answers independently", () => {
     const existing = {
       alignmentTopics: [

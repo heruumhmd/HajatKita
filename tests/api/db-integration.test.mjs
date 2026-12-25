@@ -781,4 +781,71 @@ test("Real PostgreSQL Integration Suite (Cross-Device & Security)", async (t) =>
     }));
     assert.equal(okReset.status, 200);
   });
+
+  await t.test("19. Public RSVP never overwrites host guest, hides private notes, and handles DECLINED pax=0", async () => {
+    const emailR = "rsvp-guard@example.test";
+    const tokR = createWorkspaceToken(emailR, "new", 30, 0);
+
+    const createRes = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokR },
+      body: JSON.stringify({
+        user: { name: "Rsvp Guard", role: "GROOM", profileExplicit: true },
+        wedding: { slug: "rsvp-guard-2026" },
+        guests: [
+          {
+            id: "host-g-1",
+            name: "Tante Rahasia",
+            phone: "081299990000",
+            category: "VIP",
+            pax: 2,
+            rsvpStatus: "PENDING",
+            notes: "Alergi kacang meja VIP",
+          },
+          {
+            id: "host-g-2",
+            name: "Tamu Pax Nol",
+            category: "Keluarga Inti",
+            pax: 0,
+            rsvpStatus: "CONFIRMED_ATTENDING",
+          },
+        ],
+      }),
+    }));
+    assert.equal(createRes.status, 200);
+
+    const declinedRes = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "10.20.5.1" },
+      body: JSON.stringify({
+        action: "RSVP",
+        slug: "rsvp-guard-2026",
+        guest: {
+          name: "Tante Rahasia",
+          pax: 0,
+          rsvpStatus: "DECLINED",
+          notes: "Maaf berhalangan",
+        },
+      }),
+    }));
+    assert.equal(declinedRes.status, 200);
+
+    const rows = await db`SELECT plan_data FROM weddings WHERE LOWER(slug) = 'rsvp-guard-2026' LIMIT 1`;
+    const plan = JSON.parse(String(rows[0].plan_data));
+    const hostGuest = plan.guests.find((g) => g.id === "host-g-1");
+    assert.equal(hostGuest.rsvpStatus, "PENDING");
+    assert.equal(hostGuest.phone, "081299990000");
+    assert.equal(hostGuest.notes, "Alergi kacang meja VIP");
+    assert.equal(plan.guests.length, 3, "Public RSVP must append a new entry instead of overwriting host guest");
+
+    const declinedLog = plan.activityLogs.find((l) => l.userRole === "COLLABORATOR");
+    assert.ok(declinedLog, "DECLINED RSVP must write an activity log");
+    assert.doesNotMatch(String(declinedLog.details), /0 Pax/i);
+
+    const pub = await getPublicInvitationBySlug("rsvp-guard-2026");
+    assert.equal(pub?.exists, true);
+    assert.equal(pub?.stats?.attendingCount, 0, "pax: 0 must count as 0, not 1");
+    const leaked = (pub?.wishes || []).some((w) => w.notes.includes("Alergi kacang meja VIP"));
+    assert.equal(leaked, false, "Private host guest notes must not leak on public invitation");
+  });
 });
