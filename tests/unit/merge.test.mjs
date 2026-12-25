@@ -142,7 +142,136 @@ test("Merge Suite: Unit Tests", async (t) => {
     const result = mergePlanData(existing, incoming);
     assert.equal(result.alignmentTopics[0].groomAnswer, "Tabungan bersama 50:50");
     assert.equal(result.alignmentTopics[0].brideAnswer, "Tabungan bersama 50:50");
-    assert.equal(result.alignmentTopics[0].isAgreed, true);
+    assert.equal(result.alignmentTopics[0].isAgreed, undefined);
+  });
+
+  await t.test("Alignment topic keeps isAgreed=false even when both answers match verbatim", () => {
+    const existing = {
+      alignmentTopics: [
+        {
+          id: "top-agree",
+          question: "Tempat tinggal",
+          groomAnswer: "Rumah sendiri",
+          brideAnswer: "Rumah sendiri",
+          isAgreed: true,
+          _updatedAt: 1000,
+          groomUpdatedAt: 1000,
+          brideUpdatedAt: 1000,
+        },
+      ],
+    };
+    const incoming = {
+      alignmentTopics: [
+        {
+          id: "top-agree",
+          question: "Tempat tinggal",
+          groomAnswer: "Rumah sendiri",
+          brideAnswer: "Rumah sendiri",
+          isAgreed: false,
+          _updatedAt: 2000,
+          groomUpdatedAt: 1000,
+          brideUpdatedAt: 1000,
+        },
+      ],
+    };
+
+    const result = mergePlanData(existing, incoming);
+    assert.equal(result.alignmentTopics[0].isAgreed, false);
+  });
+
+  await t.test("Stale alignment topic edit never wipes partner answer via topic _updatedAt", () => {
+    const existing = {
+      alignmentTopics: [
+        {
+          id: "top-stale",
+          question: "Karier",
+          groomAnswer: "Lanjut kerja",
+          brideAnswer: "",
+          isAgreed: false,
+          _updatedAt: 1500,
+          groomUpdatedAt: 1500,
+        },
+      ],
+    };
+    const incoming = {
+      alignmentTopics: [
+        {
+          id: "top-stale",
+          question: "Karier & Domestik",
+          groomAnswer: "",
+          brideAnswer: "",
+          isAgreed: true,
+          _updatedAt: 5000,
+        },
+      ],
+    };
+
+    const result = mergePlanData(existing, incoming);
+    assert.equal(result.alignmentTopics[0].question, "Karier & Domestik");
+    assert.equal(result.alignmentTopics[0].groomAnswer, "Lanjut kerja");
+  });
+
+  await t.test("Concurrent AdminRequirement and VendorStage child toggles keep newer child _updatedAt", () => {
+    const existing = {
+      adminSteps: [
+        {
+          id: "step-1",
+          requirements: [
+            { id: "r1", title: "KTP", isDone: true, _updatedAt: 3000 },
+            { id: "r2", title: "KK", isDone: false, _updatedAt: 1000 },
+          ],
+        },
+      ],
+      vendors: [
+        {
+          id: "v1",
+          vendorName: "WO",
+          stages: [
+            { name: "DP", percentage: 20, amount: 100, isPaid: true, condition: "Lock", _updatedAt: 4000 },
+            { name: "Pelunasan", percentage: 80, amount: 400, isPaid: false, condition: "H+1", _updatedAt: 1000 },
+          ],
+        },
+      ],
+    };
+    const incoming = {
+      adminSteps: [
+        {
+          id: "step-1",
+          requirements: [
+            { id: "r1", title: "KTP", isDone: false, _updatedAt: 1000 },
+            { id: "r2", title: "KK", isDone: true, _updatedAt: 5000 },
+          ],
+        },
+      ],
+      vendors: [
+        {
+          id: "v1",
+          vendorName: "WO",
+          stages: [
+            { name: "DP", percentage: 20, amount: 100, isPaid: false, condition: "Lock", _updatedAt: 1000 },
+            { name: "Pelunasan", percentage: 80, amount: 400, isPaid: true, condition: "H+1", _updatedAt: 6000 },
+          ],
+        },
+      ],
+    };
+
+    const result = mergePlanData(existing, incoming);
+    assert.equal(result.adminSteps[0].requirements.find((r) => r.id === "r1").isDone, true);
+    assert.equal(result.adminSteps[0].requirements.find((r) => r.id === "r2").isDone, true);
+    assert.equal(result.vendors[0].stages.find((s) => s.name === "DP").isPaid, true);
+    assert.equal(result.vendors[0].stages.find((s) => s.name === "Pelunasan").isPaid, true);
+  });
+
+  await t.test("Un-acquiring claimed gift clears claimedBy to empty string", () => {
+    const existing = {
+      postWedding: [{ id: "pw-1", name: "Blender", isAcquired: true, claimedBy: "Budi", _updatedAt: 1000 }],
+    };
+    const incoming = {
+      postWedding: [{ id: "pw-1", name: "Blender", isAcquired: false, claimedBy: "", _updatedAt: 2000 }],
+    };
+    const result = mergePlanData(existing, incoming);
+    assert.equal(result.postWedding[0].isAcquired, false);
+    assert.equal(result.postWedding[0].claimedBy, "");
   });
 
   await t.test("Activity logs merge newest up to 500 items and deduplicate", () => {

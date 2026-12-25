@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rsvpSchema, claimGiftSchema } from "../../src/lib/validation.ts";
+import { rsvpSchema, claimGiftSchema, syncPayloadSchema } from "../../src/lib/validation.ts";
 
 test("Validation Suite: Unit Tests (RSVP & Claim Gift)", async (t) => {
   await t.test("Valid RSVP payload succeeds with default values applied", () => {
@@ -88,5 +88,29 @@ test("Validation Suite: Unit Tests (RSVP & Claim Gift)", async (t) => {
     assert.equal(claimGiftSchema.safeParse({ action: "CLAIM_GIFT", itemId: "i-1", friendName: "" }).success, false);
     assert.equal(claimGiftSchema.safeParse({ action: "CLAIM_GIFT", itemId: "i-1", friendName: "   " }).success, false);
     assert.equal(claimGiftSchema.safeParse({ action: "CLAIM_GIFT", itemId: "i-1", friendName: "A".repeat(101) }).success, false);
+  });
+
+  await t.test("syncPayloadSchema accepts bounded wedding scalars and rejects overflows/invalid slugs", () => {
+    assert.equal(
+      syncPayloadSchema.safeParse({
+        wedding: {
+          groomName: "Raka Pratama",
+          brideName: "Dina Kartika",
+          city: "Bandung",
+          venueName: "Grand Ballroom",
+          targetBudget: 150_000_000,
+          slug: "raka-dina-2027",
+        },
+      }).success,
+      true
+    );
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { slug: "" } }).success, true);
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { slug: "-invalid-" } }).success, false);
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { slug: "bad slug!" } }).success, false);
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { slug: "a".repeat(101) } }).success, false);
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { city: "B".repeat(101) } }).success, false);
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { venueName: "V".repeat(256) } }).success, false);
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { targetBudget: -1 } }).success, false);
+    assert.equal(syncPayloadSchema.safeParse({ wedding: { targetBudget: 1e14 } }).success, false);
   });
 });

@@ -45,4 +45,16 @@ test("Calculators Suite: KPR & Education Edge Cases", async (t) => {
     assert.equal(Number.isFinite(extreme.futureCost), true);
     assert.equal(Number.isFinite(extreme.monthlySavingNeeded), true);
   });
+
+  await t.test("KPR caps extreme interest rates and never returns NaN DSR or Infinity installment", () => {
+    const res = calculateKpr({
+      propertyPrice: 1_000_000_000,
+      downPaymentPercent: 10,
+      tenorYears: 30,
+      annualInterestRatePercent: 5000,
+      monthlyIncome: 20_000_000,
+    });
+    assert.equal(Number.isFinite(res.monthlyInstallment), true);
+    assert.equal(Number.isFinite(res.dsrPercent), true);
+  });
 });

@@ -7,19 +7,19 @@
 
 ---
 
-## 0. HASIL VERIFIKASI TERBARU (25 DESEMBER 2026)
+## 0. HASIL VERIFIKASI TERBARU (25 DESEMBER 2026 — FULL-FEATURE CRUD & BUG FIXES)
 
-Seluruh temuan frontend lama (**FE-01 s.d. FE-05**) dan header keamanan **CSP (SEC-07)** telah diselesaikan dan diverifikasi ulang terhadap **production server (`next start`)** dengan CSP ketat (tanpa `'unsafe-eval'`) dan database PostgreSQL terisolasi (`pglite://.tmp-e2e-db` yang telah dimigrasi penuh).
+Seluruh temuan audit lintas 15 fitur (sinkronisasi `/account`, validasi batas skema `wedding`, merge `alignment`/`adminSteps`/`vendors`, kalkulator KPR/Pendidikan, reset klaim kado `postWedding`, export CSV `activity` anti-CWE-1236/`#`, guard auth & double-submit, dan tombol reload rekomendasi di `/alignment`) serta temuan lama (**FE-01 s.d. FE-05**, **SEC-07**) telah diperbaiki dan diverifikasi ulang terhadap **production server (`next start`)** dengan CSP ketat (tanpa `'unsafe-eval'`) dan database PostgreSQL terisolasi (`pglite://memory`).
 
 | Kategori Pengujian | Runner / Sub-Suite | Hasil | Catatan Verifikasi |
 |---|---|---|---|
 | **Fast Gates** | `npm run check:fast` | ✅ **LULUS** | `floor-guard: clean`, `tsc --noEmit` 0 error, `eslint src/ --max-warnings=0` 0 warning, `secrets-scan` 3/3 pass |
-| **Unit Tests** | `npm run test:unit` | ✅ **82/82 LULUS** | Calculators, CSV, Emblems, Env, Merge, Partner, Sync Hash, Token v2, Utils, Validation, Workspace Reconciler |
-| **Static & Integrity** | `npm run test:static` | ✅ **8/8 LULUS** | Floor Guard, TypeScript, ESLint, Secret Scanner, Security Headers, Route Integrity, Encoding Integrity, `npm audit` |
+| **Unit Tests** | `npm run test:unit` | ✅ **88/88 LULUS** | +6 test regresi baru: alignment `isAgreed`, timestamp per-field, child `_updatedAt` (`AdminRequirement`/`VendorStage`), reset `claimedBy`, batas validasi `syncPayloadSchema`, dan cap bunga KPR ekstrem |
+| **Static & Integrity** | `npm run test:static` | ✅ **8/8 LULUS** | Floor Guard, TypeScript, ESLint, Secret Scanner, Security Headers, Route Integrity, Encoding Integrity, `npm audit` (0 moderate/high/critical vulnerabilities) |
 | **Tailwind & UI Floor** | `tests/static/tailwind-integrity.test.mjs` | ✅ **5/5 LULUS** | 13/13 halaman workspace memakai `<PageHeader>`, 0 raw `fixed inset-0` modal, 0 `bg-gradient-to-*`, 0 `max-w-4xl`, 0 kelas Tailwind v4/lama tidak valid |
 | **API & Real Postgres** | `npm run test:api` | ✅ **6/6 SUITE LULUS** | Auth bypass, CSRF logout, login/token, partner unpair/pair, rate limit, dan integrasi PostgreSQL nyata (Cross-Device, OCC, Pair/Unpair, Revocation) |
 | **Production Build** | `npm run build` | ✅ **28/28 ROUTE** | Compile bersih tanpa error tipe atau lint |
-| **E2E (Playwright Prod)** | `npm run test:e2e` | ✅ **44/44 LULUS (49.7s)** | 7 matriks viewport (`320×568`–`1536×864`), 0 overflow horizontal, 1 `<h1>` per rute, 14 link sidebar tampil tanpa terpotong di `1440×900`, navigasi adaptif 3-tier, bottom-sheet modal mobile + Escape, Axe WCAG 0 pelanggaran critical/serious di 7 rute, XSS RSVP, 3-device cross-device pairing |
+| **E2E (Playwright Prod)** | `npm run test:e2e` | ✅ **47/47 LULUS (1.3m)** | Termasuk `full-features-crud.spec.ts` (save → reload → verifikasi persistensi DB di seluruh 15 fitur + konflik `409 SLUG_TAKEN`, lulus `--repeat-each=3` 9/9 tanpa flaky), 7 matriks viewport, Axe WCAG 0 critical/serious, XSS RSVP, 3-device cross-device pairing |
 
 ---
 
