@@ -266,7 +266,7 @@ export function usePlanningActions({
       const existingQuestions = new Set(prev.map((t) => t.question.toLowerCase().trim()));
       const additions = defaultAlignmentTopics
         .filter((t) => !existingQuestions.has(t.question.toLowerCase().trim()))
-        .map((t) => ({ ...t, _updatedAt: now }));
+        .map((t) => ({ ...t, id: `alg-${crypto.randomUUID()}`, _updatedAt: now }));
       return [...prev, ...additions];
     });
     markDirty();
@@ -285,7 +285,7 @@ export function usePlanningActions({
           return {
             ...step,
             requirements: step.requirements.map((r) =>
-              r.id === reqId ? { ...r, isDone: !r.isDone } : r
+              r.id === reqId ? { ...r, isDone: !r.isDone, _updatedAt: now } : r
             ),
             _updatedAt: now,
           };

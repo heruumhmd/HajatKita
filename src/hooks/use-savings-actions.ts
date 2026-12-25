@@ -21,7 +21,7 @@ interface UseSavingsActionsParams {
   addActivity: AddActivityFn;
 }
 
-const DEFAULT_LIFE_GOAL_TEMPLATES: Array<
+export const DEFAULT_LIFE_GOAL_TEMPLATES: Array<
   Omit<LifeSavingsGoal, "id" | "createdAt" | "updatedAt" | "deposits" | "currentAmount">
 > = [
   {
@@ -156,10 +156,12 @@ export function useSavingsActions({
       const nowIso = new Date().toISOString();
       const deposits = Array.isArray(goal.deposits) ? goal.deposits : [];
       const currentAmount = deposits.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+      const rawTarget = Number(goal.targetAmount);
+      const safeTarget = Number.isFinite(rawTarget) && rawTarget >= 1 ? Math.round(rawTarget) : 1;
       const newGoal: LifeSavingsGoal = {
         ...goal,
         id: `lg-${crypto.randomUUID()}`,
-        targetAmount: Math.max(1, Number(goal.targetAmount) || 1),
+        targetAmount: safeTarget,
         currentAmount,
         deposits,
         _updatedAt: Date.now(),
@@ -179,12 +181,14 @@ export function useSavingsActions({
   const updateLifeGoal = useCallback(
     (goal: LifeSavingsGoal) => {
       const nowIso = new Date().toISOString();
+      const rawTarget = Number(goal.targetAmount);
+      const safeTarget = Number.isFinite(rawTarget) && rawTarget >= 1 ? Math.round(rawTarget) : 1;
       setLifeGoals((prev) =>
         prev.map((g) =>
           g.id === goal.id
             ? {
                 ...goal,
-                targetAmount: Math.max(1, Number(goal.targetAmount) || 1),
+                targetAmount: safeTarget,
                 updatedAt: nowIso,
                 _updatedAt: Date.now(),
               }

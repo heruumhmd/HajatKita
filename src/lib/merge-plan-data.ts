@@ -131,10 +131,11 @@ export function mergeEntityList<T extends MergeableRecord>(
         merged.note = ex.note;
       }
 
-      // Per-field merge for alignment topics (supports clearing answers to "" when timestamped)
+      // Per-field merge for alignment topics (use explicit per-field timestamps only,
+      // so editing a question or toggling isAgreed never overwrites a partner's answer)
       if ("groomAnswer" in ex || "groomAnswer" in matchedIncoming) {
-        const exGroomTs = asNumber(ex.groomUpdatedAt) ?? exUpdatedAt;
-        const incGroomTs = asNumber(matchedIncoming.groomUpdatedAt) ?? incUpdatedAt;
+        const exGroomTs = asNumber(ex.groomUpdatedAt);
+        const incGroomTs = asNumber(matchedIncoming.groomUpdatedAt);
         if (exGroomTs !== null && incGroomTs !== null) {
           if (exGroomTs > incGroomTs) {
             merged.groomAnswer = ex.groomAnswer;
@@ -156,8 +157,8 @@ export function mergeEntityList<T extends MergeableRecord>(
         }
       }
       if ("brideAnswer" in ex || "brideAnswer" in matchedIncoming) {
-        const exBrideTs = asNumber(ex.brideUpdatedAt) ?? exUpdatedAt;
-        const incBrideTs = asNumber(matchedIncoming.brideUpdatedAt) ?? incUpdatedAt;
+        const exBrideTs = asNumber(ex.brideUpdatedAt);
+        const incBrideTs = asNumber(matchedIncoming.brideUpdatedAt);
         if (exBrideTs !== null && incBrideTs !== null) {
           if (exBrideTs > incBrideTs) {
             merged.brideAnswer = ex.brideAnswer;
@@ -176,15 +177,6 @@ export function mergeEntityList<T extends MergeableRecord>(
           const exVal = typeof ex.brideAnswer === "string" ? ex.brideAnswer : "";
           const incVal = typeof matchedIncoming.brideAnswer === "string" ? matchedIncoming.brideAnswer : "";
           merged.brideAnswer = incVal.trim() !== "" ? incVal : exVal;
-        }
-        if (
-          typeof merged.groomAnswer === "string" &&
-          typeof merged.brideAnswer === "string" &&
-          merged.groomAnswer.trim() !== "" &&
-          merged.brideAnswer.trim() !== "" &&
-          merged.groomAnswer.trim().toLowerCase() === merged.brideAnswer.trim().toLowerCase()
-        ) {
-          merged.isAgreed = true;
         }
       }
 

@@ -125,9 +125,16 @@ export function useGuestActions({
   const togglePostWedding = useCallback(
     (id: string) => {
       setPostWedding((prev) =>
-        prev.map((p) =>
-          p.id === id ? { ...p, isAcquired: !p.isAcquired, _updatedAt: Date.now() } : p
-        )
+        prev.map((p) => {
+          if (p.id !== id) return p;
+          const nextAcquired = !p.isAcquired;
+          return {
+            ...p,
+            isAcquired: nextAcquired,
+            claimedBy: nextAcquired ? p.claimedBy : "",
+            _updatedAt: Date.now(),
+          };
+        })
       );
       markDirty();
       addActivity(actorName, actorRole, "Mengubah status item pasca-nikah", {
@@ -339,15 +346,16 @@ export function useGuestActions({
 
   const toggleVendorStage = useCallback(
     (vendorId: string, stageIdx: number) => {
+      const now = Date.now();
       setVendors((prev) =>
         prev.map((v) => {
           if (v.id !== vendorId || !Array.isArray(v.stages)) return v;
           return {
             ...v,
             stages: v.stages.map((st, idx) =>
-              idx === stageIdx ? { ...st, isPaid: !st.isPaid } : st
+              idx === stageIdx ? { ...st, isPaid: !st.isPaid, _updatedAt: now } : st
             ),
-            _updatedAt: Date.now(),
+            _updatedAt: now,
           };
         })
       );

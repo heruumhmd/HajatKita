@@ -278,6 +278,7 @@ export interface VendorStage {
   amount: number;
   isPaid: boolean;
   condition: string;
+  _updatedAt?: number;
 }
 
 export interface VendorMilestone {
@@ -308,6 +309,7 @@ export interface AdminRequirement {
   title: string;
   isDone: boolean;
   note?: string;
+  _updatedAt?: number;
 }
 
 export interface AdminStep {
