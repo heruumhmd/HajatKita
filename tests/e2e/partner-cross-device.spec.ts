@@ -14,7 +14,7 @@ async function createAuthContext(
     viewport: { width: opts.width, height: opts.height },
   });
 
-  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || "http://127.0.0.1:3105";
+  const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || "http://localhost:3000";
   const url = new URL(baseUrl);
 
   await context.addCookies([
@@ -48,7 +48,7 @@ test.describe("E2E: Cross-Device Partner Detection & Richest-Data Adaptive Pairi
     request,
   }) => {
     process.env.AUTH_SECRET = AUTH_SECRET;
-    const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || "http://127.0.0.1:3105";
+    const baseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL || "http://localhost:3000";
     const suffix = Date.now();
     const emailA = `e2e-a-${suffix}@example.test`;
     const emailB = `e2e-b-${suffix}@example.test`;
@@ -127,9 +127,9 @@ test.describe("E2E: Cross-Device Partner Detection & Richest-Data Adaptive Pairi
         phoneB.goto(`${baseUrl}/account`),
       ]);
 
-      await expect(laptopA.getByText("Menunggu Pasangan").first()).toBeVisible({ timeout: 10000 });
-      await expect(phoneA.getByText("Menunggu Pasangan").first()).toBeVisible({ timeout: 10000 });
-      await expect(phoneB.getByText("Menunggu Pasangan").first()).toBeVisible({ timeout: 10000 });
+      await expect(laptopA.locator("#tour-account-pair").getByText("Menunggu Pasangan")).toBeVisible({ timeout: 10000 });
+      await expect(phoneA.locator("#tour-account-pair").getByText("Menunggu Pasangan")).toBeVisible({ timeout: 10000 });
+      await expect(phoneB.locator("#tour-account-pair").getByText("Menunggu Pasangan")).toBeVisible({ timeout: 10000 });
 
       // Assert zero infinite fetch loop on Laptop A over 4.5s (poll interval is 3s on /account)
       const countStart = laptopASyncGets;
@@ -141,7 +141,7 @@ test.describe("E2E: Cross-Device Partner Detection & Richest-Data Adaptive Pairi
 
       // Partner B pairs with Partner A's invite code -> preview modal opens with "Isi Terbanyak"
       await phoneB.locator("#partner-code-input").fill(inviteCodeA);
-      await phoneB.getByRole("button", { name: "Sinkronkan Sekarang" }).click();
+      await phoneB.getByRole("button", { name: "Sinkronkan" }).click();
 
       const dialog = phoneB.getByRole("dialog");
       await expect(dialog).toBeVisible({ timeout: 10000 });
@@ -153,17 +153,17 @@ test.describe("E2E: Cross-Device Partner Detection & Richest-Data Adaptive Pairi
       await phoneB.getByRole("button", { name: "Selesai" }).click();
 
       // HP B shows connected state + Partner A + Surabaya
-      await expect(phoneB.getByText("Akun Saling Terhubung")).toBeVisible({ timeout: 10000 });
+      await expect(phoneB.locator("#tour-account-pair").getByText("Saling Terhubung")).toBeVisible({ timeout: 10000 });
       await expect(phoneB.locator("#account-city")).toHaveValue("Surabaya");
 
       // WITHOUT RELOAD: Laptop A and Phone A automatically detect Partner B!
-      await expect(laptopA.getByText("Akun Saling Terhubung")).toBeVisible({ timeout: 10000 });
-      await expect(laptopA.getByText("Dina E2E").first()).toBeVisible();
+      await expect(laptopA.locator("#tour-account-pair").getByText("Saling Terhubung")).toBeVisible({ timeout: 10000 });
+      await expect(laptopA.locator("#tour-account-pair").getByText("Dina E2E")).toBeVisible();
       await expect(laptopA.locator("#account-city")).toHaveValue("Surabaya");
-      await expect(laptopA.locator('[data-nav-chrome="desktop-sidebar"]').getByText("Terhubung", { exact: true })).toBeVisible();
+      await expect(laptopA.locator('[data-nav-chrome="desktop-sidebar"]').getByText("Aktif", { exact: true })).toBeVisible();
 
-      await expect(phoneA.getByText("Akun Saling Terhubung")).toBeVisible({ timeout: 10000 });
-      await expect(phoneA.getByText("Dina E2E").first()).toBeVisible();
+      await expect(phoneA.locator("#tour-account-pair").getByText("Saling Terhubung")).toBeVisible({ timeout: 10000 });
+      await expect(phoneA.locator("#tour-account-pair").getByText("Dina E2E")).toBeVisible();
 
       // Assert 0 horizontal overflow on mobile & desktop /account
       for (const p of [laptopA, phoneB]) {
@@ -174,14 +174,14 @@ test.describe("E2E: Cross-Device Partner Detection & Richest-Data Adaptive Pairi
       }
 
       // Partner B unpairs -> dismiss success alert -> HP B immediately disconnects, Laptop A & Phone A auto-detect
-      await phoneB.getByRole("button", { name: "Batalkan Hubungan" }).click();
+      await phoneB.getByRole("button", { name: "Putuskan" }).click();
       await phoneB.getByRole("button", { name: "Ya, Batalkan" }).click();
       await expect(phoneB.getByRole("button", { name: "Selesai" })).toBeVisible({ timeout: 10000 });
       await phoneB.getByRole("button", { name: "Selesai" }).click();
 
-      await expect(phoneB.getByText("Menunggu Pasangan").first()).toBeVisible({ timeout: 10000 });
-      await expect(laptopA.getByText("Menunggu Pasangan").first()).toBeVisible({ timeout: 10000 });
-      await expect(phoneA.getByText("Menunggu Pasangan").first()).toBeVisible({ timeout: 10000 });
+      await expect(phoneB.locator("#tour-account-pair").getByText("Menunggu Pasangan")).toBeVisible({ timeout: 10000 });
+      await expect(laptopA.locator("#tour-account-pair").getByText("Menunggu Pasangan")).toBeVisible({ timeout: 10000 });
+      await expect(phoneA.locator("#tour-account-pair").getByText("Menunggu Pasangan")).toBeVisible({ timeout: 10000 });
 
       expect(errors).toHaveLength(0);
     } finally {

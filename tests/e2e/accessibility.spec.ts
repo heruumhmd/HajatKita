@@ -8,6 +8,8 @@ test.describe("E2E: Accessibility & WCAG Compliance", () => {
     { name: "Guests", path: "/guests" },
     { name: "Budget", path: "/budget" },
     { name: "Account", path: "/account" },
+    { name: "Timeline", path: "/timeline" },
+    { name: "Rundown", path: "/rundown" },
   ];
 
   for (const p of PAGES_TO_AUDIT) {
@@ -25,19 +27,23 @@ test.describe("E2E: Accessibility & WCAG Compliance", () => {
 
       if (criticalViolations.length > 0) {
         console.warn(
-          `⚠️ [A11Y REPORT] ${p.name} has ${criticalViolations.length} critical/serious accessibility issues:`
+          `[A11Y REPORT] ${p.name} has ${criticalViolations.length} critical/serious accessibility issues:`
         );
         for (const v of criticalViolations) {
-          console.warn(`   - [${v.impact?.toUpperCase()}] ${v.id}: ${v.help} (${v.nodes.length} occurrences)`);
+          console.warn(
+            `   - [${v.impact?.toUpperCase()}] ${v.id}: ${v.help} (${v.nodes.length} occurrences) -> ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join("; ")}`
+          );
         }
       }
 
-      // We document violations for TEST-REPORT.md
-      expect(accessibilityScanResults).toBeDefined();
+      expect(
+        criticalViolations,
+        `Critical/serious Axe violations on ${p.name}: ${criticalViolations.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`
+      ).toHaveLength(0);
     });
   }
 
-  test("Icon-only buttons missing aria-label or title attribute audit", async ({ page }) => {
+  test("Icon-only buttons have accessible names on Landing page", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("domcontentloaded");
 
@@ -51,7 +57,6 @@ test.describe("E2E: Accessibility & WCAG Compliance", () => {
         const ariaLabelledBy = btn.getAttribute("aria-labelledby")?.trim() || "";
         const title = btn.getAttribute("title")?.trim() || "";
 
-        // If button has no accessible text, aria-label, aria-labelledby, or title
         if (!text && !ariaLabel && !ariaLabelledBy && !title) {
           violations.push({
             html: btn.outerHTML.slice(0, 100),
@@ -62,7 +67,9 @@ test.describe("E2E: Accessibility & WCAG Compliance", () => {
       return violations;
     });
 
-    console.log(`[INFO] Found ${unlabeledButtons.length} icon-only buttons without aria-label/title on Landing page`);
-    expect(unlabeledButtons).toBeDefined();
+    expect(
+      unlabeledButtons,
+      `Found unlabeled icon-only buttons: ${JSON.stringify(unlabeledButtons)}`
+    ).toHaveLength(0);
   });
 });

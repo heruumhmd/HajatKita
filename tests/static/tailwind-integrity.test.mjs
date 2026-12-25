@@ -55,4 +55,47 @@ test("Static Suite: Tailwind Production CSS Integrity", async (t) => {
     walk(srcDir);
     assert.deepEqual(findings, [], `Found invalid Tailwind v4/deleted CSS classes:\n${findings.join("\n")}`);
   });
+
+  await t.test("All 13 workspace pages use PageHeader with zero raw modals, zero gradients, and zero narrow max-w-4xl", () => {
+    const workspacePages = [
+      "account",
+      "activity",
+      "administration",
+      "alignment",
+      "budget",
+      "ceremony",
+      "guests",
+      "post-wedding",
+      "rundown",
+      "savings",
+      "seserahan",
+      "timeline",
+      "vendors",
+    ];
+    const missingPageHeader = [];
+    const rawModals = [];
+    const gradients = [];
+    const narrowWrappers = [];
+
+    for (const slug of workspacePages) {
+      const full = path.resolve(process.cwd(), "src/app", slug, "page.tsx");
+      const content = fs.readFileSync(full, "utf8");
+      if (!content.includes("<PageHeader")) missingPageHeader.push(slug);
+      if (/fixed\s+inset-0/.test(content)) rawModals.push(slug);
+      if (/bg-gradient-to-/.test(content)) gradients.push(slug);
+      if (/\bmax-w-4xl\b/.test(content)) narrowWrappers.push(slug);
+    }
+
+    const savingsDir = path.resolve(process.cwd(), "src/components/savings");
+    for (const entry of fs.readdirSync(savingsDir)) {
+      if (!entry.endsWith(".tsx")) continue;
+      const content = fs.readFileSync(path.join(savingsDir, entry), "utf8");
+      if (/fixed\s+inset-0/.test(content)) rawModals.push(`savings/${entry}`);
+    }
+
+    assert.deepEqual(missingPageHeader, [], `Pages missing <PageHeader>: ${missingPageHeader.join(", ")}`);
+    assert.deepEqual(rawModals, [], `Pages/components with raw fixed inset-0 modal: ${rawModals.join(", ")}`);
+    assert.deepEqual(gradients, [], `Workspace pages with legacy bg-gradient-to-*: ${gradients.join(", ")}`);
+    assert.deepEqual(narrowWrappers, [], `Workspace pages with narrow max-w-4xl wrapper: ${narrowWrappers.join(", ")}`);
+  });
 });

@@ -22,7 +22,8 @@ const VIEWPORTS = [
   { width: 768, height: 1024, label: "tablet-portrait" },
   { width: 1024, height: 768, label: "tablet-landscape" },
   { width: 1280, height: 800, label: "laptop" },
-  { width: 1536, height: 864, label: "desktop" },
+  { width: 1440, height: 900, label: "desktop" },
+  { width: 1536, height: 864, label: "desktop-hd" },
 ];
 
 test.describe("E2E: Multi-Device Responsive Matrix", () => {
@@ -37,28 +38,66 @@ test.describe("E2E: Multi-Device Responsive Matrix", () => {
       for (const route of WORKSPACE_ROUTES) {
         await page.goto(route);
         await page.waitForLoadState("domcontentloaded");
-        await page.locator("h1").first().waitFor({ state: "visible", timeout: 5000 });
+        await expect(
+          page.locator("h1"),
+          `Expected exactly 1 <h1> on ${route} at ${vp.label}`
+        ).toHaveCount(1);
 
-        const metrics = await page.evaluate(() => ({
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth: window.innerWidth,
-          h1Count: document.querySelectorAll("h1").length,
-        }));
+        const metrics = await page.evaluate(() => {
+          const h1 = document.querySelector("h1");
+          const rect = h1?.getBoundingClientRect();
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            h1Width: rect ? Math.round(rect.width) : 0,
+          };
+        });
 
         expect(
           metrics.scrollWidth,
           `Overflow on ${route} at ${vp.label}: scrollWidth=${metrics.scrollWidth} > innerWidth=${metrics.innerWidth}`
         ).toBeLessThanOrEqual(metrics.innerWidth);
 
-        expect(
-          metrics.h1Count,
-          `Expected exactly 1 <h1> on ${route} at ${vp.label}, found ${metrics.h1Count}`
-        ).toBe(1);
+        if (vp.width >= 1024) {
+          expect(
+            metrics.h1Width,
+            `Heading <h1> looks cramped on ${route} at ${vp.label}: width=${metrics.h1Width}px`
+          ).toBeGreaterThanOrEqual(240);
+        }
       }
 
       expect(pageErrors).toHaveLength(0);
     });
   }
+
+  test("Desktop sidebar displays all 14 menu links cleanly without vertical clipping at 1440x900", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/account");
+    await page.waitForLoadState("domcontentloaded");
+
+    const desktopSidebar = page.locator('[data-nav-chrome="desktop-sidebar"]');
+    await expect(desktopSidebar).toBeVisible();
+
+    const navStats = await desktopSidebar.locator("nav").evaluate((nav) => {
+      const links = Array.from(nav.querySelectorAll("a"));
+      return {
+        linkCount: links.length,
+        scrollHeight: nav.scrollHeight,
+        clientHeight: nav.clientHeight,
+        firstTop: links[0]?.getBoundingClientRect().top ?? 0,
+        lastBottom: links[links.length - 1]?.getBoundingClientRect().bottom ?? 0,
+        navTop: nav.getBoundingClientRect().top,
+        navBottom: nav.getBoundingClientRect().bottom,
+      };
+    });
+
+    expect(navStats.linkCount).toBe(14);
+    expect(navStats.firstTop).toBeGreaterThanOrEqual(navStats.navTop - 2);
+    expect(navStats.lastBottom).toBeLessThanOrEqual(navStats.navBottom + 2);
+    expect(navStats.scrollHeight).toBeLessThanOrEqual(navStats.clientHeight + 2);
+  });
 
   test("3-tier adaptive navigation: mobile bottom bar, tablet rail, laptop collapsible sidebar", async ({
     page,
@@ -98,7 +137,7 @@ test.describe("E2E: Multi-Device Responsive Matrix", () => {
     await expect(drawer).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // 3. Laptop (1280x800): desktop sidebar visible & collapsible to 72px
+    // 3. Laptop (1280x800): desktop sidebar visible & collapsible to 68px
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(desktopSidebar).toBeVisible();
     await expect(tabletRail).toBeHidden();
@@ -108,9 +147,9 @@ test.describe("E2E: Multi-Device Responsive Matrix", () => {
     expect(expandedWidth).toBeGreaterThanOrEqual(230);
 
     await desktopSidebar.getByRole("button", { name: "Ciutkan sidebar" }).click();
-    await expect(desktopSidebar).toHaveClass(/w-\[72px\]/);
+    await expect(desktopSidebar).toHaveClass(/w-\[68px\]/);
     await desktopSidebar.getByRole("button", { name: "Perluas sidebar" }).click();
-    await expect(desktopSidebar).not.toHaveClass(/w-\[72px\]/);
+    await expect(desktopSidebar).not.toHaveClass(/w-\[68px\]/);
   });
 
   test("Bottom-sheet modal opens cleanly without overflow on mobile 320x568 and closes on Escape", async ({
