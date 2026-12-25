@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useId } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { LifeSavingsGoal, LifeSavingsCategory } from "@/types";
 import { formatRupiah } from "@/lib/utils";
+import { showToastWarning } from "@/lib/swal";
 import { Modal } from "@/components/ui/modal";
 
 interface GoalModalProps {
@@ -43,6 +44,7 @@ export function GoalModal({
   const [goalInstrument, setGoalInstrument] = useState("");
   const [goalPriority, setGoalPriority] = useState<"HIGH" | "MEDIUM" | "LOW">("HIGH");
   const [goalNotes, setGoalNotes] = useState("");
+  const instrumentEditedRef = useRef(false);
 
   const formId = useId();
   const catId = useId();
@@ -66,6 +68,10 @@ export function GoalModal({
       setGoalInstrument(
         editingGoal.instrument || categoryMeta[editingGoal.category]?.defaultInstrument || ""
       );
+      instrumentEditedRef.current = Boolean(
+        editingGoal.instrument &&
+          editingGoal.instrument !== categoryMeta[editingGoal.category]?.defaultInstrument
+      );
       setGoalPriority(editingGoal.priority);
       setGoalNotes(editingGoal.notes || "");
     } else {
@@ -75,6 +81,7 @@ export function GoalModal({
       setGoalTargetDate("");
       setGoalMonthlyCommitment("");
       setGoalInstrument(categoryMeta[initialCategory]?.defaultInstrument || "");
+      instrumentEditedRef.current = false;
       setGoalPriority("HIGH");
       setGoalNotes("");
     }
@@ -82,17 +89,29 @@ export function GoalModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!goalTitle.trim()) return;
+    const cleanTitle = goalTitle.trim();
+    if (!cleanTitle) {
+      showToastWarning("Judul target impian wajib diisi.");
+      return;
+    }
 
-    const targetNum = Math.max(0, parseFloat(goalTargetAmount) || 0);
-    const monthlyNum = Math.max(0, parseFloat(goalMonthlyCommitment) || 0);
+    const targetNum = parseFloat(goalTargetAmount);
+    if (!Number.isFinite(targetNum) || targetNum < 1) {
+      showToastWarning("Target nominal harus lebih dari Rp 0.");
+      return;
+    }
+    const monthlyNum = goalMonthlyCommitment.trim() === "" ? 0 : parseFloat(goalMonthlyCommitment);
+    if (!Number.isFinite(monthlyNum) || monthlyNum < 0) {
+      showToastWarning("Komitmen tabungan bulanan tidak boleh negatif.");
+      return;
+    }
 
     onSave({
-      title: goalTitle.trim(),
+      title: cleanTitle,
       category: goalCategory,
-      targetAmount: targetNum,
+      targetAmount: Math.round(targetNum),
       targetDate: goalTargetDate || undefined,
-      monthlyCommitment: monthlyNum || undefined,
+      monthlyCommitment: monthlyNum > 0 ? Math.round(monthlyNum) : undefined,
       instrument: goalInstrument.trim() || categoryMeta[goalCategory]?.defaultInstrument,
       priority: goalPriority,
       notes: goalNotes.trim() || undefined,
@@ -136,8 +155,9 @@ export function GoalModal({
             onChange={(e) => {
               const c = e.target.value as LifeSavingsCategory;
               setGoalCategory(c);
-              if (!goalInstrument) {
+              if (!instrumentEditedRef.current || !goalInstrument.trim()) {
                 setGoalInstrument(categoryMeta[c]?.defaultInstrument || "");
+                instrumentEditedRef.current = false;
               }
             }}
             className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm font-medium text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
@@ -173,6 +193,7 @@ export function GoalModal({
             <input
               id={targetId}
               type="number"
+              min="1"
               required
               value={goalTargetAmount}
               onChange={(e) => setGoalTargetAmount(e.target.value)}
@@ -193,6 +214,7 @@ export function GoalModal({
             <input
               id={monthlyId}
               type="number"
+              min="0"
               value={goalMonthlyCommitment}
               onChange={(e) => setGoalMonthlyCommitment(e.target.value)}
               placeholder="3000000"

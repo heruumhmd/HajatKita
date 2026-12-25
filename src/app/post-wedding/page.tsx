@@ -5,7 +5,7 @@ import { Home, Plus, ExternalLink, Gift, Check, Trash2, Copy, Edit2 } from "luci
 import { useWedding } from "@/context/wedding-context";
 import { PostWeddingItem, ItemPriority } from "@/types";
 import { formatRupiah, safeUrl } from "@/lib/utils";
-import { showToastSuccess, showToastInfo, showConfirmDialog, showPromptDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog, showPromptDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
 
@@ -50,10 +50,12 @@ export default function PostWeddingPage() {
       text: `Masukkan nama rekan / keluarga yang menghadiahkan "${item.name}":`,
       inputPlaceholder: "Contoh: Bpk. Hendra & Rekan Kerja",
       confirmButtonText: "Konfirmasi Hadiahkan",
+      inputValidator: (val) => (!val.trim() ? "Nama pemberi kado wajib diisi." : null),
     });
-    if (!friendName) return;
-    claimPostWedding(item.id, friendName);
-    showToastSuccess(`Kado "${item.name}" berhasil diklaim atas nama ${friendName}.`);
+    const cleanFriend = friendName?.trim();
+    if (!cleanFriend) return;
+    claimPostWedding(item.id, cleanFriend);
+    showToastSuccess(`Kado "${item.name}" berhasil diklaim atas nama ${cleanFriend}.`);
   };
 
   const handleOpenAdd = () => {
@@ -82,34 +84,48 @@ export default function PostWeddingPage() {
 
   const handleSaveItem = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!requireAuth()) return;
+    const cleanName = name.trim();
+    if (!cleanName) {
+      showToastWarning("Nama barang wajib diisi.");
+      return;
+    }
 
-    const priceNum = Math.max(0, parseFloat(price) || 0);
-    const cleanUrl = safeUrl(purchaseUrl);
+    const rawPrice = price.trim() === "" ? 0 : parseFloat(price);
+    if (!Number.isFinite(rawPrice) || rawPrice < 0) {
+      showToastWarning("Estimasi harga tidak boleh negatif.");
+      return;
+    }
+    const trimmedUrl = purchaseUrl.trim();
+    const cleanUrl = trimmedUrl ? safeUrl(trimmedUrl) : "";
+    if (trimmedUrl && !cleanUrl) {
+      showToastWarning("Tautan referensi harus menggunakan format http:// atau https://.");
+      return;
+    }
 
     if (editingItem) {
       editPostWedding({
         ...editingItem,
-        name: name.trim(),
+        name: cleanName,
         roomCategory,
         brand: brand.trim() || "Generic",
-        price: priceNum,
+        price: rawPrice,
         purchaseUrl: cleanUrl,
         priority,
       });
-      showToastSuccess(`Wishlist "${name}" berhasil diperbarui.`);
+      showToastSuccess(`Wishlist "${cleanName}" berhasil diperbarui.`);
     } else {
       addPostWedding({
-        name: name.trim(),
+        name: cleanName,
         roomCategory,
         brand: brand.trim() || "Generic",
-        price: priceNum,
+        price: rawPrice,
         purchaseUrl: cleanUrl,
         priority,
         isAcquired: false,
         isGiftClaimable: true,
       });
-      showToastSuccess(`Wishlist "${name}" berhasil ditambahkan.`);
+      showToastSuccess(`Wishlist "${cleanName}" berhasil ditambahkan.`);
     }
 
     setIsModalOpen(false);
@@ -156,12 +172,22 @@ export default function PostWeddingPage() {
   const acquiredCount = postWedding.filter((i) => i.isAcquired).length;
 
   const copyShareLink = () => {
+    if (!wedding.slug) {
+      showToastWarning("Atur slug tautan publik di menu Akun & Pasangan terlebih dahulu.");
+      return;
+    }
     if (typeof window !== "undefined" && navigator.clipboard) {
-      const url = `${window.location.origin}/registry/${wedding.slug || "kami-berdua"}`;
-      void navigator.clipboard.writeText(url);
-      setCopiedLink(true);
-      showToastSuccess("Tautan wishlist kado berhasil disalin.");
-      window.setTimeout(() => setCopiedLink(false), 2500);
+      const url = `${window.location.origin}/registry/${wedding.slug}`;
+      void navigator.clipboard
+        .writeText(url)
+        .then(() => {
+          setCopiedLink(true);
+          showToastSuccess("Tautan wishlist kado berhasil disalin.");
+          window.setTimeout(() => setCopiedLink(false), 2500);
+        })
+        .catch(() => {
+          showToastWarning("Gagal menyalin tautan ke clipboard.");
+        });
     }
   };
 
@@ -240,24 +266,41 @@ export default function PostWeddingPage() {
           <span className="text-[11px] uppercase tracking-wider text-[#57534E] font-semibold block">
             Registry Publik
           </span>
-          <a
-            href={`/registry/${wedding.slug || "registry-kami"}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 min-w-0 break-all"
-          >
-            <span>/registry/{wedding.slug || "registry-kami"}</span>
-            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          </a>
-          <span className="text-xs text-[#57534E] block mt-1">
-            Dapat diklaim rekan &amp; kerabat
-          </span>
+          {wedding.slug ? (
+            <>
+              <a
+                href={`/registry/${wedding.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 min-w-0 break-all"
+              >
+                <span>/registry/{wedding.slug}</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </a>
+              <span className="text-xs text-[#57534E] block mt-1">
+                Dapat diklaim rekan &amp; kerabat
+              </span>
+            </>
+          ) : (
+            <>
+              <a
+                href="/account"
+                className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2"
+              >
+                <span>Atur Slug di Akun</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </a>
+              <span className="text-xs text-[#57534E] block mt-1">
+                Simpan slug publik untuk mengaktifkan registry
+              </span>
+            </>
+          )}
         </div>
       </div>
 
       <div className="bg-white p-4 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0">
-          {["ALL", "Kamar Tidur", "Dapur", "Ruang Keluarga", "Elektronik"].map((room) => (
+          {["ALL", "Kamar Tidur", "Dapur", "Ruang Keluarga", "Elektronik", "Lainnya"].map((room) => (
             <button
               key={room}
               type="button"
@@ -341,6 +384,18 @@ export default function PostWeddingPage() {
                 <p className="text-sm font-mono font-bold tabular-nums text-[#1C1917]">
                   {formatRupiah(item.price)}
                 </p>
+
+                {safeUrl(item.purchaseUrl) ? (
+                  <a
+                    href={safeUrl(item.purchaseUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A5F] hover:underline"
+                  >
+                    <span>Referensi Produk</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                ) : null}
 
                 {item.claimedBy ? (
                   <p className="text-xs text-[#166534] bg-[#ECFDF5] px-3 py-2 rounded-xl font-medium break-words">

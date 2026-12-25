@@ -5,7 +5,7 @@ import { Gift, Plus, ExternalLink, Package, Search, Trash2, Edit2, Check } from 
 import { useWedding } from "@/context/wedding-context";
 import { SeserahanItem } from "@/types";
 import { formatRupiah, safeUrl } from "@/lib/utils";
-import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
 
@@ -81,38 +81,52 @@ export default function SeserahanPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newItemName.trim()) return;
+    if (!requireAuth()) return;
+    const cleanName = newItemName.trim();
+    if (!cleanName) {
+      showToastWarning("Nama barang seserahan wajib diisi.");
+      return;
+    }
 
-    const priceNum = Math.max(0, parseFloat(newPrice) || 0);
-    const cleanUrl = safeUrl(newUrl);
+    const rawPrice = newPrice.trim() === "" ? 0 : parseFloat(newPrice);
+    if (!Number.isFinite(rawPrice) || rawPrice < 0) {
+      showToastWarning("Estimasi harga tidak boleh negatif.");
+      return;
+    }
+    const trimmedUrl = newUrl.trim();
+    const cleanUrl = trimmedUrl ? safeUrl(trimmedUrl) : "";
+    if (trimmedUrl && !cleanUrl) {
+      showToastWarning("Tautan toko online harus menggunakan format http:// atau https://.");
+      return;
+    }
 
     if (editingItem) {
       editSeserahan({
         ...editingItem,
         boxNumber: newBoxNumber,
         boxName: BOX_NAMES[newBoxNumber] || `Kotak ${newBoxNumber}`,
-        name: newItemName.trim(),
+        name: cleanName,
         brand: newBrand.trim() || "Custom",
         category: newCategory,
-        estimatedPrice: priceNum,
+        estimatedPrice: rawPrice,
         purchaseUrl: cleanUrl,
         notes: newNotes,
       });
-      showToastSuccess(`Barang "${newItemName}" berhasil diperbarui.`);
+      showToastSuccess(`Barang "${cleanName}" berhasil diperbarui.`);
     } else {
       addSeserahan({
         boxNumber: newBoxNumber,
         boxName: BOX_NAMES[newBoxNumber] || `Kotak ${newBoxNumber}`,
-        name: newItemName.trim(),
+        name: cleanName,
         brand: newBrand.trim() || "Custom",
         category: newCategory,
-        estimatedPrice: priceNum,
+        estimatedPrice: rawPrice,
         purchaseUrl: cleanUrl,
         isPurchased: false,
         notes: newNotes,
       });
       showToastSuccess(
-        `Barang "${newItemName}" berhasil ditambahkan ke ${BOX_NAMES[newBoxNumber] || "kotak seserahan"}.`
+        `Barang "${cleanName}" berhasil ditambahkan ke ${BOX_NAMES[newBoxNumber] || "kotak seserahan"}.`
       );
     }
 
@@ -161,7 +175,10 @@ export default function SeserahanPage() {
   );
   const totalPurchased = safeSeserahanList
     .filter((i) => i && i.isPurchased)
-    .reduce((acc, curr) => acc + (curr?.actualPrice || curr?.estimatedPrice || 0), 0);
+    .reduce((acc, curr) => acc + (curr?.actualPrice ?? curr?.estimatedPrice ?? 0), 0);
+  const totalRemainingEstimated = safeSeserahanList
+    .filter((i) => i && !i.isPurchased)
+    .reduce((acc, curr) => acc + (curr?.estimatedPrice ?? 0), 0);
   const purchasedCount = safeSeserahanList.filter((i) => i && i.isPurchased).length;
   const pct =
     safeSeserahanList.length > 0
@@ -226,7 +243,7 @@ export default function SeserahanPage() {
             {formatRupiah(totalPurchased)}
           </span>
           <span className="text-xs text-[#57534E] tabular-nums">
-            Sisa: {formatRupiah(Math.max(0, totalEstimated - totalPurchased))}
+            Sisa: {formatRupiah(Math.max(0, totalRemainingEstimated))}
           </span>
         </div>
       </div>
@@ -245,7 +262,7 @@ export default function SeserahanPage() {
             Semua ({safeSeserahanList.length})
           </button>
           {[1, 2, 3, 4, 5, 6, 7, 8].map((boxNum) => {
-            const count = safeSeserahanList.filter((i) => i.boxNumber === boxNum).length;
+            const count = safeSeserahanList.filter((i) => i?.boxNumber === boxNum).length;
             return (
               <button
                 key={boxNum}
@@ -313,7 +330,7 @@ export default function SeserahanPage() {
                 <div className="space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-[#855F22] bg-[#FBF5E8] px-2 py-0.5 rounded-md truncate max-w-full">
-                      {item.boxName.replace(/Box/gi, "Kotak")}
+                      {(item.boxName || `Kotak ${item.boxNumber}`).replace(/Box/gi, "Kotak")}
                     </span>
                     <span
                       className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
@@ -504,6 +521,7 @@ export default function SeserahanPage() {
               <input
                 id={priceId}
                 type="number"
+                min="0"
                 required
                 placeholder="1250000"
                 value={newPrice}

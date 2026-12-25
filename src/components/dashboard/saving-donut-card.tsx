@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { Wallet, Plus, TrendingUp, CheckCircle2, Trash2, Edit2 } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 import { useWedding } from "@/context/wedding-context";
-import { showToastSuccess, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showConfirmDialog } from "@/lib/swal";
 import { Modal } from "@/components/ui/modal";
 
 const EDITORIAL_DONUT_PALETTE = [
@@ -29,6 +29,7 @@ export function SavingDonutCard() {
   const [depositAmount, setDepositAmount] = useState("");
   const [contributor, setContributor] = useState("Calon Suami");
   const [customLabel, setCustomLabel] = useState("");
+  const isSubmittingRef = useRef(false);
 
   const contributorId = useId();
   const labelId = useId();
@@ -76,7 +77,10 @@ export function SavingDonutCard() {
     if (!item) return;
     setEditingId(item.id || idOrIdx);
     setDepositAmount(item.amount.toString());
-    setCustomLabel(item.label);
+    const defaultLabelMatch = /^Tabungan (Calon Suami|Calon Istri|Bantuan Keluarga|Tabungan Bersama)$/.test(
+      item.label
+    );
+    setCustomLabel(defaultLabelMatch ? "" : item.label);
     if (item.label.includes("Calon Istri") || item.label.includes("Istri")) {
       setContributor("Calon Istri");
     } else if (item.label.includes("Keluarga")) {
@@ -89,11 +93,17 @@ export function SavingDonutCard() {
     setIsModalOpen(true);
   };
 
-  const handleSaveDeposit = async (e: React.FormEvent) => {
+  const handleSaveDeposit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
+    if (!requireAuth()) return;
     const amountNum = Number(depositAmount);
-    if (!Number.isFinite(amountNum) || amountNum < 1) return;
+    if (!Number.isFinite(amountNum) || amountNum < 1) {
+      showToastWarning("Nominal setoran harus lebih dari Rp 0.");
+      return;
+    }
 
+    isSubmittingRef.current = true;
     const label = customLabel.trim() || `Tabungan ${contributor}`;
 
     if (editingId !== null) {
@@ -115,17 +125,18 @@ export function SavingDonutCard() {
         color,
       });
 
-      try {
-        const confettiModule = await import("canvas-confetti");
-        confettiModule.default({
-          particleCount: 45,
-          spread: 60,
-          origin: { y: 0.7 },
-          colors: ["#8C3B2B", "#1E3A5F", "#C29B52"],
+      void import("canvas-confetti")
+        .then((confettiModule) => {
+          confettiModule.default({
+            particleCount: 45,
+            spread: 60,
+            origin: { y: 0.7 },
+            colors: ["#8C3B2B", "#1E3A5F", "#C29B52"],
+          });
+        })
+        .catch(() => {
+          // Confetti is purely decorative
         });
-      } catch {
-        // Confetti is purely decorative
-      }
 
       showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil dicatat`);
     }
@@ -134,6 +145,7 @@ export function SavingDonutCard() {
     setEditingId(null);
     setDepositAmount("");
     setCustomLabel("");
+    isSubmittingRef.current = false;
   };
 
   const handleDeleteDeposit = async (idOrIdx: string | number) => {

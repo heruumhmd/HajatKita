@@ -10,8 +10,11 @@ export default function InvitationIndexPage() {
 
   useEffect(() => {
     if (!isInitialized) return;
-    const slug = wedding.slug || "undangan-kami";
-    router.replace(`/invitation/${slug}`);
+    if (wedding.slug) {
+      router.replace(`/invitation/${wedding.slug}`);
+    } else {
+      router.replace("/account");
+    }
   }, [isInitialized, wedding.slug, router]);
 
   return (

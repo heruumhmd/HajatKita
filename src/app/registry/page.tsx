@@ -10,8 +10,11 @@ export default function RegistryIndexPage() {
 
   useEffect(() => {
     if (!isInitialized) return;
-    const slug = wedding.slug || "registry-kami";
-    router.replace(`/registry/${slug}`);
+    if (wedding.slug) {
+      router.replace(`/registry/${wedding.slug}`);
+    } else {
+      router.replace("/account");
+    }
   }, [isInitialized, wedding.slug, router]);
 
   return (

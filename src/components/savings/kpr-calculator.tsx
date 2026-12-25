@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
+import { calculateKpr } from "@/lib/calculators";
 import { LifeSavingsCategory } from "@/types";
 
 interface KprCalculatorProps {
@@ -17,45 +18,37 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
   const [kprJointIncome, setKprJointIncome] = useState("18000000");
 
   const kprCalculations = useMemo(() => {
-    const price = Math.max(0, parseFloat(kprHomePrice) || 0);
-    const dpPercent = Math.max(0, Math.min(100, parseFloat(kprDpPercent) || 0));
-    const tenor = Math.max(1, parseInt(kprTenor, 10) || 15);
-    const rate = Math.max(0, parseFloat(kprInterestRate) || 7.25);
-    const income = Math.max(0, parseFloat(kprJointIncome) || 0);
+    const rawPrice = parseFloat(kprHomePrice);
+    const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
+    const rawDp = parseFloat(kprDpPercent);
+    const dpPercent = Number.isFinite(rawDp) ? Math.max(0, Math.min(100, rawDp)) : 0;
+    const rawTenor = parseInt(kprTenor, 10);
+    const tenor = Number.isFinite(rawTenor) && rawTenor > 0 ? rawTenor : 15;
+    const rawRate = parseFloat(kprInterestRate);
+    const rate = Number.isFinite(rawRate) && rawRate >= 0 ? rawRate : 7.25;
+    const rawIncome = parseFloat(kprJointIncome);
+    const income = Number.isFinite(rawIncome) && rawIncome > 0 ? rawIncome : 0;
 
-    const dpNominal = (price * dpPercent) / 100;
-    const loanPrincipal = Math.max(0, price - dpNominal);
-    const estimatedExtraFees = loanPrincipal * 0.055;
-    const totalCashNeededForDP = dpNominal + estimatedExtraFees;
-
-    const monthlyRate = rate / 100 / 12;
-    const totalMonths = tenor * 12;
-    let monthlyInstallment = 0;
-    if (loanPrincipal > 0 && monthlyRate > 0) {
-      monthlyInstallment =
-        (loanPrincipal * (monthlyRate * Math.pow(1 + monthlyRate, totalMonths))) /
-        (Math.pow(1 + monthlyRate, totalMonths) - 1);
-    } else if (loanPrincipal > 0) {
-      monthlyInstallment = loanPrincipal / totalMonths;
-    }
-
-    const dsr = income > 0 ? ((monthlyInstallment / income) * 100).toFixed(1) : "0";
-    const dsrNum = parseFloat(dsr);
-    let dsrStatus: "SEHAT" | "WASPADA" | "BERBAHAYA" = "SEHAT";
-    if (dsrNum > 40) {
-      dsrStatus = "BERBAHAYA";
-    } else if (dsrNum > 30) {
-      dsrStatus = "WASPADA";
-    }
+    const result = calculateKpr({
+      propertyPrice: price,
+      downPaymentPercent: dpPercent,
+      tenorYears: tenor,
+      annualInterestRatePercent: rate,
+      monthlyIncome: income,
+    });
+    const estimatedExtraFees = Math.round(result.loanAmount * 0.055);
+    const totalCashNeededForDP = result.downPaymentAmount + estimatedExtraFees;
+    const dsrStatus: "BELUM_DIISI" | "SEHAT" | "WASPADA" | "BERBAHAYA" =
+      result.healthStatus === "RISIKO" ? "BERBAHAYA" : result.healthStatus;
 
     return {
       price,
-      dpNominal,
+      dpNominal: result.downPaymentAmount,
       estimatedExtraFees,
       totalCashNeededForDP,
-      loanPrincipal,
-      monthlyInstallment,
-      dsr,
+      loanPrincipal: result.loanAmount,
+      monthlyInstallment: result.monthlyInstallment,
+      dsr: result.dsrPercent.toFixed(1),
       dsrStatus,
     };
   }, [kprHomePrice, kprDpPercent, kprTenor, kprInterestRate, kprJointIncome]);
@@ -115,6 +108,8 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
             </label>
             <input
               type="number"
+              min="0"
+              max="100"
               step="0.05"
               value={kprInterestRate}
               onChange={(e) => setKprInterestRate(e.target.value)}
@@ -147,10 +142,14 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
                 ? "bg-emerald-100 text-emerald-800 border-emerald-300"
                 : kprCalculations.dsrStatus === "WASPADA"
                 ? "bg-amber-100 text-amber-800 border-amber-300"
+                : kprCalculations.dsrStatus === "BELUM_DIISI"
+                ? "bg-slate-100 text-slate-700 border-slate-300"
                 : "bg-rose-100 text-rose-800 border-rose-300"
             }`}
           >
-            DSR {kprCalculations.dsr}% ({kprCalculations.dsrStatus})
+            {kprCalculations.dsrStatus === "BELUM_DIISI"
+              ? "Isi Gaji Berdua"
+              : `DSR ${kprCalculations.dsr}% (${kprCalculations.dsrStatus})`}
           </span>
         </div>
 

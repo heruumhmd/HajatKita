@@ -132,39 +132,60 @@ export function GoalCardsGrid({
 
       {/* Empty State */}
       {filteredGoals.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 sm:p-12 text-center border border-dashed border-slate-300 space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 mx-auto shadow-editorial-sm">
-            <PiggyBank className="w-8 h-8 text-pastel-600" />
-          </div>
-          <div className="space-y-1 max-w-md mx-auto">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 font-serif">
-              Belum Ada Target Impian Terpasang
+        lifeGoals.length > 0 ? (
+          <div className="bg-white rounded-2xl p-8 sm:p-10 text-center border border-dashed border-slate-300 space-y-3">
+            <h3 className="text-base font-bold text-slate-900 font-serif">
+              Tidak Ada Target Sesuai Filter
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Mulai petakan rencana kehidupan berdua setelah pernikahan: DP Rumah pertama, tabungan haji, dana darurat, hingga pensiun.
+            <p className="text-xs text-slate-500">
+              Coba ubah kata kunci pencarian atau pilih kategori &ldquo;Semua&rdquo;.
             </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
             <button
               type="button"
-              onClick={onLoadTemplate}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs shadow-editorial-sm transition-colors"
+              onClick={() => {
+                setSelectedCategory("ALL");
+                setSearchQuery("");
+              }}
+              className="inline-flex min-h-[40px] items-center justify-center px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition-colors"
             >
-              <Sparkles className="w-4 h-4 text-amber-700" />
-              <span>Muat Template 7 Impian Indonesia</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenAddGoal()}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Impian Mandiri</span>
+              Reset Filter
             </button>
           </div>
-        </div>
+        ) : (
+          <div className="bg-white rounded-2xl p-8 sm:p-12 text-center border border-dashed border-slate-300 space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 mx-auto shadow-editorial-sm">
+              <PiggyBank className="w-8 h-8 text-pastel-600" />
+            </div>
+            <div className="space-y-1 max-w-md mx-auto">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 font-serif">
+                Belum Ada Target Impian Terpasang
+              </h3>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Mulai petakan rencana kehidupan berdua setelah pernikahan: DP Rumah pertama, tabungan haji, hingga dana darurat.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={onLoadTemplate}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs shadow-editorial-sm transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-amber-700" />
+                <span>Muat Template 3 Impian Indonesia</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenAddGoal()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tambah Impian Mandiri</span>
+              </button>
+            </div>
+          </div>
+        )
       ) : (
         /* Cards Grid */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -293,10 +314,10 @@ export function GoalCardsGrid({
                       </span>
                     )}
 
-                    {goal.monthlyCommitment && goal.monthlyCommitment > 0 && (
+                    {Boolean(goal.monthlyCommitment && goal.monthlyCommitment > 0) && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
                         <Wallet className="w-3 h-3 text-amber-600" />
-                        <span>{formatShortRupiah(goal.monthlyCommitment)}/bln</span>
+                        <span>{formatShortRupiah(goal.monthlyCommitment || 0)}/bln</span>
                       </span>
                     )}
 

@@ -4,6 +4,7 @@ import React, { useId, useState } from "react";
 import { GitFork, Clock, User, Phone, MapPin, Printer, Plus, Trash2, Edit2 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { RundownItem } from "@/types";
+import { formatWhatsAppPhone } from "@/lib/utils";
 import { showToastSuccess, showToastInfo, showToastWarning, showConfirmDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
@@ -75,7 +76,11 @@ export default function RundownPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!requireAuth()) return;
-    if (!activity.trim()) return;
+    const cleanActivity = activity.trim();
+    if (!cleanActivity) {
+      showToastWarning("Nama aktivitas rundown wajib diisi.");
+      return;
+    }
 
     const formattedStart = formatTime(startTime);
     const formattedEnd = formatTime(endTime);
@@ -90,13 +95,13 @@ export default function RundownPage() {
         ...editingItem,
         startTime: formattedStart,
         endTime: formattedEnd,
-        activity,
-        picName: picName || "Panitia Acara",
-        picPhone: picPhone || "-",
-        location: location || "Venue Utama",
+        activity: cleanActivity,
+        picName: picName.trim() || "Panitia Acara",
+        picPhone: picPhone.trim() || "-",
+        location: location.trim() || "Venue Utama",
         phase,
       });
-      showToastSuccess(`Agenda "${activity}" berhasil diperbarui.`);
+      showToastSuccess(`Agenda "${cleanActivity}" berhasil diperbarui.`);
     } else {
       addRundown({
         startTime: formattedStart,
@@ -233,17 +238,20 @@ export default function RundownPage() {
                       <User className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />
                       <span>{item.picName}</span>
                     </span>
-                    {item.picPhone && item.picPhone !== "-" ? (
-                      <a
-                        href={`https://wa.me/${item.picPhone.replace(/[^0-9]/g, "")}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[#166534] font-semibold hover:underline font-mono tabular-nums"
-                      >
-                        <Phone className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{item.picPhone}</span>
-                      </a>
-                    ) : null}
+                    {(() => {
+                      const waPhone = formatWhatsAppPhone(item.picPhone || "");
+                      return waPhone ? (
+                        <a
+                          href={`https://wa.me/${waPhone}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#166534] font-semibold hover:underline font-mono tabular-nums"
+                        >
+                          <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{item.picPhone}</span>
+                        </a>
+                      ) : null;
+                    })()}
                   </div>
 
                   <div className="no-print flex items-center gap-1">

@@ -23,7 +23,7 @@ export function calculateKpr(input: KprCalculationInput): KprCalculationResult {
     : 0;
   const tenor = Number.isFinite(input.tenorYears) && input.tenorYears > 0 ? input.tenorYears : 1;
   const annualRate = Number.isFinite(input.annualInterestRatePercent) && input.annualInterestRatePercent >= 0
-    ? input.annualInterestRatePercent
+    ? Math.min(100, input.annualInterestRatePercent)
     : 0;
   const income = Number.isFinite(input.monthlyIncome) && input.monthlyIncome > 0 ? input.monthlyIncome : 0;
 
@@ -38,7 +38,11 @@ export function calculateKpr(input: KprCalculationInput): KprCalculationResult {
       monthlyInstallment = Math.round(loanAmount / months);
     } else {
       const factor = Math.pow(1 + monthlyRate, months);
-      monthlyInstallment = Math.round((loanAmount * (monthlyRate * factor)) / (factor - 1));
+      if (Number.isFinite(factor) && factor > 1) {
+        monthlyInstallment = Math.round((loanAmount * (monthlyRate * factor)) / (factor - 1));
+      } else {
+        monthlyInstallment = Math.round(loanAmount * monthlyRate);
+      }
     }
   }
 

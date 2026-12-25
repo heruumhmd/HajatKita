@@ -5,7 +5,7 @@ import { ShieldCheck, ShieldAlert, Plus, Trash2, Check, Edit2 } from "lucide-rea
 import { useWedding } from "@/context/wedding-context";
 import { formatRupiah } from "@/lib/utils";
 import { VendorMilestone } from "@/types";
-import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
 
@@ -81,61 +81,101 @@ export default function VendorsPage() {
     e.preventDefault();
     if (isSubmitting) return;
     if (!requireAuth()) return;
-    if (!vendorName.trim()) return;
+    const cleanName = vendorName.trim();
+    if (!cleanName) {
+      showToastWarning("Nama vendor wajib diisi.");
+      return;
+    }
+
+    const rawContract = parseFloat(totalContract);
+    if (!Number.isFinite(rawContract) || rawContract < 0) {
+      showToastWarning("Nilai kontrak tidak boleh negatif.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      const contractNum = Math.max(0, parseFloat(totalContract) || 0);
+      const contractNum = Math.round(rawContract);
+      const dpAmount = Math.round(contractNum * 0.2);
+      const term2Amount = Math.round(contractNum * 0.4);
+      const finalAmount = Math.max(0, contractNum - dpAmount - term2Amount);
       const defaultStages = [
         {
           name: "DP Booking Tanggal (20%)",
           percentage: 20,
-          amount: Math.round(contractNum * 0.2),
+          amount: dpAmount,
           isPaid: false,
           condition: "Menerima kwitansi & surat lock tanggal resmi",
         },
         {
           name: "Termin 2 / Technical Meeting (40%)",
           percentage: 40,
-          amount: Math.round(contractNum * 0.4),
+          amount: term2Amount,
           isPaid: false,
           condition: "Layout panggung / food testing / fitting disetujui",
         },
         {
           name: "Pelunasan Pasca-Acara H+1 (40%)",
           percentage: 40,
-          amount: Math.round(contractNum * 0.4),
+          amount: finalAmount,
           isPaid: false,
           condition: "Setelah pekerjaan selesai memuaskan di hari H",
         },
       ];
 
       if (editingVendor) {
-        const updatedStages = editingVendor.stages.map((stage) => ({
-          ...stage,
-          amount: Math.round(contractNum * (stage.percentage / 100)),
-        }));
+        const existingStages = Array.isArray(editingVendor.stages) ? editingVendor.stages : [];
+        let updatedStages = defaultStages;
+        if (existingStages.length > 0) {
+          const paidSum = existingStages
+            .filter((s) => s.isPaid)
+            .reduce((sum, s) => sum + (Number.isFinite(s.amount) ? s.amount : 0), 0);
+          const unpaidIndices = existingStages
+            .map((s, idx) => (!s.isPaid ? idx : -1))
+            .filter((idx) => idx >= 0);
+          const remaining = Math.max(0, contractNum - paidSum);
+          const unpaidPctSum = unpaidIndices.reduce((sum, idx) => {
+            const pct = Number(existingStages[idx].percentage);
+            return sum + (Number.isFinite(pct) && pct > 0 ? pct : 0);
+          }, 0);
+
+          let allocatedUnpaid = 0;
+          updatedStages = existingStages.map((stage, idx) => {
+            if (stage.isPaid) return stage;
+            const isLastUnpaid = idx === unpaidIndices[unpaidIndices.length - 1];
+            if (isLastUnpaid) {
+              return { ...stage, amount: Math.max(0, remaining - allocatedUnpaid) };
+            }
+            const pct = Number(stage.percentage);
+            const share =
+              unpaidPctSum > 0 && Number.isFinite(pct) && pct > 0
+                ? Math.round((remaining * pct) / unpaidPctSum)
+                : Math.round(remaining / Math.max(1, unpaidIndices.length));
+            allocatedUnpaid += share;
+            return { ...stage, amount: share };
+          });
+        }
 
         editVendor({
           ...editingVendor,
-          vendorName,
+          vendorName: cleanName,
           serviceType,
           totalContract: contractNum,
-          contactPerson,
-          contactPhone,
-          stages: updatedStages.length > 0 ? updatedStages : defaultStages,
+          contactPerson: contactPerson.trim(),
+          contactPhone: contactPhone.trim(),
+          stages: updatedStages,
         });
-        showToastSuccess(`Kontrak vendor "${vendorName}" berhasil diperbarui.`);
+        showToastSuccess(`Kontrak vendor "${cleanName}" berhasil diperbarui.`);
       } else {
         addVendor({
-          vendorName,
+          vendorName: cleanName,
           serviceType,
           totalContract: contractNum,
-          contactPerson,
-          contactPhone,
+          contactPerson: contactPerson.trim(),
+          contactPhone: contactPhone.trim(),
           stages: defaultStages,
         });
-        showToastSuccess(`Vendor "${vendorName}" berhasil didaftarkan.`);
+        showToastSuccess(`Vendor "${cleanName}" berhasil didaftarkan.`);
       }
 
       setIsModalOpen(false);
@@ -149,11 +189,12 @@ export default function VendorsPage() {
     }
   };
 
-  const totalContractAll = vendors.reduce((acc, curr) => acc + curr.totalContract, 0);
+  const totalContractAll = vendors.reduce((acc, curr) => acc + (curr?.totalContract || 0), 0);
   const totalPaidAll = vendors.reduce((acc, curr) => {
+    const stages = Array.isArray(curr?.stages) ? curr.stages : [];
     return (
       acc +
-      curr.stages.filter((s) => s.isPaid).reduce((sum, s) => sum + s.amount, 0)
+      stages.filter((s) => s?.isPaid).reduce((sum, s) => sum + (s?.amount || 0), 0)
     );
   }, 0);
 
@@ -284,7 +325,7 @@ export default function VendorsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {vm.stages.map((stage, sIdx) => (
+                  {(Array.isArray(vm.stages) ? vm.stages : []).map((stage, sIdx) => (
                     <div
                       key={sIdx}
                       className={`p-4 rounded-xl flex flex-col justify-between gap-3 ${
@@ -413,6 +454,7 @@ export default function VendorsPage() {
               <input
                 id={contractId}
                 type="number"
+                min="0"
                 required
                 placeholder="28000000"
                 value={totalContract}

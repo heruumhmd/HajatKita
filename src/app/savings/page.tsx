@@ -20,7 +20,8 @@ import {
   LifeSavingsDeposit,
 } from "@/types";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
-import { showToastSuccess, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { DEFAULT_LIFE_GOAL_TEMPLATES } from "@/hooks/use-savings-actions";
 import confetti from "canvas-confetti";
 
 import { KprCalculator } from "@/components/savings/kpr-calculator";
@@ -175,7 +176,11 @@ export default function SavingsPage() {
   const [depositTargetGoal, setDepositTargetGoal] = useState<LifeSavingsGoal | null>(null);
 
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
-  const [historyTargetGoal, setHistoryTargetGoal] = useState<LifeSavingsGoal | null>(null);
+  const [historyTargetGoalId, setHistoryTargetGoalId] = useState<string | null>(null);
+  const historyTargetGoal = useMemo(
+    () => (historyTargetGoalId ? lifeGoals.find((g) => g.id === historyTargetGoalId) || null : null),
+    [historyTargetGoalId, lifeGoals]
+  );
 
   // Aggregate Metrics
   const totalTarget = useMemo(() => lifeGoals.reduce((acc, g) => acc + g.targetAmount, 0), [lifeGoals]);
@@ -289,7 +294,7 @@ export default function SavingsPage() {
 
   // Open History Modal
   const handleOpenHistory = (goal: LifeSavingsGoal) => {
-    setHistoryTargetGoal(goal);
+    setHistoryTargetGoalId(goal.id);
     setIsHistoryModalOpen(true);
   };
 
@@ -305,14 +310,20 @@ export default function SavingsPage() {
     if (!isConfirmed) return;
     deleteLifeGoalDeposit(goalId, deposit.id);
     showToastSuccess("Setoran berhasil dihapus");
-    if (historyTargetGoal && historyTargetGoal.id === goalId) {
-      setHistoryTargetGoal((prev) => {
-        if (!prev) return null;
-        const updated = prev.deposits.filter((d) => d.id !== deposit.id);
-        const newTotal = updated.reduce((acc, d) => acc + d.amount, 0);
-        return { ...prev, deposits: updated, currentAmount: newTotal };
-      });
+  };
+
+  const handleLoadTemplateGoals = () => {
+    if (!requireAuth()) return;
+    const existingTitles = new Set(lifeGoals.map((g) => g.title.toLowerCase().trim()));
+    const toAdd = DEFAULT_LIFE_GOAL_TEMPLATES.filter(
+      (tpl) => !existingTitles.has(tpl.title.toLowerCase().trim())
+    ).length;
+    if (toAdd === 0) {
+      showToastInfo("Seluruh template impian sudah ada di daftar Anda.");
+      return;
     }
+    loadTemplateLifeGoals();
+    showToastSuccess(`${toAdd} template target impian berhasil ditambahkan.`);
   };
 
   return (
@@ -507,7 +518,7 @@ export default function SavingsPage() {
           onDeleteGoal={handleDeleteGoal}
           onOpenDeposit={handleOpenDeposit}
           onOpenHistory={handleOpenHistory}
-          onLoadTemplate={loadTemplateLifeGoals}
+          onLoadTemplate={handleLoadTemplateGoals}
         />
       )}
 

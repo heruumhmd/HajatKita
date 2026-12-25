@@ -5,15 +5,19 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Users, Plus, Share2, Search, ExternalLink, Trash2, Edit2 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { GuestItem, GuestSide, RSVPStatus } from "@/types";
-import { formatRupiah } from "@/lib/utils";
-import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { formatRupiah, formatWhatsAppPhone } from "@/lib/utils";
+import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
 
 function GuestsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const tabParam = searchParams.get("tab") as "GUESTS" | "QUOTA" | "AMPLOP_LEDGER" | null;
+  const tabParam = searchParams.get("tab");
+  const validTab =
+    tabParam === "GUESTS" || tabParam === "QUOTA" || tabParam === "AMPLOP_LEDGER"
+      ? tabParam
+      : "GUESTS";
 
   const {
     guests,
@@ -27,9 +31,7 @@ function GuestsContent() {
     requireAuth,
   } = useWedding();
 
-  const [activeTab, setActiveTab] = useState<"GUESTS" | "QUOTA" | "AMPLOP_LEDGER">(
-    tabParam || "GUESTS"
-  );
+  const [activeTab, setActiveTab] = useState<"GUESTS" | "QUOTA" | "AMPLOP_LEDGER">(validTab);
   const [search, setSearch] = useState("");
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -42,7 +44,7 @@ function GuestsContent() {
   const [phone, setPhone] = useState("");
   const [side, setSide] = useState<GuestSide>("BOTH");
   const [category, setCategory] = useState("Sahabat");
-  const [pax, setPax] = useState(2);
+  const [paxInput, setPaxInput] = useState("2");
   const [rsvpStatus, setRsvpStatus] = useState<RSVPStatus>("PENDING");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -58,6 +60,7 @@ function GuestsContent() {
   const envAmountId = useId();
   const envGiftId = useId();
 
+  const venueCapacityId = useId();
   const groomQuotaId = useId();
   const brideQuotaId = useId();
   const groomParentsQuotaId = useId();
@@ -76,7 +79,7 @@ function GuestsContent() {
     }
   }, [tabParam]);
 
-  const costPerPax = familyQuota.costPerPax || 85000;
+  const costPerPax = familyQuota.costPerPax ?? 85000;
   const totalAllocatedQuota =
     familyQuota.groomQuota +
     familyQuota.brideQuota +
@@ -109,7 +112,7 @@ function GuestsContent() {
     setPhone("");
     setSide("BOTH");
     setCategory("Sahabat");
-    setPax(2);
+    setPaxInput("2");
     setRsvpStatus("PENDING");
     setIsAddModalOpen(true);
   };
@@ -121,7 +124,7 @@ function GuestsContent() {
     setPhone(g.phone);
     setSide(g.side);
     setCategory(g.category);
-    setPax(g.pax);
+    setPaxInput(String(g.pax));
     setRsvpStatus(g.rsvpStatus);
     setIsAddModalOpen(true);
   };
@@ -130,32 +133,37 @@ function GuestsContent() {
     e.preventDefault();
     if (isSubmitting) return;
     if (!requireAuth()) return;
-    if (!name.trim()) return;
+    const cleanName = name.trim();
+    if (!cleanName) {
+      showToastWarning("Nama tamu wajib diisi.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      const safePax = Math.max(1, pax || 1);
+      const parsedPax = parseInt(paxInput, 10);
+      const safePax = Number.isFinite(parsedPax) && parsedPax >= 1 ? parsedPax : 1;
       if (editingGuest) {
         editGuest({
           ...editingGuest,
-          name: name.trim(),
+          name: cleanName,
           phone: phone.trim() || "-",
           side,
           category,
           pax: safePax,
           rsvpStatus,
         });
-        showToastSuccess(`Data tamu "${name}" berhasil diperbarui.`);
+        showToastSuccess(`Data tamu "${cleanName}" berhasil diperbarui.`);
       } else {
         addGuest({
-          name: name.trim(),
+          name: cleanName,
           phone: phone.trim() || "-",
           side,
           category,
           pax: safePax,
           rsvpStatus,
         });
-        showToastSuccess(`Tamu "${name}" berhasil ditambahkan.`);
+        showToastSuccess(`Tamu "${cleanName}" berhasil ditambahkan.`);
       }
       setIsAddModalOpen(false);
     } finally {
@@ -180,8 +188,12 @@ function GuestsContent() {
     e.preventDefault();
     if (!requireAuth()) return;
     if (!recordingEnvelopeId) return;
-    const amount = Math.max(0, parseFloat(envelopeInput) || 0);
-    recordEnvelope(recordingEnvelopeId, amount, giftInput.trim());
+    const rawAmount = envelopeInput.trim() === "" ? 0 : parseFloat(envelopeInput);
+    if (!Number.isFinite(rawAmount) || rawAmount < 0) {
+      showToastWarning("Nominal amplop tidak boleh negatif.");
+      return;
+    }
+    recordEnvelope(recordingEnvelopeId, rawAmount, giftInput.trim());
     showToastSuccess("Catatan amplop & kado berhasil disimpan.");
     setRecordingEnvelopeId(null);
     setEnvelopeInput("");
@@ -189,9 +201,18 @@ function GuestsContent() {
   };
 
   const generateWhatsAppMessage = (guest: GuestItem) => {
+    if (!wedding.slug) {
+      showToastWarning("Atur slug tautan publik di menu Akun & Pasangan terlebih dahulu.");
+      return;
+    }
+    const waPhone = formatWhatsAppPhone(guest.phone || "");
+    if (!waPhone) {
+      showToastWarning(`Nomor WhatsApp untuk ${guest.name} belum valid.`);
+      return;
+    }
     showToastInfo(`Membuka WhatsApp untuk mengirim undangan ke ${guest.name}...`);
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-    const inviteUrl = `${origin}/invitation/${wedding.slug || "undangan-kami"}`;
+    const inviteUrl = `${origin}/invitation/${wedding.slug}`;
 
     const formattedDate = wedding.weddingDate
       ? new Date(
@@ -215,12 +236,7 @@ function GuestsContent() {
 
     const text = `Assalamu'alaikum Wr. Wb. / Salam Sejahtera\n\nKepada Yth. *${guest.name}*,\n\nDengan penuh rasa syukur, kami mengundang Bapak/Ibu/Sahabat untuk hadir dan memberikan doa restu pada pernikahan kami:\n\n*${groomFullName} & ${brideFullName}*\n${formattedDate}\n${wedding.venueName || "Lokasi Akad/Resepsi"}\n\nDetail undangan digital & konfirmasi kehadiran (RSVP):\n${inviteUrl}\n\nMerupakan suatu kehormatan dan kebahagiaan bagi kami apabila berkenan hadir.\n\nTerima kasih,\n${closingSignature}`;
 
-    const cleanPhone = guest.phone.replace(/[^0-9]/g, "");
-    const waUrl = cleanPhone.startsWith("0")
-      ? `https://wa.me/62${cleanPhone.slice(1)}?text=${encodeURIComponent(text)}`
-      : `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
-
-    window.open(waUrl, "_blank");
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   };
 
   const sideLabel = (sideVal: GuestSide) =>
@@ -322,16 +338,34 @@ function GuestsContent() {
               <span className="text-[11px] uppercase tracking-wider text-[#57534E] font-semibold block">
                 Undangan Digital
               </span>
-              <a
-                href={`/invitation/${wedding.slug || "undangan-kami"}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 min-w-0 break-all"
-              >
-                <span>/invitation/{wedding.slug || "undangan-kami"}</span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </a>
-              <span className="text-xs text-[#57534E] block mt-1">Tautan RSVP publik untuk tamu</span>
+              {wedding.slug ? (
+                <>
+                  <a
+                    href={`/invitation/${wedding.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 min-w-0 break-all"
+                  >
+                    <span>/invitation/{wedding.slug}</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                  <span className="text-xs text-[#57534E] block mt-1">Tautan RSVP publik untuk tamu</span>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/account")}
+                    className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2"
+                  >
+                    <span>Atur Slug di Akun</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </button>
+                  <span className="text-xs text-[#57534E] block mt-1">
+                    Simpan slug publik terlebih dahulu untuk mengaktifkan RSVP
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -548,28 +582,28 @@ function GuestsContent() {
                 label: "Keluarga / Teman Calon Suami",
                 sub: "Porsi calon pria",
                 value: familyQuota.groomQuota,
-                onChange: (v: number) => updateFamilyQuota({ groomQuota: v }),
+                onChange: (v: number) => updateFamilyQuota({ groomQuota: v }, { silent: true }),
               },
               {
                 id: brideQuotaId,
                 label: "Keluarga / Teman Calon Istri",
                 sub: "Porsi calon wanita",
                 value: familyQuota.brideQuota,
-                onChange: (v: number) => updateFamilyQuota({ brideQuota: v }),
+                onChange: (v: number) => updateFamilyQuota({ brideQuota: v }, { silent: true }),
               },
               {
                 id: groomParentsQuotaId,
                 label: "Undangan Orang Tua Pria",
                 sub: "Relasi ortu suami",
                 value: familyQuota.groomParentsQuota,
-                onChange: (v: number) => updateFamilyQuota({ groomParentsQuota: v }),
+                onChange: (v: number) => updateFamilyQuota({ groomParentsQuota: v }, { silent: true }),
               },
               {
                 id: brideParentsQuotaId,
                 label: "Undangan Orang Tua Wanita",
                 sub: "Relasi ortu istri",
                 value: familyQuota.brideParentsQuota,
-                onChange: (v: number) => updateFamilyQuota({ brideParentsQuota: v }),
+                onChange: (v: number) => updateFamilyQuota({ brideParentsQuota: v }, { silent: true }),
               },
             ].map((field) => (
               <div key={field.id} className="p-4 bg-[#FAF8F5] rounded-xl space-y-2">
@@ -603,24 +637,52 @@ function GuestsContent() {
                 </p>
               </div>
 
-              <div className="w-full sm:w-52">
-                <label
-                  htmlFor={costPerPaxId}
-                  className="text-xs text-[#6B4B1B] font-semibold block mb-1"
-                >
-                  Estimasi Biaya per Pax (Rp)
-                </label>
-                <input
-                  id={costPerPaxId}
-                  type="number"
-                  min="0"
-                  value={costPerPax}
-                  onChange={(e) => {
-                    if (!requireAuth()) return;
-                    updateFamilyQuota({ costPerPax: Math.max(0, parseInt(e.target.value, 10) || 0) });
-                  }}
-                  className="w-full min-h-[44px] text-base sm:text-sm font-mono font-semibold tabular-nums bg-white border border-[#E8CF9A] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
-                />
+              <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div className="w-full sm:w-44">
+                  <label
+                    htmlFor={venueCapacityId}
+                    className="text-xs text-[#6B4B1B] font-semibold block mb-1"
+                  >
+                    Kapasitas Venue (Pax)
+                  </label>
+                  <input
+                    id={venueCapacityId}
+                    type="number"
+                    min="0"
+                    value={familyQuota.venueCapacity}
+                    onChange={(e) => {
+                      if (!requireAuth()) return;
+                      updateFamilyQuota(
+                        { venueCapacity: Math.max(0, parseInt(e.target.value, 10) || 0) },
+                        { silent: true }
+                      );
+                    }}
+                    className="w-full min-h-[44px] text-base sm:text-sm font-mono font-semibold tabular-nums bg-white border border-[#E8CF9A] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                  />
+                </div>
+
+                <div className="w-full sm:w-52">
+                  <label
+                    htmlFor={costPerPaxId}
+                    className="text-xs text-[#6B4B1B] font-semibold block mb-1"
+                  >
+                    Estimasi Biaya per Pax (Rp)
+                  </label>
+                  <input
+                    id={costPerPaxId}
+                    type="number"
+                    min="0"
+                    value={costPerPax}
+                    onChange={(e) => {
+                      if (!requireAuth()) return;
+                      updateFamilyQuota(
+                        { costPerPax: Math.max(0, parseInt(e.target.value, 10) || 0) },
+                        { silent: true }
+                      );
+                    }}
+                    className="w-full min-h-[44px] text-base sm:text-sm font-mono font-semibold tabular-nums bg-white border border-[#E8CF9A] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
@@ -696,7 +758,7 @@ function GuestsContent() {
                             }}
                             className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#F8ECE9] hover:bg-[#F1D7D1] text-[#8C3B2B] font-semibold text-xs transition-colors"
                           >
-                            {g.envelopeAmount ? "Edit" : "+ Catat"}
+                            {g.envelopeAmount || g.giftDescription ? "Edit" : "+ Catat"}
                           </button>
                         </td>
                       </tr>
@@ -720,7 +782,11 @@ function GuestsContent() {
                       </div>
                       <p className="text-xs text-[#57534E]">{sideLabel(g.side)}</p>
                       <p className="text-sm font-mono font-bold tabular-nums text-[#166534] pt-1">
-                        {g.envelopeAmount ? formatRupiah(g.envelopeAmount) : "Belum tercatat"}
+                        {g.envelopeAmount
+                          ? formatRupiah(g.envelopeAmount)
+                          : g.giftDescription
+                          ? "Tercatat sebagai kado"
+                          : "Belum tercatat"}
                       </p>
                       {g.giftDescription ? (
                         <p className="text-xs text-[#57534E]">{g.giftDescription}</p>
@@ -736,7 +802,7 @@ function GuestsContent() {
                       }}
                       className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#D5CBB8] hover:bg-[#F3EFE8] text-[#8C3B2B] font-semibold text-xs transition-colors"
                     >
-                      {g.envelopeAmount ? "Edit Catatan" : "+ Catat Amplop / Kado"}
+                      {g.envelopeAmount || g.giftDescription ? "Edit Catatan" : "+ Catat Amplop / Kado"}
                     </button>
                   </div>
                 ))}
@@ -779,6 +845,7 @@ function GuestsContent() {
             <input
               id={envAmountId}
               type="number"
+              min="0"
               placeholder="500000"
               value={envelopeInput}
               onChange={(e) => setEnvelopeInput(e.target.value)}
@@ -868,8 +935,8 @@ function GuestsContent() {
                 type="number"
                 min="1"
                 required
-                value={pax}
-                onChange={(e) => setPax(parseInt(e.target.value, 10) || 1)}
+                value={paxInput}
+                onChange={(e) => setPaxInput(e.target.value)}
                 className="w-full min-h-[44px] text-base sm:text-sm font-mono font-bold tabular-nums bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
               />
             </div>

@@ -3,7 +3,16 @@
 import React, { useState, useEffect, useId } from "react";
 import { LifeSavingsGoal } from "@/types";
 import { formatShortRupiah } from "@/lib/utils";
+import { showToastWarning } from "@/lib/swal";
 import { Modal } from "@/components/ui/modal";
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 interface DepositModalProps {
   isOpen: boolean;
@@ -26,7 +35,7 @@ export function DepositModal({
   onSubmit,
 }: DepositModalProps) {
   const [depositAmount, setDepositAmount] = useState("");
-  const [depositDate, setDepositDate] = useState(new Date().toISOString().slice(0, 10));
+  const [depositDate, setDepositDate] = useState(getLocalTodayIso);
   const [depositContributor, setDepositContributor] = useState<"GROOM" | "BRIDE" | "BOTH">(
     defaultContributor
   );
@@ -41,7 +50,7 @@ export function DepositModal({
   useEffect(() => {
     if (isOpen) {
       setDepositAmount("");
-      setDepositDate(new Date().toISOString().slice(0, 10));
+      setDepositDate(getLocalTodayIso());
       setDepositContributor(defaultContributor);
       setDepositNotes("");
     }
@@ -52,11 +61,14 @@ export function DepositModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const amountNum = parseFloat(depositAmount);
-    if (!amountNum || amountNum <= 0) return;
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      showToastWarning("Nominal setoran harus berupa angka valid lebih dari Rp 0.");
+      return;
+    }
 
     onSubmit(
       amountNum,
-      depositDate || new Date().toISOString().slice(0, 10),
+      depositDate || getLocalTodayIso(),
       depositContributor,
       depositNotes.trim() || undefined
     );

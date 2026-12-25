@@ -2,9 +2,9 @@
 
 import React, { useId, useState } from "react";
 import { HeartHandshake, CheckCircle2, Plus, Edit2, Trash2, BookOpen } from "lucide-react";
-import { useWedding } from "@/context/wedding-context";
+import { useWedding, defaultAlignmentTopics } from "@/context/wedding-context";
 import { AlignmentTopic } from "@/types";
-import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
 
@@ -56,6 +56,10 @@ export default function AlignmentPage() {
   const agreedCount = alignmentTopics.filter((t) => t.isAgreed).length;
   const agreementPercent =
     alignmentTopics.length > 0 ? Math.round((agreedCount / alignmentTopics.length) * 100) : 0;
+  const hasMissingRecommended = React.useMemo(() => {
+    const existing = new Set(alignmentTopics.map((t) => t.question.toLowerCase().trim()));
+    return defaultAlignmentTopics.some((t) => !existing.has(t.question.toLowerCase().trim()));
+  }, [alignmentTopics]);
 
   const handleOpenAnswer = (topicId: string, role: "GROOM" | "BRIDE", currentVal: string) => {
     if (!requireAuth()) return;
@@ -134,7 +138,13 @@ export default function AlignmentPage() {
       return;
     }
 
-    updateAlignmentAnswer(answeringTopicId, activeAnswerRole, answerInput);
+    const cleanAnswer = answerInput.trim();
+    if (!cleanAnswer) {
+      showToastWarning("Tuliskan jawaban diskusi terlebih dahulu sebelum menyimpan.");
+      return;
+    }
+
+    updateAlignmentAnswer(answeringTopicId, activeAnswerRole, cleanAnswer);
     showToastSuccess("Jawaban Anda berhasil disimpan.");
     setAnsweringTopicId(null);
     setAnswerInput("");
@@ -143,13 +153,17 @@ export default function AlignmentPage() {
   const handleSaveTopic = (e: React.FormEvent) => {
     e.preventDefault();
     if (!requireAuth()) return;
-    if (!question.trim()) return;
+    const cleanQuestion = question.trim();
+    if (!cleanQuestion) {
+      showToastWarning("Pertanyaan topik diskusi wajib diisi.");
+      return;
+    }
 
     if (editingTopic) {
-      editAlignmentTopic(editingTopic.id, question, category);
+      editAlignmentTopic(editingTopic.id, cleanQuestion, category);
       showToastSuccess("Topik diskusi berhasil diperbarui.");
     } else {
-      addAlignmentTopic(question, category);
+      addAlignmentTopic(cleanQuestion, category);
       showToastSuccess("Topik diskusi baru berhasil ditambahkan.");
     }
     setIsTopicModalOpen(false);
@@ -172,15 +186,27 @@ export default function AlignmentPage() {
           </span>
         }
         actions={
-          <button
-            id="tour-alignment-add"
-            type="button"
-            onClick={handleOpenAddTopic}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Tambah Topik</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {alignmentTopics.length > 0 && hasMissingRecommended ? (
+              <button
+                type="button"
+                onClick={handleLoadRecommended}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#FBF5E8] hover:bg-[#F5E7C8] text-[#855F22] font-semibold text-xs transition-colors whitespace-nowrap"
+              >
+                <BookOpen className="w-4 h-4" aria-hidden="true" />
+                <span>Muat Topik Rekomendasi</span>
+              </button>
+            ) : null}
+            <button
+              id="tour-alignment-add"
+              type="button"
+              onClick={handleOpenAddTopic}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Tambah Topik</span>
+            </button>
+          </div>
         }
       />
 

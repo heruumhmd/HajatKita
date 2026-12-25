@@ -94,7 +94,7 @@ export function ActivityFeed() {
   };
 
   const getActionIcon = (module?: ActivityModule, actionText?: string) => {
-    if (module === "SAVINGS" || module === "BUDGET") {
+    if (module === "SAVINGS" || module === "LIFE_SAVINGS" || module === "BUDGET") {
       return <Wallet className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />;
     }
     if (module === "SESERAHAN") {

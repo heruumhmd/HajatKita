@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
+import { calculateEducationFund } from "@/lib/calculators";
 import { LifeSavingsCategory } from "@/types";
 
 interface EducationCalculatorProps {
@@ -16,9 +17,12 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
   const [eduPresentCost, setEduPresentCost] = useState("35000000");
 
   const eduCalculations = useMemo(() => {
-    const currentAge = Math.max(0, parseInt(eduCurrentAge, 10) || 0);
-    const presentCost = Math.max(0, parseFloat(eduPresentCost) || 0);
-    const inflation = Math.max(0, parseFloat(eduInflationRate) || 10) / 100;
+    const rawAge = parseInt(eduCurrentAge, 10);
+    const currentAge = Number.isFinite(rawAge) && rawAge >= 0 ? rawAge : 0;
+    const rawCost = parseFloat(eduPresentCost);
+    const presentCost = Number.isFinite(rawCost) && rawCost >= 0 ? rawCost : 0;
+    const rawInflation = parseFloat(eduInflationRate);
+    const inflationPercent = Number.isFinite(rawInflation) && rawInflation >= 0 ? rawInflation : 10;
 
     let targetAge = 7;
     if (eduTargetStage === "PERSALINAN") targetAge = 1;
@@ -27,15 +31,21 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
     if (eduTargetStage === "SMA") targetAge = 16;
     if (eduTargetStage === "KULIAH") targetAge = 18;
 
-    const yearsRemaining = Math.max(1, targetAge - currentAge);
-    // Future Value: FV = PV * (1 + i)^n
-    const futureCost = presentCost * Math.pow(1 + inflation, yearsRemaining);
-    const monthlyNeeded = futureCost / (yearsRemaining * 12);
+    const stagePassed = currentAge >= targetAge;
+    const yearsRemaining = Math.min(30, Math.max(1, targetAge - currentAge));
+    const { futureCost, monthlySavingNeeded } = calculateEducationFund({
+      currentCost: presentCost,
+      yearsUntilNeeded: yearsRemaining,
+      annualInflationPercent: inflationPercent,
+    });
 
     return {
       yearsRemaining,
+      stagePassed,
       futureCost,
-      monthlyNeeded,
+      monthlyNeeded: monthlySavingNeeded,
+      inflationPercent: Math.min(50, inflationPercent),
+      inflationCapped: inflationPercent > 50,
     };
   }, [eduCurrentAge, eduTargetStage, eduPresentCost, eduInflationRate]);
 
@@ -66,6 +76,7 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
             </label>
             <input
               type="number"
+              min="0"
               value={eduCurrentAge}
               onChange={(e) => setEduCurrentAge(e.target.value)}
               placeholder="0 jika belum lahir"
@@ -78,12 +89,25 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
             </label>
             <input
               type="number"
+              min="0"
+              max="50"
+              step="0.5"
               value={eduInflationRate}
               onChange={(e) => setEduInflationRate(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"
             />
           </div>
         </div>
+        {eduCalculations.stagePassed ? (
+          <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            Usia saat ini sudah melewati atau setara target jenjang ini; simulasi dihitung untuk 1 tahun ke depan.
+          </p>
+        ) : null}
+        {eduCalculations.inflationCapped ? (
+          <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            Asumsi inflasi dibatasi maksimal 50%/tahun agar proyeksi tetap realistis.
+          </p>
+        ) : null}
 
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -120,7 +144,7 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
           </div>
           <div className="flex justify-between py-1.5 bg-rose-50/80 p-2.5 rounded-xl">
             <span className="font-bold text-rose-900">
-              Total Biaya Masa Depan (Terkena Inflasi {eduInflationRate}%):
+              Total Biaya Masa Depan (Terkena Inflasi {eduCalculations.inflationPercent}%):
             </span>
             <span className="font-black font-mono text-rose-800 text-sm">
               {formatRupiah(eduCalculations.futureCost)}

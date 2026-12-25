@@ -12,7 +12,8 @@ function CountdownTimer({ targetDate }: { targetDate: string }) {
 
   useEffect(() => {
     if (!targetDate) return;
-    const targetMs = new Date(targetDate).getTime();
+    const trimmed = targetDate.trim();
+    const targetMs = new Date(trimmed.includes("T") ? trimmed : `${trimmed}T00:00:00`).getTime();
     if (Number.isNaN(targetMs)) return;
 
     const tick = () => {
@@ -65,7 +66,7 @@ export function InvitationClient({
   const [wishes, setWishes] = useState(initialData.wishes || []);
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
-  const [guestPax, setGuestPax] = useState(2);
+  const [guestPaxInput, setGuestPaxInput] = useState("2");
   const [guestSide, setGuestSide] = useState<"GROOM" | "BRIDE" | "BOTH">("BOTH");
   const [rsvpStatus, setRsvpStatus] = useState<"CONFIRMED_ATTENDING" | "DECLINED">(
     "CONFIRMED_ATTENDING"
@@ -110,6 +111,8 @@ export function InvitationClient({
     setSubmittedMessage(null);
 
     try {
+      const parsedPax = parseInt(guestPaxInput, 10);
+      const safePax = Number.isFinite(parsedPax) ? Math.min(20, Math.max(1, parsedPax)) : 2;
       const res = await fetch("/api/wedding/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -119,7 +122,7 @@ export function InvitationClient({
           guest: {
             name: cleanName,
             phone: guestPhone.trim() || "-",
-            pax: rsvpStatus === "DECLINED" ? 0 : guestPax,
+            pax: rsvpStatus === "DECLINED" ? 0 : safePax,
             side: guestSide,
             rsvpStatus,
             notes: notes.trim(),
@@ -133,18 +136,32 @@ export function InvitationClient({
       }
 
       if (notes.trim()) {
-        setWishes((prev) => [
-          {
-            id: `local-${Date.now()}`,
-            name: cleanName,
-            rsvpStatus,
-            notes: notes.trim(),
-          },
-          ...prev,
-        ]);
+        const cleanNote = notes.trim();
+        setWishes((prev) => {
+          const matchIdx = prev.findIndex(
+            (w) => w.name.toLowerCase().trim() === cleanName.toLowerCase()
+          );
+          if (matchIdx >= 0) {
+            return prev.map((w, idx) =>
+              idx === matchIdx ? { ...w, rsvpStatus, notes: cleanNote } : w
+            );
+          }
+          return [
+            {
+              id: `local-${Date.now()}`,
+              name: cleanName,
+              rsvpStatus,
+              notes: cleanNote,
+            },
+            ...prev,
+          ];
+        });
       }
       setSubmittedMessage("Terima kasih, konfirmasi kehadiran Anda telah tercatat.");
       setNotes("");
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
       resetTimerRef.current = window.setTimeout(() => setSubmittedMessage(null), 5000);
     } catch (err) {
       logger.warn("RSVP submission failed", err);
@@ -309,8 +326,8 @@ export function InvitationClient({
                   min={1}
                   max={20}
                   disabled={rsvpStatus === "DECLINED"}
-                  value={guestPax}
-                  onChange={(e) => setGuestPax(Math.max(1, Number(e.target.value) || 1))}
+                  value={guestPaxInput}
+                  onChange={(e) => setGuestPaxInput(e.target.value)}
                   className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] disabled:bg-[#F3EFE8] focus:border-[#8C3B2B] focus:outline-none"
                 />
               </div>

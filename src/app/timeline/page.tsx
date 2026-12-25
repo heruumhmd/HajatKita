@@ -5,7 +5,7 @@ import Link from "next/link";
 import { MapPin, Check, Plus, User, Trash2, Edit2, Activity } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { ChecklistItem, TaskCategory } from "@/types";
-import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
 
@@ -78,22 +78,26 @@ export default function TimelinePage() {
   const handleSaveTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!requireAuth()) return;
-    if (!title.trim()) return;
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      showToastWarning("Judul tugas wajib diisi.");
+      return;
+    }
 
     if (editingItem) {
       editChecklist({
         ...editingItem,
-        title,
+        title: cleanTitle,
         description,
         category,
         timelineTag,
         assignedTo,
         isOfficialKUA,
       });
-      showToastSuccess(`Tugas "${title}" berhasil diperbarui.`);
+      showToastSuccess(`Tugas "${cleanTitle}" berhasil diperbarui.`);
     } else {
       addChecklist({
-        title,
+        title: cleanTitle,
         description,
         category,
         timelineTag,
@@ -224,6 +228,7 @@ export default function TimelinePage() {
               <option value="UNDANGAN_SOUVENIR">Undangan &amp; Souvenir</option>
               <option value="DEKORASI">Dekorasi &amp; Panggung</option>
               <option value="DOKUMENTASI">Foto &amp; Video</option>
+              <option value="LAINNYA">Lainnya</option>
             </select>
           </div>
         </div>
@@ -453,6 +458,12 @@ export default function TimelinePage() {
                 >
                   {wedding.brideName ? `Calon Istri (${wedding.brideName.split(" ")[0]})` : "Calon Istri"}
                 </option>
+                {assignedTo &&
+                assignedTo !== "Bersama" &&
+                assignedTo !== (wedding.groomName ? `Suami (${wedding.groomName.split(" ")[0]})` : "Calon Suami") &&
+                assignedTo !== (wedding.brideName ? `Istri (${wedding.brideName.split(" ")[0]})` : "Calon Istri") ? (
+                  <option value={assignedTo}>{assignedTo}</option>
+                ) : null}
               </select>
             </div>
 

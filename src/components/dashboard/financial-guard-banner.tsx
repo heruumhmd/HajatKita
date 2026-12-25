@@ -10,7 +10,6 @@ export function FinancialGuardBanner() {
   const { wedding, budgetCategories = [], lifeGoals = [] } = useWedding();
 
   const targetBudget = wedding.targetBudget || 0;
-  const currentSavings = wedding.currentSavings || 0;
 
   const receptionCeiling = Math.round(targetBudget * 0.7);
   const recommendedPostWeddingFund = Math.round(targetBudget * 0.3);
@@ -20,23 +19,13 @@ export function FinancialGuardBanner() {
 
   const outerProgress =
     targetBudget > 0
-      ? Math.min(
-          1,
-          Math.max(0, (totalBudgetSpent > 0 ? totalBudgetSpent : currentSavings) / (receptionCeiling || 1))
-        )
+      ? Math.min(1, Math.max(0, totalBudgetSpent / (receptionCeiling || 1)))
       : 1;
   const outerArcRatio = targetBudget > 0 ? outerProgress * 0.7 : 0.7;
 
   const innerProgress =
     targetBudget > 0
-      ? Math.min(
-          1,
-          Math.max(
-            0,
-            (totalLifeSavings > 0 ? totalLifeSavings : Math.max(0, currentSavings - totalBudgetSpent)) /
-              (recommendedPostWeddingFund || 1)
-          )
-        )
+      ? Math.min(1, Math.max(0, totalLifeSavings / (recommendedPostWeddingFund || 1)))
       : 1;
   const innerArcRatio = targetBudget > 0 ? innerProgress * 0.3 : 0.3;
 

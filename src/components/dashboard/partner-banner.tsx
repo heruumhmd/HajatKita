@@ -4,16 +4,17 @@ import React, { useState } from "react";
 import { Copy, Check, Share2, Heart, UserX, Link2 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
-import { showToastSuccess, showToastInfo, showConfirmDialog, showSuccessAlert, showErrorAlert } from "@/lib/swal";
+import { showToastSuccess, showToastError, showToastInfo, showConfirmDialog, showSuccessAlert, showErrorAlert } from "@/lib/swal";
 import { getEffectivePartner } from "@/lib/partner-helper";
 
 export function PartnerBanner() {
-  const { wedding, currentUser, unpairPartner, requireAuth, syncNow } = useWedding();
+  const { wedding, currentUser, unpairPartner, requireAuth } = useWedding();
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isUnpairing, setIsUnpairing] = useState(false);
 
-  const inviteCode = wedding.inviteCode || "HAJAT-89X2";
+  const inviteCode = (wedding.inviteCode || "").trim();
+  const hasInviteCode = inviteCode.length > 0;
 
   const getOrigin = () => {
     return typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
@@ -23,33 +24,37 @@ export function PartnerBanner() {
     return `${getOrigin()}/account?join=${inviteCode}`;
   };
 
-  const copyCodeToClipboard = () => {
-    syncNow();
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(inviteCode);
+  const copyCodeToClipboard = async () => {
+    if (!hasInviteCode || typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(inviteCode);
       setCopiedCode(true);
       showToastSuccess("Kode pasangan disalin ke clipboard.");
       window.setTimeout(() => setCopiedCode(false), 2500);
+    } catch {
+      showToastError("Gagal menyalin kode ke clipboard.");
     }
   };
 
-  const copyLinkToClipboard = () => {
-    syncNow();
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(getJoinUrl());
+  const copyLinkToClipboard = async () => {
+    if (!hasInviteCode || typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(getJoinUrl());
       setCopiedLink(true);
       showToastSuccess("Tautan gabung disalin ke clipboard.");
       window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      showToastError("Gagal menyalin tautan ke clipboard.");
     }
   };
 
   const shareWhatsApp = () => {
-    syncNow();
+    if (!hasInviteCode) return;
     showToastInfo("Membuka WhatsApp untuk berbagi tautan...");
     const message = encodeURIComponent(
       `Halo! Yuk gabung ke ruang kerja "HajatKita" untuk merencanakan pernikahan kita bersama.\n\nKlik tautan undangan ini:\n${getJoinUrl()}\n\nAtau masukkan Kode Pasangan: *${inviteCode}* di menu Akun & Pasangan.`
     );
-    window.open(`https://wa.me/?text=${message}`, "_blank");
+    window.open(`https://wa.me/?text=${message}`, "_blank", "noopener,noreferrer");
   };
 
   const handleUnpair = async () => {
@@ -140,12 +145,13 @@ export function PartnerBanner() {
           <div className="flex items-center gap-1.5 bg-[#FAF8F5] border border-[#E6DFD3] pl-3 pr-1 rounded-xl shrink-0 min-h-[44px]">
             <span className="text-xs font-medium text-[#57534E]">Kode:</span>
             <span className="text-xs font-mono font-bold text-[#8C3B2B] tabular-nums">
-              {inviteCode}
+              {hasInviteCode ? inviteCode : "—"}
             </span>
             <button
               type="button"
-              onClick={copyCodeToClipboard}
-              className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] rounded-lg transition-colors"
+              disabled={!hasInviteCode}
+              onClick={() => void copyCodeToClipboard()}
+              className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] disabled:opacity-40 rounded-lg transition-colors"
               title="Salin Kode Undangan"
               aria-label="Salin Kode Undangan"
             >
@@ -159,8 +165,9 @@ export function PartnerBanner() {
 
           <button
             type="button"
-            onClick={copyLinkToClipboard}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors shrink-0"
+            disabled={!hasInviteCode}
+            onClick={() => void copyLinkToClipboard()}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] disabled:opacity-40 text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors shrink-0"
             title="Salin Tautan Gabung Pasangan"
           >
             {copiedLink ? (
@@ -173,8 +180,9 @@ export function PartnerBanner() {
 
           <button
             type="button"
+            disabled={!hasInviteCode}
             onClick={shareWhatsApp}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs transition-colors shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] disabled:opacity-40 text-white font-semibold text-xs transition-colors shrink-0"
           >
             <Share2 className="w-4 h-4" aria-hidden="true" />
             <span>Kirim WA</span>

@@ -155,7 +155,7 @@ export function RegistryClient({
                       {item.isAcquired ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                          Diklaim
+                          {item.claimedBy ? "Diklaim" : "Terpenuhi"}
                         </span>
                       ) : null}
                     </div>
@@ -182,7 +182,9 @@ export function RegistryClient({
                     ) : null}
                     {item.isAcquired ? (
                       <p className="text-xs text-[#57534E]">
-                        Sudah dipilih{item.claimedBy ? ` oleh ${item.claimedBy}` : ""}.
+                        {item.claimedBy
+                          ? `Sudah dipilih oleh ${item.claimedBy}.`
+                          : "Kebutuhan ini sudah terpenuhi."}
                       </p>
                     ) : (
                       <button

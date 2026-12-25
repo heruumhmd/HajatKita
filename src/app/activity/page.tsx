@@ -34,8 +34,9 @@ import {
 } from "lucide-react";
 import { useWedding, autoDetectTypeAndModule } from "@/context/wedding-context";
 import { formatExactDateTime, formatRelativeTime, parseActivityDate } from "@/lib/utils";
+import { buildCsvDocument } from "@/lib/csv";
 import { ActivityLog, ActivityActionType, ActivityModule } from "@/types";
-import { showToastSuccess, showToastInfo } from "@/lib/swal";
+import { showToastSuccess, showToastError, showToastInfo } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 
 type ActionFilter = "ALL" | "CREATE" | "UPDATE" | "DELETE" | "AUTH" | "STATUS" | "PAYMENT" | "CLAIM";
@@ -154,7 +155,7 @@ export default function ActivityHistoryPage() {
   };
 
   const getModuleIcon = (module?: ActivityModule, actionText?: string) => {
-    if (module === "SAVINGS" || module === "BUDGET") {
+    if (module === "SAVINGS" || module === "LIFE_SAVINGS" || module === "BUDGET") {
       return <Wallet className="w-4 h-4 text-[#166534]" aria-hidden="true" />;
     }
     if (module === "SESERAHAN") {
@@ -239,6 +240,14 @@ export default function ActivityHistoryPage() {
       if (selectedActionType !== "ALL") {
         if (selectedActionType === "AUTH") {
           if (log.actionType !== "LOGIN" && log.actionType !== "LOGOUT") return false;
+        } else if (selectedActionType === "STATUS") {
+          if (
+            log.actionType !== "STATUS" &&
+            log.actionType !== "PAYMENT" &&
+            log.actionType !== "CLAIM"
+          ) {
+            return false;
+          }
         } else if (log.actionType !== selectedActionType) {
           return false;
         }
@@ -296,31 +305,25 @@ export default function ActivityHistoryPage() {
 
   const groupedLogs = useMemo(() => {
     const groups: Record<string, ActivityLog[]> = {};
+    const dayKeyFmt = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" });
+    const displayFmt = new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    });
+    const now = new Date();
+    const todayKey = dayKeyFmt.format(now);
+    const yesterdayKey = dayKeyFmt.format(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+
     for (const log of filteredLogs) {
       const d = parseActivityDate(log.timestamp || log.createdAt);
       let groupKey = "Riwayat Awal";
       if (d) {
-        const now = new Date();
-        const isToday =
-          d.getDate() === now.getDate() &&
-          d.getMonth() === now.getMonth() &&
-          d.getFullYear() === now.getFullYear();
-        const yesterday = new Date();
-        yesterday.setDate(now.getDate() - 1);
-        const isYesterday =
-          d.getDate() === yesterday.getDate() &&
-          d.getMonth() === yesterday.getMonth() &&
-          d.getFullYear() === yesterday.getFullYear();
-        if (isToday) groupKey = "Hari Ini";
-        else if (isYesterday) groupKey = "Kemarin";
-        else {
-          groupKey = new Intl.DateTimeFormat("id-ID", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-            timeZone: "Asia/Jakarta",
-          }).format(d);
-        }
+        const logKey = dayKeyFmt.format(d);
+        if (logKey === todayKey) groupKey = "Hari Ini";
+        else if (logKey === yesterdayKey) groupKey = "Kemarin";
+        else groupKey = displayFmt.format(d);
       }
       if (!groups[groupKey]) groups[groupKey] = [];
       groups[groupKey].push(log);
@@ -328,7 +331,7 @@ export default function ActivityHistoryPage() {
     return groups;
   }, [filteredLogs]);
 
-  const handleCopyAuditSummary = () => {
+  const handleCopyAuditSummary = async () => {
     if (filteredLogs.length === 0) {
       showToastInfo("Tidak ada riwayat aktivitas untuk disalin.");
       return;
@@ -348,10 +351,14 @@ export default function ActivityHistoryPage() {
       { timeZone: "Asia/Jakarta" }
     )} WIB\n----------------------------------------\n\n`;
     if (navigator?.clipboard) {
-      void navigator.clipboard.writeText(header + lines.join("\n"));
-      setCopiedAudit(true);
-      showToastSuccess("Ringkasan jejak audit berhasil disalin.");
-      window.setTimeout(() => setCopiedAudit(false), 2000);
+      try {
+        await navigator.clipboard.writeText(header + lines.join("\n"));
+        setCopiedAudit(true);
+        showToastSuccess("Ringkasan jejak audit berhasil disalin.");
+        window.setTimeout(() => setCopiedAudit(false), 2000);
+      } catch {
+        showToastError("Gagal menyalin ringkasan audit ke clipboard.");
+      }
     }
   };
 
@@ -360,26 +367,41 @@ export default function ActivityHistoryPage() {
       showToastInfo("Tidak ada riwayat aktivitas untuk diunduh.");
       return;
     }
-    const csvRows = [
-      ["No", "Waktu (WIB)", "Tipe Aksi", "Modul", "Pelaku", "Peran", "Aktivitas", "Rincian"],
-      ...filteredLogs.map((log, i) => [
-        String(i + 1),
-        `"${formatExactDateTime(log.timestamp || log.createdAt) || log.timeAgo || ""}"`,
-        `"${log.actionType || "UPDATE"}"`,
-        `"${log.module || "WEDDING"}"`,
-        `"${log.userName || ""}"`,
-        `"${log.userRole || ""}"`,
-        `"${(log.action || "").replace(/"/g, '""')}"`,
-        `"${(log.details || "").replace(/"/g, '""')}"`,
-      ]),
+    const headers = [
+      "No",
+      "Waktu (WIB)",
+      "Tipe Aksi",
+      "Modul",
+      "Pelaku",
+      "Peran",
+      "Aktivitas",
+      "Rincian",
     ];
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + csvRows.map((e) => e.join(",")).join("\n");
+    const rows = filteredLogs.map((log, i) => [
+      i + 1,
+      formatExactDateTime(log.timestamp || log.createdAt) || log.timeAgo || "",
+      log.actionType || "UPDATE",
+      log.module || "WEDDING",
+      log.userName || "",
+      log.userRole || "",
+      log.action || "",
+      log.details || "",
+    ]);
+    const csv = buildCsvDocument(headers, rows);
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csvContent));
-    link.setAttribute("download", `Live_Audit_HajatKita_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("href", url);
+    link.setAttribute(
+      "download",
+      `Live_Audit_HajatKita_${new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(
+        new Date()
+      )}.csv`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToastSuccess("Berkas audit CSV berhasil diunduh.");
   };
 
@@ -578,6 +600,7 @@ export default function ActivityHistoryPage() {
             >
               <option value="ALL">Semua Modul</option>
               <option value="SAVINGS">Tabungan Bersama</option>
+              <option value="LIFE_SAVINGS">Tabungan Masa Depan</option>
               <option value="BUDGET">Pos Anggaran</option>
               <option value="CHECKLIST">Peta Persiapan</option>
               <option value="RUNDOWN">Rundown Acara</option>

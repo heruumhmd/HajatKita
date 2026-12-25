@@ -7,9 +7,10 @@ import { showErrorAlert, showToastSuccess } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 
 export default function CeremonyPage() {
-  const { wedding, updateWedding, requireAuth, syncNow } = useWedding();
+  const { wedding, requireAuth, syncNow, getLastSyncError } = useWedding();
 
   const [isEditingCeremony, setIsEditingCeremony] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [mahar, setMahar] = useState(wedding.maharDetails || "");
   const [wali, setWali] = useState(wedding.waliNikah || "");
   const [penghulu, setPenghulu] = useState(wedding.penghulu || "");
@@ -44,6 +45,7 @@ export default function CeremonyPage() {
   const [friendsRatio, setFriendsRatio] = useState(40);
   const [outOfTownRatio, setOutOfTownRatio] = useState(20);
 
+  const totalRatio = familyRatio + friendsRatio + outOfTownRatio;
   const headsFromFamily = Math.round(invitationsCount * (familyRatio / 100) * 1.8);
   const headsFromFriends = Math.round(invitationsCount * (friendsRatio / 100) * 1.3);
   const headsFromOutOfTown = Math.round(invitationsCount * (outOfTownRatio / 100) * 0.65);
@@ -52,22 +54,36 @@ export default function CeremonyPage() {
   const recommendedBuffetPax = totalEstimatedHeads;
   const recommendedStallPax = totalEstimatedHeads * 4;
 
+  const handleCancelEdit = () => {
+    setMahar(wedding.maharDetails || "");
+    setWali(wedding.waliNikah || "");
+    setPenghulu(wedding.penghulu || "");
+    setSaksi(wedding.saksiNikah || "");
+    setIsEditingCeremony(false);
+  };
+
   const handleSaveCeremony = async () => {
+    if (isSaving) return;
     if (!requireAuth()) return;
-    updateWedding({
-      maharDetails: mahar,
-      waliNikah: wali,
-      penghulu,
-      saksiNikah: saksi,
+    setIsSaving(true);
+    const ok = await syncNow({
+      explicitProfileSave: true,
+      weddingPatch: {
+        maharDetails: mahar.trim(),
+        waliNikah: wali.trim(),
+        penghulu: penghulu.trim(),
+        saksiNikah: saksi.trim(),
+      },
     });
-    const ok = await syncNow({ explicitProfileSave: true });
+    setIsSaving(false);
     if (ok) {
       showToastSuccess("Detail sakral akad nikah berhasil disimpan.");
       setIsEditingCeremony(false);
     } else {
       await showErrorAlert(
         "Gagal Menyimpan",
-        "Detail akad nikah belum berhasil disinkronkan ke server. Silakan coba lagi."
+        getLastSyncError() ||
+          "Detail akad nikah belum berhasil disinkronkan ke server. Silakan coba lagi."
       );
     }
   };
@@ -94,25 +110,38 @@ export default function CeremonyPage() {
               <h2 className="text-base sm:text-lg font-bold font-serif">Detail Sakral Akad</h2>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (!requireAuth()) return;
-                if (isEditingCeremony) {
-                  void handleSaveCeremony();
-                } else {
-                  setIsEditingCeremony(true);
-                }
-              }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917] text-xs font-semibold border border-[#D5CBB8] transition-colors"
-            >
+            <div className="flex items-center gap-2">
               {isEditingCeremony ? (
-                <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
-              ) : (
-                <Edit2 className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />
-              )}
-              <span>{isEditingCeremony ? "Simpan" : "Ubah"}</span>
-            </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={handleCancelEdit}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#57534E] text-xs font-semibold border border-[#D5CBB8] transition-colors disabled:opacity-60"
+                >
+                  <span>Batal</span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                  if (!requireAuth()) return;
+                  if (isEditingCeremony) {
+                    void handleSaveCeremony();
+                  } else {
+                    setIsEditingCeremony(true);
+                  }
+                }}
+                className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917] text-xs font-semibold border border-[#D5CBB8] transition-colors disabled:opacity-60"
+              >
+                {isEditingCeremony ? (
+                  <Check className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
+                ) : (
+                  <Edit2 className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />
+                )}
+                <span>{isEditingCeremony ? (isSaving ? "Menyimpan..." : "Simpan") : "Ubah"}</span>
+              </button>
+            </div>
           </div>
 
           {isEditingCeremony ? (
@@ -291,6 +320,20 @@ export default function CeremonyPage() {
                   onChange={(e) => setOutOfTownRatio(parseInt(e.target.value, 10))}
                   className="w-full accent-[#8C3B2B]"
                 />
+              </div>
+
+              <div
+                className={`p-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-between gap-2 ${
+                  totalRatio === 100
+                    ? "bg-[#ECFDF5] text-[#166534]"
+                    : "bg-[#FEF3C7] text-[#92400E]"
+                }`}
+                role={totalRatio === 100 ? "status" : "alert"}
+              >
+                <span>Total proporsi tamu:</span>
+                <span className="font-mono tabular-nums">
+                  {totalRatio}%{totalRatio !== 100 ? " (idealnya 100%)" : ""}
+                </span>
               </div>
             </div>
           </div>

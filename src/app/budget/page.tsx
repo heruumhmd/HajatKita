@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { formatRupiah } from "@/lib/utils";
 import { useWedding } from "@/context/wedding-context";
 import { BudgetCategory } from "@/types";
-import { showToastSuccess, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showConfirmDialog } from "@/lib/swal";
 
 export default function BudgetPage() {
   const {
@@ -39,7 +39,10 @@ export default function BudgetPage() {
 
   const totalAllocated = budgetCategories.reduce((acc, curr) => acc + curr.allocated, 0);
   const totalSpent = budgetCategories.reduce((acc, curr) => acc + curr.spent, 0);
-  const remainingBudget = totalAllocated - totalSpent;
+  const remainingBudget = budgetCategories.reduce(
+    (acc, curr) => acc + Math.max(0, curr.allocated - curr.spent),
+    0
+  );
 
   const handleOpenAdd = () => {
     if (!requireAuth()) return;
@@ -65,10 +68,26 @@ export default function BudgetPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!requireAuth()) return;
+    const cleanName = name.trim();
+    if (!cleanName) {
+      showToastWarning("Nama pos anggaran wajib diisi.");
+      return;
+    }
 
-    const allocatedNum = Math.max(0, parseFloat(allocated) || 0);
-    const spentNum = Math.max(0, parseFloat(spent) || 0);
+    const rawAllocated = parseFloat(allocated);
+    const rawSpent = spent.trim() === "" ? 0 : parseFloat(spent);
+    if (!Number.isFinite(rawAllocated) || rawAllocated < 0) {
+      showToastWarning("Alokasi anggaran harus berupa angka 0 atau lebih.");
+      return;
+    }
+    if (!Number.isFinite(rawSpent) || rawSpent < 0) {
+      showToastWarning("Nominal yang telah dibayar tidak boleh negatif.");
+      return;
+    }
+
+    const allocatedNum = rawAllocated;
+    const spentNum = rawSpent;
 
     let finalStatus = status;
     if (status === "BELUM_BAYAR" && spentNum > 0) {
@@ -78,22 +97,22 @@ export default function BudgetPage() {
     if (editingItem) {
       updateBudgetCategory({
         ...editingItem,
-        name: name.trim(),
+        name: cleanName,
         vendor: vendor.trim() || undefined,
         allocated: allocatedNum,
         spent: spentNum,
         status: finalStatus,
       });
-      showToastSuccess(`Pos anggaran "${name}" berhasil diperbarui.`);
+      showToastSuccess(`Pos anggaran "${cleanName}" berhasil diperbarui.`);
     } else {
       addBudgetCategory({
-        name: name.trim(),
+        name: cleanName,
         vendor: vendor.trim() || undefined,
         allocated: allocatedNum,
         spent: spentNum,
         status: finalStatus,
       });
-      showToastSuccess(`Pos anggaran "${name}" berhasil ditambahkan.`);
+      showToastSuccess(`Pos anggaran "${cleanName}" berhasil ditambahkan.`);
     }
 
     setIsModalOpen(false);
@@ -482,6 +501,7 @@ export default function BudgetPage() {
               <input
                 id={allocatedId}
                 type="number"
+                min="0"
                 required
                 placeholder="25000000"
                 value={allocated}
@@ -497,6 +517,7 @@ export default function BudgetPage() {
               <input
                 id={spentId}
                 type="number"
+                min="0"
                 placeholder="5000000"
                 value={spent}
                 onChange={(e) => setSpent(e.target.value)}
