@@ -255,40 +255,12 @@ export default function ActivityHistoryPage() {
       if (selectedActor !== "ALL" && log.userRole !== selectedActor) {
         return false;
       }
-      if (selectedModule !== "ALL" && log.module !== selectedModule) {
-        const text = (log.action || "").toLowerCase();
-        if (selectedModule === "SESERAHAN" && !text.includes("seserahan")) return false;
-        if (selectedModule === "SAVINGS" && !text.includes("tabungan") && !text.includes("setoran"))
+      if (selectedModule !== "ALL") {
+        if (selectedModule === "PROFILE") {
+          if (log.module !== "PROFILE" && log.module !== "WEDDING") return false;
+        } else if (log.module !== selectedModule) {
           return false;
-        if (selectedModule === "BUDGET" && !text.includes("anggaran") && !text.includes("budget"))
-          return false;
-        if (selectedModule === "CHECKLIST" && !text.includes("tugas") && !text.includes("checklist"))
-          return false;
-        if (selectedModule === "RUNDOWN" && !text.includes("rundown") && !text.includes("agenda"))
-          return false;
-        if (
-          selectedModule === "GUESTS" &&
-          !text.includes("tamu") &&
-          !text.includes("rsvp") &&
-          !text.includes("amplop")
-        )
-          return false;
-        if (selectedModule === "POST_WEDDING" && !text.includes("wishlist") && !text.includes("kado"))
-          return false;
-        if (selectedModule === "VENDORS" && !text.includes("vendor") && !text.includes("kontrak"))
-          return false;
-        if (selectedModule === "ADMINISTRATION" && !text.includes("kua") && !text.includes("berkas"))
-          return false;
-        if (selectedModule === "ALIGNMENT" && !text.includes("pranikah") && !text.includes("topik"))
-          return false;
-        if (
-          selectedModule === "AUTH" &&
-          !text.includes("login") &&
-          !text.includes("logout") &&
-          !text.includes("masuk") &&
-          !text.includes("keluar")
-        )
-          return false;
+        }
       }
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();

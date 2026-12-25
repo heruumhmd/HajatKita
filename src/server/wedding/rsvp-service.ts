@@ -44,43 +44,25 @@ export async function handlePublicRsvp(body: unknown): Promise<NextResponse> {
     }
 
     const guests = Array.isArray(planData.guests) ? [...(planData.guests as Array<Record<string, unknown>>)] : [];
-    const existingIdx = guests.findIndex(
-      (g) => String(g?.name || "").toLowerCase().trim() === guest.name.toLowerCase().trim()
-    );
-
     const now = Date.now();
-    if (existingIdx >= 0) {
-      // Non-destructive merge: preserve existing envelopeAmount, giftDescription, and category!
-      const prev = guests[existingIdx];
-      guests[existingIdx] = {
-        ...prev,
-        id: prev.id,
-        name: guest.name.trim(),
-        phone: guest.phone && guest.phone !== "-" ? guest.phone : prev.phone || "-",
-        side: guest.side || prev.side || "BOTH",
-        category: prev.category || "Undangan Digital",
-        pax: guest.pax !== undefined ? guest.pax : prev.pax ?? 2,
-        rsvpStatus: guest.rsvpStatus || "CONFIRMED_ATTENDING",
-        notes: guest.notes || prev.notes || "",
-        envelopeAmount: prev.envelopeAmount ?? 0,
-        giftDescription: prev.giftDescription ?? "",
-        _updatedAt: now,
-      };
-    } else {
-      guests.unshift({
-        id: `g-${crypto.randomUUID()}`,
-        name: guest.name.trim(),
-        phone: guest.phone || "-",
-        side: guest.side || "BOTH",
-        category: "Undangan Digital",
-        pax: guest.pax !== undefined ? guest.pax : 2,
-        rsvpStatus: guest.rsvpStatus || "CONFIRMED_ATTENDING",
-        notes: guest.notes || "",
-        envelopeAmount: 0,
-        giftDescription: "",
-        _updatedAt: now,
-      });
-    }
+    const isDeclined = guest.rsvpStatus === "DECLINED";
+    const safePax = isDeclined ? 0 : guest.pax !== undefined ? guest.pax : 2;
+
+    // Never overwrite existing host-managed guest records on unauthenticated public RSVP.
+    guests.unshift({
+      id: `g-${crypto.randomUUID()}`,
+      name: guest.name.trim(),
+      phone: guest.phone || "-",
+      side: guest.side || "BOTH",
+      category: "Undangan Digital",
+      source: "PUBLIC_RSVP",
+      pax: safePax,
+      rsvpStatus: guest.rsvpStatus || "CONFIRMED_ATTENDING",
+      notes: guest.notes || "",
+      envelopeAmount: 0,
+      giftDescription: "",
+      _updatedAt: now,
+    });
 
     const activityLogs = Array.isArray(planData.activityLogs)
       ? [...(planData.activityLogs as Array<Record<string, unknown>>)]
@@ -90,18 +72,36 @@ export async function handlePublicRsvp(body: unknown): Promise<NextResponse> {
       userName: guest.name,
       userRole: "COLLABORATOR",
       action: `Mengonfirmasi kehadiran via Undangan Digital (${
-        guest.rsvpStatus === "CONFIRMED_ATTENDING" ? `Hadir ${guest.pax ?? 2} Pax` : "Tidak Hadir"
+        isDeclined ? "Tidak Hadir" : `Hadir ${safePax} Pax`
       })`,
       actionType: "STATUS",
       module: "GUESTS",
-      details: `Konfirmasi kehadiran ${guest.pax ?? 2} Pax melalui tautan undangan digital publik`,
+      details: isDeclined
+        ? "Konfirmasi berhalangan hadir melalui tautan undangan digital publik"
+        : `Konfirmasi kehadiran ${safePax} Pax melalui tautan undangan digital publik`,
       timeAgo: "Baru saja",
       timestamp: now,
       createdAt: new Date(now).toISOString(),
     });
 
+    // Drop oldest public COLLABORATOR logs first so RSVP spam cannot evict couple audit logs
+    while (activityLogs.length > 200) {
+      let dropIdx = -1;
+      for (let i = activityLogs.length - 1; i >= 0; i--) {
+        if (activityLogs[i]?.userRole === "COLLABORATOR") {
+          dropIdx = i;
+          break;
+        }
+      }
+      if (dropIdx >= 0) {
+        activityLogs.splice(dropIdx, 1);
+      } else {
+        activityLogs.pop();
+      }
+    }
+
     planData.guests = guests;
-    planData.activityLogs = activityLogs.slice(0, 200);
+    planData.activityLogs = activityLogs;
 
     const updateResult = await db`
       UPDATE weddings SET

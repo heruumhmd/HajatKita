@@ -87,10 +87,14 @@ export async function getPublicInvitationBySlug(slug: string): Promise<PublicInv
             g?.rsvpStatus === "ATTENDING" ||
             g?.rsvpStatus === "HADIR"
           ) {
-            attendingCount += Number(g.pax ?? 1) || 1;
+            const rawPax = Number(g.pax);
+            const safePax = Number.isFinite(rawPax) ? Math.max(0, rawPax) : 1;
+            attendingCount += safePax;
           }
+          const isPublicRsvp =
+            g?.source === "PUBLIC_RSVP" || g?.category === "Undangan Digital";
           const note = String(g?.notes || "").trim();
-          if (note) {
+          if (isPublicRsvp && note) {
             wishes.push({
               id: String(g.id || ""),
               name: String(g.name || "Tamu"),

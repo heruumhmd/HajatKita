@@ -137,25 +137,15 @@ export function InvitationClient({
 
       if (notes.trim()) {
         const cleanNote = notes.trim();
-        setWishes((prev) => {
-          const matchIdx = prev.findIndex(
-            (w) => w.name.toLowerCase().trim() === cleanName.toLowerCase()
-          );
-          if (matchIdx >= 0) {
-            return prev.map((w, idx) =>
-              idx === matchIdx ? { ...w, rsvpStatus, notes: cleanNote } : w
-            );
-          }
-          return [
-            {
-              id: `local-${Date.now()}`,
-              name: cleanName,
-              rsvpStatus,
-              notes: cleanNote,
-            },
-            ...prev,
-          ];
-        });
+        setWishes((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            name: cleanName,
+            rsvpStatus,
+            notes: cleanNote,
+          },
+          ...prev,
+        ]);
       }
       setSubmittedMessage("Terima kasih, konfirmasi kehadiran Anda telah tercatat.");
       setNotes("");

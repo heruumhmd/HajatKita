@@ -183,6 +183,13 @@ export function autoDetectTypeAndModule(action: string): {
     detectedModule = "PROFILE";
   } else if (lower.includes("pasangan") || lower.includes("workspace") || lower.includes("kode undangan")) {
     detectedModule = "WORKSPACE";
+  } else if (
+    lower.includes("tabungan masa depan") ||
+    lower.includes("target tabungan") ||
+    lower.includes("setoran tujuan") ||
+    lower.includes("impian")
+  ) {
+    detectedModule = "LIFE_SAVINGS";
   } else if (lower.includes("tabungan") || lower.includes("setoran")) {
     detectedModule = "SAVINGS";
   } else if (lower.includes("pos anggaran") || lower.includes("budget") || lower.includes("anggaran")) {
