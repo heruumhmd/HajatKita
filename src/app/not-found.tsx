@@ -1,36 +1,30 @@
-import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Home, HeartHandshake } from "lucide-react";
+import { Home } from "lucide-react";
+import { BrandMark } from "@/components/ui/brand-mark";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200 shadow-xl text-center space-y-5">
-        <div className="w-16 h-16 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 mx-auto">
-          <HeartHandshake className="w-8 h-8 text-pastel-600" />
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] flex items-center justify-center p-4">
+      <div className="max-w-md w-full rounded-2xl border border-[#E6DFD3] bg-white p-8 shadow-editorial-sm text-center space-y-5">
+        <div className="flex justify-center">
+          <BrandMark className="h-10 w-10" />
         </div>
-
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+        <div className="space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22]">
             Halaman Tidak Ditemukan
-          </span>
-          <h1 className="text-2xl font-black text-slate-900 mt-3 font-serif">
-            404 • Tautan Belum Terdaftar
-          </h1>
-          <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-            Halaman rencana pernikahan yang Anda tuju tidak ditemukan atau alamat tautan telah diubah.
+          </p>
+          <h1 className="font-serif text-3xl font-bold text-[#1C1917]">404</h1>
+          <p className="text-sm text-[#57534E] leading-relaxed">
+            Halaman yang Anda cari tidak tersedia atau tautan telah berubah.
           </p>
         </div>
-
-        <div className="pt-2">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors"
-          >
-            <Home className="w-4 h-4" />
-            <span>Kembali ke Beranda Rencana</span>
-          </Link>
-        </div>
+        <Link
+          href="/"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] px-5 py-2.5 text-sm font-semibold text-white transition-colors"
+        >
+          <Home className="h-4 w-4" aria-hidden="true" />
+          <span>Kembali ke Beranda</span>
+        </Link>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calendar, Clock, MapPin, Sparkles, Heart } from "lucide-react";
+import { Calendar, Heart, MapPin } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 
 export function CountdownCard() {
@@ -21,13 +21,13 @@ export function CountdownCard() {
 
     const dateStr = wedding.weddingDate.trim();
     const target = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`).getTime();
-    if (isNaN(target)) {
+    if (Number.isNaN(target)) {
       setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
       return;
     }
 
     const updateCountdown = () => {
-      const now = new Date().getTime();
+      const now = Date.now();
       const difference = target - now;
 
       if (difference > 0) {
@@ -43,8 +43,8 @@ export function CountdownCard() {
     };
 
     updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
-    return () => clearInterval(interval);
+    const interval = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(interval);
   }, [wedding.weddingDate]);
 
   const formattedDate = wedding.weddingDate
@@ -60,60 +60,56 @@ export function CountdownCard() {
       })
     : "Tanggal Belum Ditentukan";
 
-  return (
-    <div className="bg-gradient-to-br from-amber-50/50 via-white to-pastel-50/60 rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-subtle-sm relative overflow-hidden">
-      {/* Decorative Warm Halo */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-amber-100/40 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
+  const groomLabel = wedding.groomName || "Calon Pengantin Pria";
+  const brideLabel = wedding.brideName || "Calon Pengantin Wanita";
 
-      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        {/* Left Couple Info */}
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-200/80 text-amber-800 text-[11px] font-bold shadow-xs">
-            <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
+  return (
+    <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="space-y-2.5 min-w-0">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FBF5E8] border border-[#E8CF9A] text-[#855F22] text-[11px] font-semibold">
+            <Heart className="w-3.5 h-3.5 fill-[#8C3B2B] text-[#8C3B2B] shrink-0" aria-hidden="true" />
             <span>Hitung Mundur Hari Bahagia</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 font-serif tracking-tight">
-            {wedding.groomName || "Calon Pengantin Pria"}{" "}
-            <span className="font-serif italic font-normal text-amber-600">&amp;</span>{" "}
-            {wedding.brideName || "Calon Pengantin Wanita"}
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#1C1917] font-serif tracking-tight leading-tight min-w-0 break-words">
+            {`${groomLabel} & ${brideLabel}`}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium">
-            <span className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-pastel-600" />
-              {wedding.weddingDate ? formattedDate : "Tanggal Belum Diatur (Pilih di Akun)"}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[#57534E]">
+            <span className="inline-flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-[#8C3B2B] shrink-0" aria-hidden="true" />
+              <span>{wedding.weddingDate ? formattedDate : "Atur tanggal di halaman Akun"}</span>
             </span>
-            <span className="text-slate-300">•</span>
-            <span className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-pastel-600" />
-              {wedding.city || "Lokasi Acara"}
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-[#8C3B2B] shrink-0" aria-hidden="true" />
+              <span>{wedding.city || "Lokasi Acara"}</span>
             </span>
           </div>
         </div>
 
-        {/* Right Countdown Digital Boxes */}
-        <div className="grid grid-cols-4 gap-2 sm:gap-3 w-full sm:w-auto">
+        <div
+          className="grid grid-cols-4 gap-1.5 xs:gap-2 sm:gap-3 w-full lg:w-auto shrink-0"
+          aria-label="Hitung mundur waktu menuju hari pernikahan"
+        >
           {[
             { label: "Hari", value: timeLeft.days },
             { label: "Jam", value: timeLeft.hours },
             { label: "Menit", value: timeLeft.minutes },
             { label: "Detik", value: timeLeft.seconds },
-          ].map((item, idx) => (
+          ].map((item) => (
             <div
-              key={idx}
-              className="flex flex-col items-center justify-center min-w-0 sm:min-w-[72px] py-2.5 sm:py-3 px-1.5 sm:px-2 bg-white rounded-2xl border border-slate-200 shadow-xs"
+              key={item.label}
+              className="flex flex-col items-center justify-center min-w-0 lg:min-w-[74px] py-2.5 sm:py-3 px-1.5 sm:px-2 bg-[#FAF8F5] rounded-xl border border-[#E6DFD3]"
             >
-              <span className="text-lg sm:text-2xl font-black text-slate-900 font-mono tracking-tight">
+              <span className="text-base xs:text-lg sm:text-2xl font-bold text-[#1C1917] font-mono tabular-nums tracking-tight">
                 {String(item.value).padStart(2, "0")}
               </span>
-              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-500 uppercase tracking-wider mt-0.5">
-                {item.label}
-              </span>
+              <span className="text-[11px] font-medium text-[#57534E] mt-0.5">{item.label}</span>
             </div>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

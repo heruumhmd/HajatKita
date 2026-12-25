@@ -31,4 +31,28 @@ test("Static Suite: Tailwind Production CSS Integrity", async (t) => {
     }
     assert.deepEqual(missing, [], `Purged cute-cards.ts classes missing from production CSS: ${missing.join(", ")}`);
   });
+
+  await t.test("No invalid Tailwind v4 or deleted custom CSS classes in src/", () => {
+    const srcDir = path.resolve(process.cwd(), "src");
+    const invalidRe = /\b(shadow-xs|shadow-2xs|backdrop-blur-xs|p-4\.5|p-5\.5|subtle-hover|surface-modern|baki-acrylic|logo-3d|perspective-600|preserve-3d|animate-in|zoom-in-95)\b/g;
+    const findings = [];
+
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (/\.(ts|tsx)$/.test(entry.name)) {
+          const content = fs.readFileSync(full, "utf8");
+          const hits = content.match(invalidRe);
+          if (hits && hits.length > 0) {
+            findings.push(`${path.relative(process.cwd(), full)}: ${[...new Set(hits)].join(", ")}`);
+          }
+        }
+      }
+    };
+
+    walk(srcDir);
+    assert.deepEqual(findings, [], `Found invalid Tailwind v4/deleted CSS classes:\n${findings.join("\n")}`);
+  });
 });

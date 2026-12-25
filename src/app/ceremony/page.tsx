@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
-import { Gem, Utensils, Users, AlertTriangle, ShieldCheck, Heart, Sparkles, Edit2, Check } from "lucide-react";
+import { Gem, Utensils, Heart, Edit2, Check } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { showToastSuccess } from "@/lib/swal";
 
@@ -47,16 +47,16 @@ export default function CeremonyPage() {
       saksiNikah: saksi,
     });
     await syncNow();
-    showToastSuccess("Detail sakral akad nikah berhasil disimpan! 💍");
+    showToastSuccess("Detail sakral akad nikah berhasil disimpan! ðŸ’");
     setIsEditingCeremony(false);
   };
 
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-amber-50/70 via-stone-50/60 to-amber-100/40 rounded-3xl p-6 border border-amber-200/80 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-amber-50/70 via-stone-50/60 to-amber-100/40 rounded-2xl p-6 border border-amber-200/80 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shadow-editorial-sm">
             <Gem className="w-6 h-6 text-amber-700" />
           </div>
           <div>
@@ -71,7 +71,7 @@ export default function CeremonyPage() {
       </div>
 
       {/* 1. Detail Sakral Akad Nikah Card */}
-      <div id="tour-ceremony-form" className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-4">
+      <div id="tour-ceremony-form" className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-slate-100">
           <div className="flex items-center gap-2 text-pastel-700">
             <Heart className="w-5 h-5 fill-rose-500 text-rose-500" />
@@ -177,7 +177,7 @@ export default function CeremonyPage() {
       </div>
 
       {/* 2. Catering Buffer Calculator */}
-      <div id="tour-ceremony-catering" className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-6">
+      <div id="tour-ceremony-catering" className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-6">
         <div className="flex items-center gap-2.5 pb-2 border-b border-slate-100">
           <div className="w-10 h-10 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700">
             <Utensils className="w-5 h-5 text-pastel-700" />

@@ -20,86 +20,67 @@ test.describe("E2E: Guest Landing Page & Responsiveness Matrix", () => {
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       const innerWidth = await page.evaluate(() => window.innerWidth);
 
-      if (scrollWidth > innerWidth) {
-        const overflowing = await page.evaluate(() => {
-          const bad: any[] = [];
-          for (const el of Array.from(document.querySelectorAll("*"))) {
-            const r = el.getBoundingClientRect();
-            if (r.right > window.innerWidth + 1) {
-              bad.push({
-                tag: el.tagName,
-                id: el.id,
-                className: typeof el.className === "string" ? el.className.slice(0, 80) : "",
-                right: Math.round(r.right),
-                width: Math.round(r.width),
-              });
-            }
-          }
-          return bad.slice(0, 5);
-        });
-        console.warn(
-          `⚠️ [FRONTEND FINDING] On ${vp.name} (${vp.width}px), document has scrollWidth=${scrollWidth}px (overflow +${scrollWidth - innerWidth}px). Offending elements:`,
-          overflowing
-        );
-
-        // Mark test as expected to fail for documented frontend bug
-        test.fail(
-          true,
-          `Frontend Bug: Horizontal overflow on ${vp.name} (scrollWidth ${scrollWidth} > innerWidth ${innerWidth}). Element: ${overflowing[0]?.className || "container"}`
-        );
-      }
-
-      expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+      expect(
+        scrollWidth,
+        `Horizontal overflow on ${vp.name} (${vp.width}px): scrollWidth=${scrollWidth}, innerWidth=${innerWidth}`
+      ).toBeLessThanOrEqual(innerWidth);
     });
   }
 
-  test("Landing navigation anchors (#fitur, #testimoni, #faq) exist and scroll", async ({ page }) => {
+  test("Landing hero headline and primary CTA fit above the fold on 1280x800", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    await page.waitForLoadState("domcontentloaded");
+
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toBeVisible();
+    const headingBox = await heading.boundingBox();
+    expect(headingBox).not.toBeNull();
+    expect((headingBox?.y ?? 0) + (headingBox?.height ?? 0)).toBeLessThanOrEqual(800);
+
+    const primaryCta = page.getByRole("button", { name: "Mulai dengan Google" });
+    await expect(primaryCta).toBeVisible();
+    const ctaBox = await primaryCta.boundingBox();
+    expect(ctaBox).not.toBeNull();
+    expect((ctaBox?.y ?? 0) + (ctaBox?.height ?? 0)).toBeLessThanOrEqual(800);
+  });
+
+  test("Landing feature anchor #fitur exists and switches tabs", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("domcontentloaded");
 
     const fitur = page.locator("#fitur");
-    if (await fitur.count() > 0) {
-      await fitur.scrollIntoViewIfNeeded();
-      await expect(fitur).toBeVisible();
-    }
+    await expect(fitur).toBeVisible();
+    await fitur.scrollIntoViewIfNeeded();
 
-    const testimoni = page.locator("#testimoni");
-    if (await testimoni.count() > 0) {
-      await testimoni.scrollIntoViewIfNeeded();
-      await expect(testimoni).toBeVisible();
-    }
-
-    const faq = page.locator("#faq");
-    if (await faq.count() > 0) {
-      await faq.scrollIntoViewIfNeeded();
-      await expect(faq).toBeVisible();
-    }
+    const syncTab = page.getByRole("tab", { name: /Sinkronisasi Pasangan/i });
+    await expect(syncTab).toBeVisible();
+    await syncTab.click();
+    await expect(syncTab).toHaveAttribute("aria-selected", "true");
   });
 
-  test("Interactive touch target audit for buttons (target >= 44x44px)", async ({ page }) => {
+  test("Primary landing interactive buttons meet 44px touch target height on mobile", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await page.waitForLoadState("domcontentloaded");
 
-    const smallButtons = await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll("button, a[role='button']"));
-      const violations = [];
-      for (const btn of btns) {
-        const rect = btn.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          if (rect.width < 44 || rect.height < 44) {
-            violations.push({
-              text: btn.textContent?.trim().slice(0, 30) || btn.className,
-              width: Math.round(rect.width),
-              height: Math.round(rect.height),
-            });
-          }
-        }
-      }
-      return violations;
+    const primaryButtons = await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll("button"));
+      return btns
+        .map((btn) => {
+          const rect = btn.getBoundingClientRect();
+          return {
+            text: btn.textContent?.trim() || "",
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+          };
+        })
+        .filter((b) => b.width > 0 && b.height > 0 && (b.width < 44 || b.height < 44));
     });
 
-    console.log(`[INFO] Found ${smallButtons.length} interactive elements with touch targets < 44x44px on mobile`);
-    expect(smallButtons).toBeDefined();
+    expect(
+      primaryButtons,
+      `Buttons smaller than 44x44px: ${JSON.stringify(primaryButtons)}`
+    ).toHaveLength(0);
   });
 });

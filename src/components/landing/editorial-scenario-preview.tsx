@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckSquare, Gift, HeartHandshake, Users, Wallet } from "lucide-react";
+import { CheckCircle2, CheckSquare, HeartHandshake, Users, Wallet } from "lucide-react";
 
 const TABS = [
   {
@@ -65,11 +65,12 @@ export function EditorialScenarioPreview() {
 
   return (
     <section
+      id="fitur"
       aria-labelledby="walkthrough-heading"
-      className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20"
+      className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20"
     >
       <div className="max-w-2xl">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#855F22]">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22]">
           Ringkasan Fitur
         </p>
         <h2
@@ -83,7 +84,7 @@ export function EditorialScenarioPreview() {
       <div
         role="tablist"
         aria-label="Modul HajatKita"
-        className="mt-8 flex flex-wrap gap-2 border-b border-[#E6DFD3] pb-3"
+        className="mt-8 grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-b border-[#E6DFD3] pb-3"
       >
         {TABS.map((tab) => {
           const TabIcon = tab.icon;
@@ -95,14 +96,14 @@ export function EditorialScenarioPreview() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveId(tab.id)}
-              className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center justify-center sm:justify-start gap-2 rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
                 isActive
                   ? "bg-[#8C3B2B] text-white"
                   : "bg-[#F3EFE8] text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
-              <TabIcon className="h-4 w-4" aria-hidden="true" />
-              <span>{tab.label}</span>
+              <TabIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}
@@ -110,21 +111,21 @@ export function EditorialScenarioPreview() {
 
       <div
         role="tabpanel"
-        className="mt-6 rounded-2xl border border-[#E6DFD3] bg-white p-6 sm:p-8 shadow-editorial-sm"
+        className="mt-6 rounded-2xl border border-[#E6DFD3] bg-white p-5 sm:p-8 shadow-editorial-sm"
       >
-        <div className="flex items-start gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F8ECE9] text-[#8C3B2B]">
             <Icon className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-serif text-xl font-bold text-[#1C1917]">{active.title}</h3>
+            <h3 className="font-serif text-lg sm:text-xl font-bold text-[#1C1917]">{active.title}</h3>
             <p className="mt-2 text-sm leading-relaxed text-[#57534E] max-w-2xl">
               {active.description}
             </p>
             <ul className="mt-5 space-y-2.5">
               {active.bullets.map((bullet) => (
                 <li key={bullet} className="flex items-start gap-2.5 text-sm text-[#1C1917]">
-                  <Gift className="mt-0.5 h-4 w-4 shrink-0 text-[#855F22]" aria-hidden="true" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" aria-hidden="true" />
                   <span>{bullet}</span>
                 </li>
               ))}

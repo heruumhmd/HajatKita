@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
@@ -354,7 +354,7 @@ export default function ActivityHistoryPage() {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(fullText);
       setCopiedAudit(true);
-      showToastSuccess("Ringkasan jejak audit berhasil disalin ke papan klip! 📋");
+      showToastSuccess("Ringkasan jejak audit berhasil disalin ke papan klip! ðŸ“‹");
       setTimeout(() => setCopiedAudit(false), 2000);
     }
   };
@@ -387,7 +387,7 @@ export default function ActivityHistoryPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToastSuccess("Berkas audit CSV berhasil diunduh! 📥");
+    showToastSuccess("Berkas audit CSV berhasil diunduh! ðŸ“¥");
   };
 
   const groomName = wedding.groomName || "Suami";
@@ -396,9 +396,9 @@ export default function ActivityHistoryPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-slate-50/90 via-white to-slate-100/80 rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-slate-50/90 via-white to-slate-100/80 rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
             <Activity className="w-6 h-6 text-pastel-700" />
           </div>
           <div>
@@ -420,14 +420,14 @@ export default function ActivityHistoryPage() {
         <div className="flex flex-wrap items-center gap-2.5 self-stretch sm:self-auto">
           <Link
             href="/timeline"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-editorial-sm transition-colors"
           >
             <MapPin className="w-3.5 h-3.5 text-pastel-600" />
             <span>Peta Persiapan (Roadmap)</span>
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-editorial-sm transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-pastel-600" />
             <span>Dashboard</span>
@@ -440,7 +440,7 @@ export default function ActivityHistoryPage() {
         <button
           type="button"
           onClick={() => setSelectedActionType("ALL")}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3.5 rounded-2xl border text-left transition-colors ${
             selectedActionType === "ALL"
               ? "bg-pastel-600 text-white border-pastel-700 shadow-sm"
               : "bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800"
@@ -458,7 +458,7 @@ export default function ActivityHistoryPage() {
         <button
           type="button"
           onClick={() => setSelectedActionType("CREATE")}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3.5 rounded-2xl border text-left transition-colors ${
             selectedActionType === "CREATE"
               ? "bg-emerald-600 text-white border-emerald-700 shadow-sm"
               : "bg-white hover:bg-emerald-50/50 border-slate-200/90 text-slate-800"
@@ -479,7 +479,7 @@ export default function ActivityHistoryPage() {
         <button
           type="button"
           onClick={() => setSelectedActionType("UPDATE")}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3.5 rounded-2xl border text-left transition-colors ${
             selectedActionType === "UPDATE"
               ? "bg-amber-600 text-white border-amber-700 shadow-sm"
               : "bg-white hover:bg-amber-50/50 border-slate-200/90 text-slate-800"
@@ -500,7 +500,7 @@ export default function ActivityHistoryPage() {
         <button
           type="button"
           onClick={() => setSelectedActionType("DELETE")}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3.5 rounded-2xl border text-left transition-colors ${
             selectedActionType === "DELETE"
               ? "bg-rose-600 text-white border-rose-700 shadow-sm"
               : "bg-white hover:bg-rose-50/50 border-slate-200/90 text-slate-800"
@@ -521,7 +521,7 @@ export default function ActivityHistoryPage() {
         <button
           type="button"
           onClick={() => setSelectedActionType("AUTH")}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3.5 rounded-2xl border text-left transition-colors ${
             selectedActionType === "AUTH"
               ? "bg-indigo-600 text-white border-indigo-700 shadow-sm"
               : "bg-white hover:bg-indigo-50/50 border-slate-200/90 text-slate-800"
@@ -542,7 +542,7 @@ export default function ActivityHistoryPage() {
         <button
           type="button"
           onClick={() => setSelectedActionType("STATUS")}
-          className={`p-3.5 rounded-2xl border text-left transition-all ${
+          className={`p-3.5 rounded-2xl border text-left transition-colors ${
             selectedActionType === "STATUS"
               ? "bg-sky-600 text-white border-sky-700 shadow-sm"
               : "bg-white hover:bg-sky-50/50 border-slate-200/90 text-slate-800"
@@ -562,7 +562,7 @@ export default function ActivityHistoryPage() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-subtle-sm space-y-4">
+      <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-subtle-sm space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {/* Search Box */}
           <div className="relative flex-1">
@@ -580,7 +580,7 @@ export default function ActivityHistoryPage() {
                 onClick={() => setSearchQuery("")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 font-bold"
               >
-                ✕
+                âœ•
               </button>
             )}
           </div>
@@ -636,9 +636,9 @@ export default function ActivityHistoryPage() {
           <button
             type="button"
             onClick={() => setSelectedActionType("ALL")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActionType === "ALL"
-                ? "bg-slate-800 text-white shadow-2xs"
+                ? "bg-slate-800 text-white shadow-editorial-sm"
                 : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
             }`}
           >
@@ -647,9 +647,9 @@ export default function ActivityHistoryPage() {
           <button
             type="button"
             onClick={() => setSelectedActionType("CREATE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActionType === "CREATE"
-                ? "bg-emerald-600 text-white shadow-2xs"
+                ? "bg-emerald-600 text-white shadow-editorial-sm"
                 : "bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 border border-emerald-200"
             }`}
           >
@@ -658,46 +658,46 @@ export default function ActivityHistoryPage() {
           <button
             type="button"
             onClick={() => setSelectedActionType("UPDATE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActionType === "UPDATE"
-                ? "bg-amber-600 text-white shadow-2xs"
+                ? "bg-amber-600 text-white shadow-editorial-sm"
                 : "bg-amber-50/70 hover:bg-amber-100/70 text-amber-800 border border-amber-200"
             }`}
           >
-            ✏️ Ubah
+            âœï¸ Ubah
           </button>
           <button
             type="button"
             onClick={() => setSelectedActionType("DELETE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActionType === "DELETE"
-                ? "bg-rose-600 text-white shadow-2xs"
+                ? "bg-rose-600 text-white shadow-editorial-sm"
                 : "bg-rose-50/70 hover:bg-rose-100/70 text-rose-800 border border-rose-200"
             }`}
           >
-            🗑️ Hapus
+            ðŸ—‘ï¸ Hapus
           </button>
           <button
             type="button"
             onClick={() => setSelectedActionType("AUTH")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActionType === "AUTH"
-                ? "bg-indigo-600 text-white shadow-2xs"
+                ? "bg-indigo-600 text-white shadow-editorial-sm"
                 : "bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-800 border border-indigo-200"
             }`}
           >
-            🔑 Login/Logout
+            ðŸ”‘ Login/Logout
           </button>
           <button
             type="button"
             onClick={() => setSelectedActionType("STATUS")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActionType === "STATUS"
-                ? "bg-sky-600 text-white shadow-2xs"
+                ? "bg-sky-600 text-white shadow-editorial-sm"
                 : "bg-sky-50/70 hover:bg-sky-100/70 text-sky-800 border border-sky-200"
             }`}
           >
-            ✓ Status
+            âœ“ Status
           </button>
 
           <span className="text-slate-300 mx-1 hidden sm:inline">|</span>
@@ -707,9 +707,9 @@ export default function ActivityHistoryPage() {
           <button
             type="button"
             onClick={() => setSelectedActor("ALL")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActor === "ALL"
-                ? "bg-pastel-600 text-white shadow-2xs"
+                ? "bg-pastel-600 text-white shadow-editorial-sm"
                 : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
             }`}
           >
@@ -718,9 +718,9 @@ export default function ActivityHistoryPage() {
           <button
             type="button"
             onClick={() => setSelectedActor("GROOM")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActor === "GROOM"
-                ? "bg-sky-600 text-white shadow-2xs"
+                ? "bg-sky-600 text-white shadow-editorial-sm"
                 : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
             }`}
           >
@@ -729,9 +729,9 @@ export default function ActivityHistoryPage() {
           <button
             type="button"
             onClick={() => setSelectedActor("BRIDE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActor === "BRIDE"
-                ? "bg-rose-600 text-white shadow-2xs"
+                ? "bg-rose-600 text-white shadow-editorial-sm"
                 : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
             }`}
           >
@@ -740,9 +740,9 @@ export default function ActivityHistoryPage() {
           <button
             type="button"
             onClick={() => setSelectedActor("COLLABORATOR")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all ${
+            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
               selectedActor === "COLLABORATOR"
-                ? "bg-amber-600 text-white shadow-2xs"
+                ? "bg-amber-600 text-white shadow-editorial-sm"
                 : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
             }`}
           >
@@ -779,7 +779,7 @@ export default function ActivityHistoryPage() {
       {/* Activity Timeline List */}
       <div className="space-y-6">
         {filteredLogs.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-200 text-center space-y-3 shadow-subtle-sm">
+          <div className="bg-white rounded-2xl p-12 border border-dashed border-slate-200 text-center space-y-3 shadow-subtle-sm">
             <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 mx-auto">
               <Activity className="w-6 h-6" />
             </div>
@@ -814,10 +814,10 @@ export default function ActivityHistoryPage() {
                   return (
                     <div
                       key={log.id}
-                      className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-subtle-sm hover:border-pastel-300 transition-all flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                      className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-subtle-sm hover:border-pastel-300 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3"
                     >
                       <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                        <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 shadow-editorial-sm mt-0.5">
                           {getModuleIcon(log.module, log.action)}
                         </div>
 

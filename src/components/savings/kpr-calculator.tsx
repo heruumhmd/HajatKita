@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
@@ -136,7 +136,7 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
       </div>
 
       {/* KPR Output Card */}
-      <div className="lg:col-span-6 bg-gradient-to-br from-emerald-50/70 via-white to-slate-50 p-6 rounded-3xl border border-emerald-200/80 space-y-4">
+      <div className="lg:col-span-6 bg-gradient-to-br from-emerald-50/70 via-white to-slate-50 p-6 rounded-2xl border border-emerald-200/80 space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
             Hasil Simulasi KPR
@@ -199,7 +199,7 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
                 Math.round(kprCalculations.totalCashNeededForDP)
               )
             }
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-editorial-sm transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>Jadikan Target Tabungan ({formatShortRupiah(kprCalculations.totalCashNeededForDP)})</span>

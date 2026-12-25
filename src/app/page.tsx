@@ -8,7 +8,7 @@ import { FinancialGuardBanner } from "@/components/dashboard/financial-guard-ban
 import { QuickChecklist } from "@/components/dashboard/quick-checklist";
 import { ActivityFeed } from "@/components/dashboard/activity-feed";
 import { FullLandingPage } from "@/components/landing/full-landing-page";
-import { Gift, Home, Users, ArrowRight, Sparkles, Heart, PlusCircle, TrendingUp } from "lucide-react";
+import { Gift, Home, Users, ArrowRight, Sparkles, PlusCircle, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useWedding } from "@/context/wedding-context";
 import { formatShortRupiah } from "@/lib/utils";
@@ -23,14 +23,10 @@ export default function DashboardPage() {
     isLoggedIn,
     guestEnteredWorkspace,
     setGuestEnteredWorkspace,
-    setIsAuthModalOpen,
   } = useWedding();
 
-  // If user is a guest (not logged in) and hasn't clicked "Lihat Fitur / Workspace", show full landing page
   if (!isLoggedIn && !guestEnteredWorkspace) {
-    return (
-      <FullLandingPage />
-    );
+    return <FullLandingPage />;
   }
 
   const purchasedSeserahan = seserahan.filter((i) => i.isPurchased).length;
@@ -41,165 +37,153 @@ export default function DashboardPage() {
   const isProfileEmpty = !wedding.groomName || !wedding.brideName;
 
   return (
-    <div className="space-y-6">
-      {/* Welcome Callout if profile is not yet set */}
-      {isProfileEmpty && (
-        <div className="p-5 bg-gradient-to-r from-amber-50 via-white to-pastel-50 rounded-3xl border border-amber-200/90 shadow-subtle-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-800 shrink-0">
-              <Sparkles className="w-5 h-5 text-amber-700" />
+    <div className="space-y-6 min-w-0">
+      {isProfileEmpty ? (
+        <div className="p-4 sm:p-5 bg-[#FBF5E8] rounded-2xl border border-[#E8CF9A] shadow-editorial-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white border border-[#E8CF9A] flex items-center justify-center text-[#855F22] shrink-0">
+              <Sparkles className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="space-y-0.5">
-              <h3 className="font-extrabold text-slate-900 text-sm sm:text-base font-serif">
-                Selamat Datang di Hajat Kita!
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Rencana pernikahan Anda masih bersih. Lengkapi nama kedua calon mempelai dan tentukan tanggal hari bahagia untuk mengaktifkan seluruh fitur.
+            <div className="space-y-0.5 min-w-0">
+              <h2 className="font-bold text-[#1C1917] text-sm sm:text-base font-serif">
+                Selamat Datang di HajatKita
+              </h2>
+              <p className="text-xs text-[#6B4B1B] leading-relaxed">
+                Lengkapi nama kedua calon mempelai dan tentukan tanggal hari bahagia untuk mengaktifkan seluruh fitur.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setGuestEnteredWorkspace(false)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-xs shadow-2xs transition-colors shrink-0"
+              className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] border border-[#D5CBB8] text-[#1C1917] font-semibold text-xs transition-colors"
             >
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>Buka Landing Page</span>
+              <span>Buka Landing</span>
             </button>
             <Link
               href="/account"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors shrink-0"
+              className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
             >
-              <PlusCircle className="w-4 h-4" />
-              <span>Atur Profil Pernikahan</span>
+              <PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Atur Profil</span>
             </Link>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* 1. Countdown Hero Card */}
       <div id="tour-countdown">
         <CountdownCard />
       </div>
 
-      {/* 2. Partner Synchronization Banner */}
       <div id="tour-duo">
         <PartnerBanner />
       </div>
 
-      {/* 3. Life-After-Wedding Guard (Rasio 70/30) */}
       <div id="tour-guard">
         <FinancialGuardBanner />
       </div>
 
-      {/* 4. Saving Target Donut Chart */}
       <div id="tour-savings">
         <SavingDonutCard />
       </div>
 
-      {/* 5. 4-Card Quick Stats Overview */}
-      <div id="tour-quickstats" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Tabungan Masa Depan Card */}
+      <div id="tour-quickstats" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Link
           href="/savings"
-          className="bg-white rounded-3xl p-5 border border-slate-200/90 hover:border-emerald-300 shadow-subtle-sm transition-all subtle-hover flex flex-col justify-between"
+          className="bg-white rounded-2xl p-5 border border-[#E6DFD3] hover:border-[#D5CBB8] shadow-editorial-sm transition-colors flex flex-col justify-between min-w-0"
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-              <TrendingUp className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#166534] shrink-0">
+              <TrendingUp className="w-5 h-5" aria-hidden="true" />
             </div>
-            <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              {formatShortRupiah(totalLifeSavings)} Terkumpul
+            <span className="text-[11px] font-semibold text-[#166534] bg-[#ECFDF5] px-2.5 py-1 rounded-full tabular-nums truncate">
+              {formatShortRupiah(totalLifeSavings)}
             </span>
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-800 text-sm font-serif">Tabungan Masa Depan</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">DP KPR, mobil, haji, pensiun, &amp; anak</p>
+            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Tabungan Masa Depan</h2>
+            <p className="text-xs text-[#57534E] mt-0.5">DP KPR, kendaraan, haji, dan anak</p>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-emerald-700">
+          <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#166534]">
             <span>Buka Life Goals ({lifeGoals.length})</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </div>
         </Link>
 
-        {/* Seserahan Card */}
         <Link
           href="/seserahan"
-          className="bg-white rounded-3xl p-5 border border-slate-200/90 hover:border-amber-300 shadow-subtle-sm transition-all subtle-hover flex flex-col justify-between"
+          className="bg-white rounded-2xl p-5 border border-[#E6DFD3] hover:border-[#D5CBB8] shadow-editorial-sm transition-colors flex flex-col justify-between min-w-0"
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-500">
-              <Gift className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F8ECE9] border border-[#E2AFA4] flex items-center justify-center text-[#8C3B2B] shrink-0">
+              <Gift className="w-5 h-5" aria-hidden="true" />
             </div>
-            <span className="text-[11px] font-bold text-rose-800 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
+            <span className="text-[11px] font-semibold text-[#8C3B2B] bg-[#F8ECE9] px-2.5 py-1 rounded-full tabular-nums shrink-0">
               {purchasedSeserahan}/{seserahan.length} Terbeli
             </span>
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-800 text-sm font-serif">Seserahan &amp; Hantaran</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Merk, estimasi harga, &amp; katalog per box</p>
+            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Seserahan &amp; Hantaran</h2>
+            <p className="text-xs text-[#57534E] mt-0.5">Merk, estimasi harga, dan kotak</p>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-pastel-700">
+          <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#8C3B2B]">
             <span>Buka Katalog Box</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </div>
         </Link>
 
-        {/* Barang Pasca-Nikah Card */}
         <Link
           href="/post-wedding"
-          className="bg-white rounded-3xl p-5 border border-slate-200/90 hover:border-amber-300 shadow-subtle-sm transition-all subtle-hover flex flex-col justify-between"
+          className="bg-white rounded-2xl p-5 border border-[#E6DFD3] hover:border-[#D5CBB8] shadow-editorial-sm transition-colors flex flex-col justify-between min-w-0"
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700">
-              <Home className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FBF5E8] border border-[#E8CF9A] flex items-center justify-center text-[#855F22] shrink-0">
+              <Home className="w-5 h-5" aria-hidden="true" />
             </div>
-            <span className="text-[11px] font-bold text-pastel-800 bg-pastel-50 px-2.5 py-0.5 rounded-full border border-pastel-200">
-              {acquiredPostWedding}/{postWedding.length} Terpenuhi
+            <span className="text-[11px] font-semibold text-[#855F22] bg-[#FBF5E8] px-2.5 py-1 rounded-full tabular-nums shrink-0">
+              {acquiredPostWedding}/{postWedding.length} Ada
             </span>
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-800 text-sm font-serif">Barang Pasca-Nikah</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Perabotan &amp; registry kado sahabat</p>
+            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Barang Pasca-Nikah</h2>
+            <p className="text-xs text-[#57534E] mt-0.5">Perabotan dan registry kado</p>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-pastel-700">
+          <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#855F22]">
             <span>Lihat Wishlist Rumah</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </div>
         </Link>
 
-        {/* Tamu & RSVP Card */}
         <Link
           href="/guests"
-          className="bg-white rounded-3xl p-5 border border-slate-200/90 hover:border-amber-300 shadow-subtle-sm transition-all subtle-hover flex flex-col justify-between"
+          className="bg-white rounded-2xl p-5 border border-[#E6DFD3] hover:border-[#D5CBB8] shadow-editorial-sm transition-colors flex flex-col justify-between min-w-0"
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-              <Users className="w-5 h-5" />
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-[#EDF2F7] border border-[#B4C9DE] flex items-center justify-center text-[#1E3A5F] shrink-0">
+              <Users className="w-5 h-5" aria-hidden="true" />
             </div>
-            <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              {confirmedGuests}/{guests.length} Konfirmasi
+            <span className="text-[11px] font-semibold text-[#1E3A5F] bg-[#EDF2F7] px-2.5 py-1 rounded-full tabular-nums shrink-0">
+              {confirmedGuests}/{guests.length} Hadir
             </span>
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-800 text-sm font-serif">Tamu &amp; Amplop Ledger</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Kuota 4 pilar &amp; link undangan WhatsApp</p>
+            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Tamu &amp; Buku Amplop</h2>
+            <p className="text-xs text-[#57534E] mt-0.5">Kuota 4 pilar dan undangan WA</p>
           </div>
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-pastel-700">
+          <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#1E3A5F]">
             <span>Kelola Tamu Undangan</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </div>
         </Link>
       </div>
 
-      {/* 6. Two-Column Layout: Quick Checklist & Activity Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div id="tour-checklist" className="lg:col-span-7">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div id="tour-checklist" className="xl:col-span-7 min-w-0">
           <QuickChecklist />
         </div>
-        <div className="lg:col-span-5">
+        <div className="xl:col-span-5 min-w-0">
           <ActivityFeed />
         </div>
       </div>

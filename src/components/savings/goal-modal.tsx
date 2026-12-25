@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { TrendingUp, X } from "lucide-react";
+import React, { useState, useEffect, useId } from "react";
 import { LifeSavingsGoal, LifeSavingsCategory } from "@/types";
 import { formatRupiah } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
 
 interface GoalModalProps {
   isOpen: boolean;
@@ -44,14 +44,28 @@ export function GoalModal({
   const [goalPriority, setGoalPriority] = useState<"HIGH" | "MEDIUM" | "LOW">("HIGH");
   const [goalNotes, setGoalNotes] = useState("");
 
+  const formId = useId();
+  const catId = useId();
+  const titleId = useId();
+  const targetId = useId();
+  const monthlyId = useId();
+  const dateId = useId();
+  const priorityId = useId();
+  const instrumentId = useId();
+  const notesId = useId();
+
   useEffect(() => {
     if (editingGoal) {
       setGoalTitle(editingGoal.title);
       setGoalCategory(editingGoal.category);
       setGoalTargetAmount(String(editingGoal.targetAmount));
       setGoalTargetDate(editingGoal.targetDate || "");
-      setGoalMonthlyCommitment(editingGoal.monthlyCommitment ? String(editingGoal.monthlyCommitment) : "");
-      setGoalInstrument(editingGoal.instrument || categoryMeta[editingGoal.category]?.defaultInstrument || "");
+      setGoalMonthlyCommitment(
+        editingGoal.monthlyCommitment ? String(editingGoal.monthlyCommitment) : ""
+      );
+      setGoalInstrument(
+        editingGoal.instrument || categoryMeta[editingGoal.category]?.defaultInstrument || ""
+      );
       setGoalPriority(editingGoal.priority);
       setGoalNotes(editingGoal.notes || "");
     } else {
@@ -65,8 +79,6 @@ export function GoalModal({
       setGoalNotes("");
     }
   }, [editingGoal, initialCategory, initialTitle, initialTarget, categoryMeta, isOpen]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,157 +100,166 @@ export function GoalModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 my-8">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-            <h3 className="text-base sm:text-lg font-black text-slate-900 font-serif">
-              {editingGoal ? "Edit Target Impian" : "Tambah Target Impian Baru"}
-            </h3>
-          </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={editingGoal ? "Edit Target Impian" : "Tambah Target Impian Baru"}
+      description="Tentukan nominal, target waktu, dan instrumen penyimpanan bersama."
+      maxWidthClass="max-w-lg"
+      footer={
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-            aria-label="Tutup Modal"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D5CBB8] text-[#57534E] text-sm font-semibold hover:bg-[#F3EFE8] transition-colors"
           >
-            <X className="w-5 h-5" />
+            Batal
           </button>
+          <button
+            type="submit"
+            form={formId}
+            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white text-sm font-semibold transition-colors"
+          >
+            {editingGoal ? "Simpan Perubahan" : "Buat Impian"}
+          </button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor={catId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+            Kategori Impian
+          </label>
+          <select
+            id={catId}
+            value={goalCategory}
+            onChange={(e) => {
+              const c = e.target.value as LifeSavingsCategory;
+              setGoalCategory(c);
+              if (!goalInstrument) {
+                setGoalInstrument(categoryMeta[c]?.defaultInstrument || "");
+              }
+            }}
+            className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm font-medium text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+          >
+            {(Object.keys(categoryMeta) as LifeSavingsCategory[]).map((catKey) => (
+              <option key={catKey} value={catKey}>
+                {categoryMeta[catKey].label}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <div>
+          <label htmlFor={titleId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+            Judul / Nama Impian
+          </label>
+          <input
+            id={titleId}
+            type="text"
+            required
+            value={goalTitle}
+            onChange={(e) => setGoalTitle(e.target.value)}
+            placeholder="Misal: DP KPR Rumah Pertama di BSD"
+            className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm font-medium text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Kategori Impian</label>
-            <select
-              value={goalCategory}
-              onChange={(e) => {
-                const c = e.target.value as LifeSavingsCategory;
-                setGoalCategory(c);
-                if (!goalInstrument) {
-                  setGoalInstrument(categoryMeta[c]?.defaultInstrument || "");
-                }
-              }}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
-            >
-              {(Object.keys(categoryMeta) as LifeSavingsCategory[]).map((catKey) => (
-                <option key={catKey} value={catKey}>
-                  {categoryMeta[catKey].label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">Judul / Nama Impian</label>
-            <input
-              type="text"
-              required
-              value={goalTitle}
-              onChange={(e) => setGoalTitle(e.target.value)}
-              placeholder="Misal: DP KPR Rumah Pertama di BSD"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Target Nominal (Rp)</label>
-              <input
-                type="number"
-                required
-                value={goalTargetAmount}
-                onChange={(e) => setGoalTargetAmount(e.target.value)}
-                placeholder="Contoh: 120000000"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
-              />
-              {parseFloat(goalTargetAmount) > 0 && (
-                <span className="text-[10px] text-slate-500 mt-0.5 block">
-                  = {formatRupiah(parseFloat(goalTargetAmount))}
-                </span>
-              )}
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Komitmen Nabung/Bln (Rp)</label>
-              <input
-                type="number"
-                value={goalMonthlyCommitment}
-                onChange={(e) => setGoalMonthlyCommitment(e.target.value)}
-                placeholder="Contoh: 3000000"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Target Tanggal Tercapai</label>
-              <input
-                type="date"
-                value={goalTargetDate}
-                onChange={(e) => setGoalTargetDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Tingkat Prioritas</label>
-              <select
-                value={goalPriority}
-                onChange={(e) => setGoalPriority(e.target.value as "HIGH" | "MEDIUM" | "LOW")}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
-              >
-                <option value="HIGH">Tinggi (Wajib / Utama)</option>
-                <option value="MEDIUM">Sedang (Penting)</option>
-                <option value="LOW">Rendah (Fleksibel)</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Wadah / Rekening Instrumen Tabungan
+            <label htmlFor={targetId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Target Nominal (Rp)
             </label>
             <input
-              type="text"
-              value={goalInstrument}
-              onChange={(e) => setGoalInstrument(e.target.value)}
-              placeholder="Misal: Reksadana Bibit, Emas Antam, Tabungan BSI"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-medium text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
+              id={targetId}
+              type="number"
+              required
+              value={goalTargetAmount}
+              onChange={(e) => setGoalTargetAmount(e.target.value)}
+              placeholder="120000000"
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] font-mono font-bold tabular-nums text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+            />
+            {parseFloat(goalTargetAmount) > 0 ? (
+              <span className="text-[11px] text-[#57534E] mt-1 block tabular-nums">
+                = {formatRupiah(parseFloat(goalTargetAmount))}
+              </span>
+            ) : null}
+          </div>
+
+          <div>
+            <label htmlFor={monthlyId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Komitmen Nabung / Bln (Rp)
+            </label>
+            <input
+              id={monthlyId}
+              type="number"
+              value={goalMonthlyCommitment}
+              onChange={(e) => setGoalMonthlyCommitment(e.target.value)}
+              placeholder="3000000"
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] font-mono font-bold tabular-nums text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor={dateId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Target Tanggal Tercapai
+            </label>
+            <input
+              id={dateId}
+              type="date"
+              value={goalTargetDate}
+              onChange={(e) => setGoalTargetDate(e.target.value)}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">Catatan Tambahan (Opsional)</label>
-            <textarea
-              rows={2}
-              value={goalNotes}
-              onChange={(e) => setGoalNotes(e.target.value)}
-              placeholder="Rencana strategi atau detail spesifik..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none resize-none"
-            />
+            <label htmlFor={priorityId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Tingkat Prioritas
+            </label>
+            <select
+              id={priorityId}
+              value={goalPriority}
+              onChange={(e) => setGoalPriority(e.target.value as "HIGH" | "MEDIUM" | "LOW")}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+            >
+              <option value="HIGH">Tinggi (Utama)</option>
+              <option value="MEDIUM">Sedang (Penting)</option>
+              <option value="LOW">Rendah (Fleksibel)</option>
+            </select>
           </div>
+        </div>
 
-          <div className="pt-2 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition-colors"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold shadow-xs transition-colors"
-            >
-              {editingGoal ? "Simpan Perubahan" : "Buat Impian"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div>
+          <label htmlFor={instrumentId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+            Wadah / Rekening Instrumen
+          </label>
+          <input
+            id={instrumentId}
+            type="text"
+            value={goalInstrument}
+            onChange={(e) => setGoalInstrument(e.target.value)}
+            placeholder="Misal: Reksadana, Emas, Tabungan Syariah"
+            className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor={notesId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+            Catatan Tambahan (Opsional)
+          </label>
+          <textarea
+            id={notesId}
+            rows={2}
+            value={goalNotes}
+            onChange={(e) => setGoalNotes(e.target.value)}
+            placeholder="Rencana strategi atau detail spesifik..."
+            className="w-full px-3 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none resize-none"
+          />
+        </div>
+      </form>
+    </Modal>
   );
 }

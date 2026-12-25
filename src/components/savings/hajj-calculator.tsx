@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
@@ -69,7 +69,7 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
       </div>
 
       {/* Hajj Output */}
-      <div className="lg:col-span-6 bg-gradient-to-br from-teal-50/70 via-white to-slate-50 p-6 rounded-3xl border border-teal-200/80 space-y-4">
+      <div className="lg:col-span-6 bg-gradient-to-br from-teal-50/70 via-white to-slate-50 p-6 rounded-2xl border border-teal-200/80 space-y-4">
         <span className="text-xs font-bold uppercase tracking-wider text-teal-800">
           Target Tabungan Porsi Haji / Umroh
         </span>
@@ -100,7 +100,7 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
               Math.round(hajjCalculations.totalSetoranAwal)
             )
           }
-          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-xs transition-colors"
+          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-editorial-sm transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>Jadikan Target Setoran Awal ({formatShortRupiah(hajjCalculations.totalSetoranAwal)})</span>

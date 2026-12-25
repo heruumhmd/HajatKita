@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
-import { FileCheck2, CheckCircle2, Circle, AlertCircle, Info, ExternalLink, Download, ChevronDown } from "lucide-react";
+import { FileCheck2, CheckCircle2, ExternalLink, ChevronDown } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { showToastSuccess, showToastInfo } from "@/lib/swal";
 
@@ -31,7 +31,7 @@ export default function AdministrationPage() {
     toggleAdminRequirement(stepId, req.id);
     const willBeDone = !req.isDone;
     if (willBeDone) {
-      showToastSuccess(`Syarat KUA terpenuhi: "${req.title}"! ✅`);
+      showToastSuccess(`Syarat KUA terpenuhi: "${req.title}"! âœ…`);
     } else {
       showToastInfo(`Status berkas: "${req.title}" dikembalikan`);
     }
@@ -40,9 +40,9 @@ export default function AdministrationPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-emerald-50/60 via-stone-50/50 to-emerald-100/40 rounded-3xl p-6 border border-emerald-200/70 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-emerald-50/60 via-stone-50/50 to-emerald-100/40 rounded-2xl p-6 border border-emerald-200/70 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
             <FileCheck2 className="w-6 h-6 text-pastel-700" />
           </div>
           <div>
@@ -56,14 +56,14 @@ export default function AdministrationPage() {
         </div>
 
         {/* Overall Progress Badge */}
-        <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-xs min-w-0 sm:min-w-[200px] w-full sm:w-auto self-stretch sm:self-auto">
+        <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-editorial-sm min-w-0 sm:min-w-[200px] w-full sm:w-auto self-stretch sm:self-auto">
           <div className="flex items-center justify-between text-xs font-bold mb-1">
             <span className="text-slate-600">Kelengkapan Berkas:</span>
             <span className="text-pastel-700 font-black font-mono">{percentDone}%</span>
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
             <div
-              className="bg-pastel-600 h-full rounded-full transition-all duration-500"
+              className="bg-pastel-600 h-full rounded-full transition-colors duration-500"
               style={{ width: `${percentDone}%` }}
             />
           </div>
@@ -79,7 +79,7 @@ export default function AdministrationPage() {
           href="https://simkah4.kemenag.go.id"
           target="_blank"
           rel="noreferrer"
-          className="p-4 bg-white rounded-2xl border border-slate-200/90 hover:border-pastel-400 transition-all shadow-subtle-sm flex items-center justify-between group"
+          className="p-4 bg-white rounded-2xl border border-slate-200/90 hover:border-pastel-400 transition-colors shadow-subtle-sm flex items-center justify-between group"
         >
           <div className="space-y-0.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
@@ -97,7 +97,7 @@ export default function AdministrationPage() {
           href="https://elsimil.bkkbn.go.id"
           target="_blank"
           rel="noreferrer"
-          className="p-4 bg-white rounded-2xl border border-slate-200/90 hover:border-pastel-400 transition-all shadow-subtle-sm flex items-center justify-between group"
+          className="p-4 bg-white rounded-2xl border border-slate-200/90 hover:border-pastel-400 transition-colors shadow-subtle-sm flex items-center justify-between group"
         >
           <div className="space-y-0.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
@@ -121,7 +121,7 @@ export default function AdministrationPage() {
           return (
             <div
               key={step.id}
-              className={`bg-white rounded-3xl p-5 sm:p-6 border transition-all shadow-subtle-sm space-y-4 ${
+              className={`bg-white rounded-2xl p-5 sm:p-6 border transition-colors shadow-subtle-sm space-y-4 ${
                 stepDone ? "border-emerald-200 bg-emerald-50/10" : "border-slate-200/90"
               }`}
             >
@@ -132,7 +132,7 @@ export default function AdministrationPage() {
                 className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 group cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-xl bg-pastel-50 border border-pastel-200 font-bold font-mono text-pastel-700 flex items-center justify-center text-sm shadow-xs shrink-0">
+                  <span className="w-8 h-8 rounded-xl bg-pastel-50 border border-pastel-200 font-bold font-mono text-pastel-700 flex items-center justify-center text-sm shadow-editorial-sm shrink-0">
                     {step.stepNumber}
                   </span>
                   <div>
@@ -163,7 +163,7 @@ export default function AdministrationPage() {
                     <div
                       key={req.id}
                       onClick={() => handleToggleReq(step.id, req)}
-                      className={`flex items-start gap-3 p-3 rounded-2xl border transition-all cursor-pointer ${
+                      className={`flex items-start gap-3 p-3 rounded-2xl border transition-colors cursor-pointer ${
                         req.isDone
                           ? "bg-emerald-50/40 border-emerald-200 text-slate-800"
                           : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
@@ -171,7 +171,7 @@ export default function AdministrationPage() {
                     >
                       <button
                         type="button"
-                        className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-all shrink-0 mt-0.5 ${
+                        className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-colors shrink-0 mt-0.5 ${
                           req.isDone
                             ? "bg-emerald-600 border-emerald-600 text-white"
                             : "border-slate-300 bg-white"

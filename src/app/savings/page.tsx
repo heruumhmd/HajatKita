@@ -275,7 +275,9 @@ export default function SavingsPage() {
           spread: 80,
           origin: { y: 0.6 },
         });
-      } catch (e) {}
+      } catch {
+        // Confetti is decorative only
+      }
       showToastSuccess(`Alhamdulillah! Target "${depositTargetGoal.title}" tercapai 100%! 🎉`);
     } else {
       showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil dicatat! 💰`);
@@ -313,123 +315,115 @@ export default function SavingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* 1. Top Banner Header */}
-      <div className="bg-gradient-to-r from-pastel-50/70 via-white to-amber-50/60 rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-100 border border-pastel-300 flex items-center justify-center text-pastel-700 shadow-xs shrink-0">
-            <TrendingUp className="w-6 h-6 text-pastel-700" />
+      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#166534] shrink-0">
+            <TrendingUp className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-serif tracking-tight">
-                Tabungan Masa Depan &amp; Life Goals
-              </h1>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-pastel-700 bg-pastel-50 px-2 py-0.5 rounded-full border border-pastel-200 hidden sm:inline-block">
-                Pasca-Nikah
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Rencanakan tabungan DP Rumah / KPR, Kendaraan, Pensiun, Reksadana, Sekolah Anak, &amp; Porsi Haji berdua
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#166534]">
+              Pasca-Nikah
+            </p>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#1C1917] font-serif tracking-tight break-words">
+              Tabungan Masa Depan &amp; Life Goals
+            </h1>
+            <p className="text-xs sm:text-sm text-[#57534E] mt-0.5 leading-relaxed">
+              Rencanakan tabungan DP Rumah / KPR, Kendaraan, Pensiun, Pendidikan Anak, &amp; Porsi Haji berdua.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 w-full sm:w-auto self-stretch sm:self-auto shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab(activeTab === "GOALS" ? "CALCULATOR" : "GOALS")}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-xs shadow-2xs transition-colors"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] border border-[#D5CBB8] text-[#1C1917] font-semibold text-xs transition-colors"
           >
-            <Calculator className="w-4 h-4 text-pastel-600" />
+            <Calculator className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />
             <span>{activeTab === "GOALS" ? "Buka Kalkulator" : "Kembali ke Impian"}</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleOpenAddGoal()}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-all"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Tambah Impian</span>
           </button>
         </div>
       </div>
 
       {/* 2. Top Aggregate Metrics Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
-        {/* Card 1: Total Terkumpul */}
-        <div className="bg-white rounded-3xl p-4.5 sm:p-5 border border-slate-200/90 shadow-subtle-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Terkumpul Bersama</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
-              <Coins className="w-4 h-4" />
+      <div className="grid grid-cols-1 xs:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Terkumpul</span>
+            <div className="w-8 h-8 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#166534] shrink-0">
+              <Coins className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
-          <div>
-            <div className="text-lg sm:text-2xl font-black font-mono text-emerald-700">
+          <div className="min-w-0">
+            <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-[#166534] break-words">
               {formatRupiah(totalCurrent)}
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              dari total target {formatShortRupiah(totalTarget)}
+            <p className="text-xs text-[#57534E] mt-0.5 tabular-nums">
+              dari target {formatShortRupiah(totalTarget)}
             </p>
           </div>
         </div>
 
-        {/* Card 2: Progres Capaian */}
-        <div className="bg-white rounded-3xl p-4.5 sm:p-5 border border-slate-200/90 shadow-subtle-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Progres Capaian</span>
-            <div className="w-8 h-8 rounded-xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700">
-              <TrendingUp className="w-4 h-4" />
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Progres</span>
+            <div className="w-8 h-8 rounded-xl bg-[#F8ECE9] border border-[#E2AFA4] flex items-center justify-center text-[#8C3B2B] shrink-0">
+              <TrendingUp className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div>
-            <div className="text-lg sm:text-2xl font-black font-mono text-pastel-700">
+            <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-[#8C3B2B]">
               {overallPercentage}%
             </div>
-            <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+            <div className="w-full bg-[#F3EFE8] rounded-full h-1.5 mt-2 overflow-hidden">
               <div
-                className="bg-pastel-600 h-1.5 rounded-full transition-all duration-500"
+                className="bg-[#8C3B2B] h-1.5 rounded-full"
                 style={{ width: `${Math.min(100, parseFloat(overallPercentage))}%` }}
               />
             </div>
           </div>
         </div>
 
-        {/* Card 3: Komitmen Nabung Bulanan */}
-        <div className="bg-white rounded-3xl p-4.5 sm:p-5 border border-slate-200/90 shadow-subtle-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Komitmen Bulanan</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
-              <Wallet className="w-4 h-4" />
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Rutin / Bln</span>
+            <div className="w-8 h-8 rounded-xl bg-[#FBF5E8] border border-[#E8CF9A] flex items-center justify-center text-[#855F22] shrink-0">
+              <Wallet className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
-          <div>
-            <div className="text-lg sm:text-2xl font-black font-mono text-amber-700">
+          <div className="min-w-0">
+            <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-[#855F22] break-words">
               {formatRupiah(totalMonthlyCommitment)}
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              alokasi rutin gabungan / bln
-            </p>
+            <p className="text-xs text-[#57534E] mt-0.5">alokasi gabungan / bulan</p>
           </div>
         </div>
 
-        {/* Card 4: Target Selesai */}
-        <div className="bg-white rounded-3xl p-4.5 sm:p-5 border border-slate-200/90 shadow-subtle-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Target Tercapai</span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-700">
-              <Sparkles className="w-4 h-4" />
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Tercapai</span>
+            <div className="w-8 h-8 rounded-xl bg-[#EDF2F7] border border-[#B4C9DE] flex items-center justify-center text-[#1E3A5F] shrink-0">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div>
-            <div className="text-lg sm:text-2xl font-black font-mono text-slate-900">
+            <div className="text-base sm:text-xl font-bold font-mono tabular-nums text-[#1C1917]">
               {completedGoalsCount}/{lifeGoals.length}{" "}
-              <span className="text-xs font-semibold text-slate-500">Tercapai</span>
+              <span className="text-xs font-sans font-medium text-[#57534E]">Impian</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {lifeGoals.length - completedGoalsCount} impian sedang berproses
+            <p className="text-xs text-[#57534E] mt-0.5">
+              {lifeGoals.length - completedGoalsCount} sedang berproses
             </p>
           </div>
         </div>
@@ -437,55 +431,39 @@ export default function SavingsPage() {
 
       {/* 3. Main Views: GOALS vs CALCULATOR */}
       {activeTab === "CALCULATOR" ? (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-subtle-sm space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <h2 className="text-lg font-black text-slate-900 font-serif">
+        <div className="bg-white rounded-2xl p-4 sm:p-6 lg:p-8 border border-[#E6DFD3] shadow-editorial-sm space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6DFD3] pb-4">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-[#1C1917] font-serif">
                 Kalkulator &amp; Simulasi Finansial Keluarga
               </h2>
-              <p className="text-xs text-slate-500">
-                Hitung estimasi kebutuhan nyata sebelum mengunci target tabungan bersama
+              <p className="text-xs text-[#57534E]">
+                Hitung estimasi kebutuhan nyata sebelum mengunci target tabungan bersama.
               </p>
             </div>
 
-            {/* Simulator Switcher Pills */}
-            <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl self-start sm:self-auto overflow-x-auto max-w-full">
-              <button
-                type="button"
-                onClick={() => setCalcType("KPR")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  calcType === "KPR" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Rumah &amp; KPR
-              </button>
-              <button
-                type="button"
-                onClick={() => setCalcType("EDUCATION")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  calcType === "EDUCATION" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Pendidikan Anak
-              </button>
-              <button
-                type="button"
-                onClick={() => setCalcType("HAJJ")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  calcType === "HAJJ" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Porsi Haji
-              </button>
-              <button
-                type="button"
-                onClick={() => setCalcType("EMERGENCY")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  calcType === "EMERGENCY" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Dana Darurat
-              </button>
+            <div className="flex items-center gap-1.5 p-1 bg-[#F3EFE8] rounded-xl self-stretch sm:self-auto overflow-x-auto scrollbar-none max-w-full">
+              {(
+                [
+                  { id: "KPR", label: "Rumah & KPR" },
+                  { id: "EDUCATION", label: "Pendidikan Anak" },
+                  { id: "HAJJ", label: "Porsi Haji" },
+                  { id: "EMERGENCY", label: "Dana Darurat" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCalcType(tab.id)}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    calcType === tab.id
+                      ? "bg-white text-[#1C1917] shadow-editorial-sm"
+                      : "text-[#57534E] hover:text-[#1C1917]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 

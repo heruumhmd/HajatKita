@@ -1,14 +1,10 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import {
   Gift,
   Plus,
   ExternalLink,
-  CheckCircle2,
-  Circle,
-  Tag,
-  DollarSign,
   Package,
   Search,
   Trash2,
@@ -100,7 +96,7 @@ export default function SeserahanPage() {
         purchaseUrl: cleanUrl,
         notes: newNotes,
       });
-      showToastSuccess(`Barang "${newItemName}" berhasil diperbarui! 🎁`);
+      showToastSuccess(`Barang "${newItemName}" berhasil diperbarui! ðŸŽ`);
     } else {
       addSeserahan({
         boxNumber: newBoxNumber,
@@ -113,7 +109,7 @@ export default function SeserahanPage() {
         isPurchased: false,
         notes: newNotes,
       });
-      showToastSuccess(`Barang "${newItemName}" berhasil ditambahkan ke ${boxNames[newBoxNumber] || 'kotak seserahan'}! 🎁`);
+      showToastSuccess(`Barang "${newItemName}" berhasil ditambahkan ke ${boxNames[newBoxNumber] || 'kotak seserahan'}! ðŸŽ`);
     }
 
     setIsModalOpen(false);
@@ -124,7 +120,7 @@ export default function SeserahanPage() {
     toggleSeserahan(item.id);
     const willBePurchased = !item.isPurchased;
     if (willBePurchased) {
-      showToastSuccess(`"${item.name}" ditandai sudah terbeli! 🛍️`);
+      showToastSuccess(`"${item.name}" ditandai sudah terbeli! ðŸ›ï¸`);
     } else {
       showToastInfo(`Status "${item.name}" diubah ke belum terbeli`);
     }
@@ -165,9 +161,9 @@ export default function SeserahanPage() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="surface-modern baki-acrylic rounded-3xl p-6 border border-amber-200/70 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white  rounded-2xl p-6 border border-amber-200/70 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-editorial-sm">
             <Gift className="w-6 h-6 text-rose-600" />
           </div>
           <div>
@@ -184,7 +180,7 @@ export default function SeserahanPage() {
           id="tour-seserahan-add"
           type="button"
           onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-all w-full sm:w-auto self-stretch sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors w-full sm:w-auto self-stretch sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah Barang Seserahan</span>
@@ -193,7 +189,7 @@ export default function SeserahanPage() {
 
       {/* Progress & Budget Summary Cards */}
       <div id="tour-seserahan-summary" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Progres Pembelian</span>
           <div className="flex items-baseline gap-2 mt-1">
             <span className="text-2xl font-black font-mono text-slate-900">
@@ -205,7 +201,7 @@ export default function SeserahanPage() {
           </div>
           <div className="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
             <div
-              className="bg-emerald-500 h-full rounded-full transition-all"
+              className="bg-emerald-500 h-full rounded-full transition-colors"
               style={{
                 width: `${seserahan.length > 0 ? (purchasedCount / seserahan.length) * 100 : 0}%`,
               }}
@@ -213,7 +209,7 @@ export default function SeserahanPage() {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Total Estimasi Anggaran</span>
           <span className="text-2xl font-black font-mono text-slate-900 mt-1 block">
             {formatRupiah(totalEstimated)}
@@ -221,7 +217,7 @@ export default function SeserahanPage() {
           <span className="text-[11px] text-slate-400">Total anggaran seluruh kotak hantaran</span>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Realisasi Terbeli</span>
           <span className="text-2xl font-black font-mono text-emerald-700 mt-1 block">
             {formatRupiah(totalPurchased)}
@@ -233,7 +229,7 @@ export default function SeserahanPage() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/90 shadow-subtle-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-subtle-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Box Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none scroll-smooth p-0.5">
           <button
@@ -241,7 +237,7 @@ export default function SeserahanPage() {
             onClick={() => setSelectedBox("ALL")}
             className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center shrink-0 ${
               selectedBox === "ALL"
-                ? "bg-pastel-600 text-white shadow-xs"
+                ? "bg-pastel-600 text-white shadow-editorial-sm"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
@@ -256,7 +252,7 @@ export default function SeserahanPage() {
                 onClick={() => setSelectedBox(boxNum)}
                 className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center shrink-0 ${
                   selectedBox === boxNum
-                    ? "bg-pastel-600 text-white shadow-xs"
+                    ? "bg-pastel-600 text-white shadow-editorial-sm"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
@@ -282,7 +278,7 @@ export default function SeserahanPage() {
       {/* Items List */}
       <div id="tour-seserahan-boxes">
         {filteredItems.length === 0 ? (
-          <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
+          <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
             <Package className="w-10 h-10 text-slate-300 mx-auto" />
             <h3 className="font-bold text-slate-800 text-sm">Belum Ada Barang Seserahan</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -291,18 +287,18 @@ export default function SeserahanPage() {
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Barang Pertama</span>
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 perspective-600">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 ">
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className={`relative rounded-3xl p-5 border preserve-3d flex flex-col justify-between overflow-hidden shadow-subtle-sm baki-acrylic ${
+              className={`relative rounded-2xl p-5 border  flex flex-col justify-between overflow-hidden shadow-subtle-sm  ${
                 item.isPurchased
                   ? "!border-emerald-300/80 !bg-gradient-to-br from-emerald-50/50 via-white to-emerald-50/30"
                   : "!border-amber-200/80 !bg-gradient-to-br from-white/95 via-amber-50/20 to-amber-50/40 backdrop-blur-sm"
@@ -331,7 +327,7 @@ export default function SeserahanPage() {
                 <h3 className="font-extrabold text-slate-900 text-sm leading-snug">{item.name}</h3>
                 <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
                   <span>Merk: <strong className="text-slate-700">{item.brand}</strong></span>
-                  <span>•</span>
+                  <span>â€¢</span>
                   <span>{item.category}</span>
                 </div>
 
@@ -366,7 +362,7 @@ export default function SeserahanPage() {
                   <button
                     type="button"
                     onClick={() => handleToggleSeserahan(item)}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs ${
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shadow-editorial-sm ${
                       item.isPurchased
                         ? "bg-emerald-600 text-white"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -409,8 +405,8 @@ export default function SeserahanPage() {
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-base font-serif">
                 {editingItem ? "Edit Barang Seserahan" : "Tambah Barang Seserahan"}
@@ -536,7 +532,7 @@ export default function SeserahanPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
                 >
                   {editingItem ? "Simpan Perubahan" : "Tambah Barang"}
                 </button>

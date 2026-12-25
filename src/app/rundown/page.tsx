@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { GitFork, Clock, User, Phone, MapPin, Printer, Plus, Trash2, Edit2 } from "lucide-react";
@@ -7,7 +7,7 @@ import { RundownItem } from "@/types";
 import { showToastSuccess, showToastInfo, showToastWarning, showConfirmDialog } from "@/lib/swal";
 
 export default function RundownPage() {
-  const { rundown, addRundown, editRundown, deleteRundown, wedding, requireAuth } = useWedding();
+  const { rundown, addRundown, editRundown, deleteRundown, requireAuth } = useWedding();
 
   const [filterPhase, setFilterPhase] = useState<string>("ALL");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -88,7 +88,7 @@ export default function RundownPage() {
         location: location || "Venue Utama",
         phase,
       });
-      showToastSuccess(`Agenda "${activity}" berhasil diperbarui! ⏱️`);
+      showToastSuccess(`Agenda "${activity}" berhasil diperbarui! â±ï¸`);
     } else {
       addRundown({
         startTime: formattedStart,
@@ -99,7 +99,7 @@ export default function RundownPage() {
         location: location || "Venue Utama",
         phase,
       });
-      showToastSuccess(`Agenda "${activity}" berhasil ditambahkan! ⏱️`);
+      showToastSuccess(`Agenda "${activity}" berhasil ditambahkan! â±ï¸`);
     }
 
     setIsModalOpen(false);
@@ -119,16 +119,16 @@ export default function RundownPage() {
   };
 
   const handlePrint = () => {
-    showToastInfo("Mempersiapkan pratinjau cetak rundown / PDF... 🖨️");
+    showToastInfo("Mempersiapkan pratinjau cetak rundown / PDF... ðŸ–¨ï¸");
     window.print();
   };
 
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-amber-50/60 via-white to-slate-50/80 rounded-3xl p-6 border border-amber-200/60 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-amber-50/60 via-white to-slate-50/80 rounded-2xl p-6 border border-amber-200/60 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
             <GitFork className="w-6 h-6 text-pastel-700" />
           </div>
           <div>
@@ -145,7 +145,7 @@ export default function RundownPage() {
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs border border-slate-200 shadow-xs transition-colors w-full sm:w-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs border border-slate-200 shadow-editorial-sm transition-colors w-full sm:w-auto"
           >
             <Printer className="w-4 h-4 text-pastel-600" />
             <span>Cetak Rundown / PDF</span>
@@ -155,7 +155,7 @@ export default function RundownPage() {
             id="tour-rundown-add"
             type="button"
             onClick={handleOpenAdd}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors w-full sm:w-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors w-full sm:w-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Agenda</span>
@@ -172,7 +172,7 @@ export default function RundownPage() {
             onClick={() => setFilterPhase(p)}
             className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center shrink-0 ${
               filterPhase === p
-                ? "bg-pastel-600 text-white shadow-xs"
+                ? "bg-pastel-600 text-white shadow-editorial-sm"
                 : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
             }`}
           >
@@ -184,7 +184,7 @@ export default function RundownPage() {
       {/* Timeline Rundown Cards */}
       <div id="tour-rundown-items">
         {filteredItems.length === 0 ? (
-          <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
+          <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
             <GitFork className="w-10 h-10 text-slate-300 mx-auto" />
             <h3 className="font-bold text-slate-800 text-sm">Belum Ada Agenda Rundown</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -193,7 +193,7 @@ export default function RundownPage() {
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Agenda Pertama</span>
@@ -204,10 +204,10 @@ export default function RundownPage() {
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className="relative bg-white rounded-3xl p-5 border border-slate-200/90 shadow-subtle-sm hover:border-pastel-300 transition-all space-y-3"
+              className="relative bg-white rounded-2xl p-5 border border-slate-200/90 shadow-subtle-sm hover:border-pastel-300 transition-colors space-y-3"
             >
               {/* Dot on timeline */}
-              <span className="absolute -left-[27px] sm:-left-[35px] top-6 w-3.5 h-3.5 rounded-full bg-pastel-600 ring-4 ring-white shadow-xs" />
+              <span className="absolute -left-[27px] sm:-left-[35px] top-6 w-3.5 h-3.5 rounded-full bg-pastel-600 ring-4 ring-white shadow-editorial-sm" />
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -278,8 +278,8 @@ export default function RundownPage() {
 
       {/* Add / Edit Agenda Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-base font-serif">
                 {editingItem ? "Edit Agenda Hari H" : "Tambah Agenda Hari H"}
@@ -405,7 +405,7 @@ export default function RundownPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
                 >
                   {editingItem ? "Simpan Perubahan" : "Tambah Agenda"}
                 </button>

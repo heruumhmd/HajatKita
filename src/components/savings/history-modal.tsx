@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Coins, Trash2, X } from "lucide-react";
+import { Coins, Trash2 } from "lucide-react";
 import { LifeSavingsGoal, LifeSavingsDeposit } from "@/types";
 import { formatRupiah } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
 
 interface HistoryModalProps {
   isOpen: boolean;
@@ -18,81 +19,68 @@ export function HistoryModal({
   onClose,
   onDeleteDeposit,
 }: HistoryModalProps) {
-  if (!isOpen || !targetGoal) return null;
+  if (!targetGoal) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-      <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-pastel-700">
-              Riwayat Setoran
-            </span>
-            <h3 className="text-base font-black text-slate-900 font-serif">
-              {targetGoal.title}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-            aria-label="Tutup Modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="overflow-y-auto flex-1 pr-1 space-y-2.5">
-          {targetGoal.deposits.length === 0 ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
-              <Coins className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-xs text-slate-500">Belum ada catatan setoran untuk impian ini.</p>
-            </div>
-          ) : (
-            targetGoal.deposits.map((dep) => (
-              <div
-                key={dep.id}
-                className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3 text-xs"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-black font-mono text-emerald-700 text-sm">
-                      {formatRupiah(dep.amount)}
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
-                      {dep.contributor === "GROOM"
-                        ? "Suami"
-                        : dep.contributor === "BRIDE"
-                        ? "Istri"
-                        : "Bersama"}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    <span>{dep.date}</span>
-                    {dep.notes && <span> • {dep.notes}</span>}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onDeleteDeposit(targetGoal.id, dep)}
-                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
-                  title="Hapus setoran ini"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold shrink-0">
-          <span className="text-slate-500">Total Akumulasi:</span>
-          <span className="text-emerald-700 font-mono font-black text-sm">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={`Riwayat Setoran — ${targetGoal.title}`}
+      description="Seluruh catatan setoran yang masuk ke target tabungan ini."
+      maxWidthClass="max-w-lg"
+      footer={
+        <div className="w-full flex items-center justify-between text-xs sm:text-sm font-bold">
+          <span className="text-[#57534E]">Total Akumulasi</span>
+          <span className="text-[#166534] font-mono tabular-nums">
             {formatRupiah(targetGoal.currentAmount)}
           </span>
         </div>
+      }
+    >
+      <div className="space-y-2.5">
+        {targetGoal.deposits.length === 0 ? (
+          <div className="p-8 text-center bg-[#FAF8F5] rounded-xl border border-dashed border-[#D5CBB8] space-y-2">
+            <Coins className="w-8 h-8 text-[#78716C] mx-auto" aria-hidden="true" />
+            <p className="text-xs text-[#57534E]">Belum ada catatan setoran untuk impian ini.</p>
+          </div>
+        ) : (
+          targetGoal.deposits.map((dep) => (
+            <div
+              key={dep.id}
+              className="p-3.5 rounded-xl bg-[#FAF8F5] flex items-center justify-between gap-3 text-xs"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold font-mono tabular-nums text-[#166534] text-sm">
+                    {formatRupiah(dep.amount)}
+                  </span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-[#57534E] border border-[#E6DFD3]">
+                    {dep.contributor === "GROOM"
+                      ? "Suami"
+                      : dep.contributor === "BRIDE"
+                      ? "Istri"
+                      : "Bersama"}
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#57534E] mt-1 break-words">
+                  <span>{dep.date}</span>
+                  {dep.notes ? <span> · {dep.notes}</span> : null}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onDeleteDeposit(targetGoal.id, dep)}
+                className="flex h-10 w-10 shrink-0 items-center justify-center text-[#57534E] hover:text-[#991B1B] hover:bg-[#FEF2F2] rounded-xl transition-colors"
+                title="Hapus setoran ini"
+                aria-label={`Hapus setoran ${formatRupiah(dep.amount)}`}
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          ))
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

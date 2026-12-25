@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
-import { HeartHandshake, CheckCircle2, AlertCircle, Sparkles, MessageCircle, Plus, Edit2, Check, Trash2, BookOpen } from "lucide-react";
+import { HeartHandshake, CheckCircle2, Plus, Edit2, Trash2, BookOpen } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { AlignmentTopic } from "@/types";
 import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
@@ -62,7 +62,7 @@ export default function AlignmentPage() {
     toggleAlignmentAgreed(topic.id);
     const willBeAgreed = !topic.isAgreed;
     if (willBeAgreed) {
-      showToastSuccess("Topik disepakati bersama pasangan! 🤝");
+      showToastSuccess("Topik disepakati bersama pasangan! ðŸ¤");
     } else {
       showToastInfo("Status kesepakatan topik dibatalkan");
     }
@@ -108,7 +108,7 @@ export default function AlignmentPage() {
     });
     if (!isConfirmed) return;
     loadRecommendedAlignmentTopics();
-    showToastSuccess("Rekomendasi topik pranikah berhasil dimuat! 💡");
+    showToastSuccess("Rekomendasi topik pranikah berhasil dimuat! ðŸ’¡");
   };
 
   const handleSaveAnswer = (e: React.FormEvent) => {
@@ -121,7 +121,7 @@ export default function AlignmentPage() {
     }
 
     updateAlignmentAnswer(answeringTopicId, activeAnswerRole, answerInput);
-    showToastSuccess("Jawaban Anda berhasil disimpan! 💬");
+    showToastSuccess("Jawaban Anda berhasil disimpan! ðŸ’¬");
     setAnsweringTopicId(null);
     setAnswerInput("");
   };
@@ -133,10 +133,10 @@ export default function AlignmentPage() {
 
     if (editingTopic) {
       editAlignmentTopic(editingTopic.id, question, category);
-      showToastSuccess("Topik diskusi berhasil diperbarui! 📝");
+      showToastSuccess("Topik diskusi berhasil diperbarui! ðŸ“");
     } else {
       addAlignmentTopic(question, category);
-      showToastSuccess("Topik diskusi baru berhasil ditambahkan! 💡");
+      showToastSuccess("Topik diskusi baru berhasil ditambahkan! ðŸ’¡");
     }
     setIsTopicModalOpen(false);
     setEditingTopic(null);
@@ -146,9 +146,9 @@ export default function AlignmentPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div id="tour-alignment-summary" className="bg-gradient-to-r from-rose-50/70 via-stone-50/50 to-rose-100/40 rounded-3xl p-6 border border-rose-200/80 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div id="tour-alignment-summary" className="bg-gradient-to-r from-rose-50/70 via-stone-50/50 to-rose-100/40 rounded-2xl p-6 border border-rose-200/80 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-editorial-sm">
             <HeartHandshake className="w-6 h-6 text-rose-600" />
           </div>
           <div>
@@ -162,7 +162,7 @@ export default function AlignmentPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-          <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-editorial-sm">
             <span className="text-[11px] text-slate-500 font-bold block mb-0.5">Tingkat Keselarasan:</span>
             <span className="text-sm font-black font-mono text-emerald-700">
               {agreedCount} dari {alignmentTopics.length} Topik Sepakat ({agreementPercent}%)
@@ -173,7 +173,7 @@ export default function AlignmentPage() {
             id="tour-alignment-add"
             type="button"
             onClick={handleOpenAddTopic}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs w-full sm:w-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm w-full sm:w-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Topik</span>
@@ -183,8 +183,8 @@ export default function AlignmentPage() {
 
       {/* Answer Modal */}
       {answeringTopicId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-slate-900 text-base font-serif">
               Tulis Jawaban {activeAnswerRole === "GROOM" ? `Calon Suami (${groomNameShort})` : `Calon Istri (${brideNameShort})`}
             </h3>
@@ -207,7 +207,7 @@ export default function AlignmentPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
                 >
                   Simpan Jawaban
                 </button>
@@ -220,7 +220,7 @@ export default function AlignmentPage() {
       {/* Topics Cards */}
       <div id="tour-alignment-cards" className="space-y-4">
         {alignmentTopics.length === 0 ? (
-          <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-4">
+          <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-4">
             <HeartHandshake className="w-12 h-12 text-rose-300 mx-auto" />
             <div>
               <h3 className="font-bold text-slate-800 text-base">Belum Ada Topik Diskusi Pranikah</h3>
@@ -232,7 +232,7 @@ export default function AlignmentPage() {
               <button
                 type="button"
                 onClick={handleOpenAddTopic}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
               >
                 <Plus className="w-4 h-4" />
                 <span>Buat Topik Pertama</span>
@@ -240,7 +240,7 @@ export default function AlignmentPage() {
               <button
                 type="button"
                 onClick={handleLoadRecommended}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs shadow-editorial-sm"
               >
                 <BookOpen className="w-4 h-4" />
                 <span>Muat Rekomendasi Topik Standar</span>
@@ -251,14 +251,14 @@ export default function AlignmentPage() {
           alignmentTopics.map((t, idx) => (
             <div
               key={t.id}
-              className={`bg-white rounded-3xl p-6 border transition-all shadow-subtle-sm space-y-4 ${
+              className={`bg-white rounded-2xl p-6 border transition-colors shadow-subtle-sm space-y-4 ${
                 t.isAgreed ? "border-emerald-200" : "border-slate-200/90"
               }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                    Topik #{idx + 1} • {t.category}
+                    Topik #{idx + 1} â€¢ {t.category}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
@@ -312,7 +312,7 @@ export default function AlignmentPage() {
               {/* Partner Perspectives */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
                 {/* Groom's Perspective */}
-                <div className="p-4 sm:p-4.5 rounded-2xl rounded-tl-sm bg-gradient-to-br from-slate-50 via-white to-slate-50/80 border border-slate-200/90 shadow-2xs space-y-2">
+                <div className="p-4 sm:p-4 sm:p-5 rounded-2xl rounded-tl-sm bg-gradient-to-br from-slate-50 via-white to-slate-50/80 border border-slate-200/90 shadow-editorial-sm space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-slate-400" />
@@ -335,7 +335,7 @@ export default function AlignmentPage() {
                 </div>
 
                 {/* Bride's Perspective */}
-                <div className="p-4 sm:p-4.5 rounded-2xl rounded-tr-sm bg-gradient-to-br from-rose-50/60 via-white to-rose-50/30 border border-rose-200/80 shadow-2xs space-y-2">
+                <div className="p-4 sm:p-4 sm:p-5 rounded-2xl rounded-tr-sm bg-gradient-to-br from-rose-50/60 via-white to-rose-50/30 border border-rose-200/80 shadow-editorial-sm space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-rose-400" />
@@ -364,8 +364,8 @@ export default function AlignmentPage() {
 
       {/* Add / Edit Topic Modal */}
       {isTopicModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-base font-serif">
                 {editingTopic ? "Edit Topik Diskusi Pranikah" : "Tambah Topik Diskusi Pranikah"}
@@ -420,7 +420,7 @@ export default function AlignmentPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
                 >
                   {editingTopic ? "Simpan Perubahan" : "Simpan Topik"}
                 </button>

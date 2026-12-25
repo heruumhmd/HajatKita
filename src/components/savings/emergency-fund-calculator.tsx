@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
@@ -60,7 +60,7 @@ export function EmergencyFundCalculator({ onSetGoal }: EmergencyFundCalculatorPr
       </div>
 
       {/* Output Emergency */}
-      <div className="lg:col-span-6 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 p-6 rounded-3xl border border-indigo-200/80 space-y-4">
+      <div className="lg:col-span-6 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 p-6 rounded-2xl border border-indigo-200/80 space-y-4">
         <span className="text-xs font-bold uppercase tracking-wider text-indigo-800">
           Target Dana Darurat Ideal
         </span>
@@ -75,7 +75,7 @@ export function EmergencyFundCalculator({ onSetGoal }: EmergencyFundCalculatorPr
             </span>
           </div>
           <div className="text-[11px] text-slate-600 leading-relaxed pt-1">
-            💡 Disarankan untuk menyimpan 20% di tabungan rekening operasional dan 80% di Reksadana Pasar Uang (RDPU) yang likuid tanpa biaya penarikan.
+            ðŸ’¡ Disarankan untuk menyimpan 20% di tabungan rekening operasional dan 80% di Reksadana Pasar Uang (RDPU) yang likuid tanpa biaya penarikan.
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export function EmergencyFundCalculator({ onSetGoal }: EmergencyFundCalculatorPr
               Math.round(emgCalculations.totalTargetEmergency)
             )
           }
-          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-xs shadow-xs transition-colors"
+          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-xs shadow-editorial-sm transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>Jadikan Target Dana Darurat ({formatShortRupiah(emgCalculations.totalTargetEmergency)})</span>

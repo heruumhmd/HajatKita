@@ -3,31 +3,15 @@
 import React, { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import {
-  Sparkles,
   ArrowRight,
   ArrowLeft,
   X,
   CheckCircle2,
-  Calendar,
-  Wallet,
   ShieldCheck,
   Gift,
   Home,
   Users,
-  CheckSquare,
-  HelpCircle,
   Eye,
-  BookOpen,
-  Heart,
-  ScrollText,
-  HeartHandshake,
-  User,
-  Clock,
-  FileText,
-  ShieldAlert,
-  Printer,
-  Utensils,
-  Share2,
 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { logger } from "@/lib/logger";
@@ -793,10 +777,10 @@ export function SpotlightTour() {
         />
       </svg>
 
-      {/* 2. Golden Ring Glow around Target Element (Zero Blur inside!) */}
+      {/* 2. Ring Glow around Target Element */}
       {targetRect && (
         <div
-          className="fixed pointer-events-none rounded-3xl transition-all duration-300 ease-out z-50 ring-4 ring-amber-400 ring-offset-2 ring-offset-transparent shadow-[0_0_40px_rgba(245,158,11,0.6)] border-2 border-amber-300/80"
+          className="fixed pointer-events-none rounded-2xl transition-opacity duration-200 z-50 ring-4 ring-[#C29B52] ring-offset-2 ring-offset-transparent shadow-editorial-lg border-2 border-[#E8CF9A]"
           style={{
             top: safeTop,
             left: safeLeft,
@@ -808,24 +792,24 @@ export function SpotlightTour() {
 
       {/* 3. Floating Explanatory Popover Card (Dynamically positioned opposite target) */}
       <div
-        className={`fixed z-50 max-w-lg w-[calc(100%-2rem)] sm:w-full mx-auto pointer-events-auto transition-all duration-300 ${
+        className={`fixed z-50 max-w-lg w-[calc(100%-1.5rem)] sm:w-full mx-auto pointer-events-auto ${
           isTargetInBottomHalf
-            ? "top-4 sm:top-8 left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
-            : "bottom-20 sm:bottom-8 left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
+            ? "top-4 sm:top-8 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
+            : "bottom-24 md:bottom-8 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
         }`}
       >
-        <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[82vh] animate-in fade-in zoom-in-95 duration-200">
+        <div className="bg-white rounded-2xl shadow-editorial-lg border border-[#E6DFD3] overflow-hidden flex flex-col max-h-[82dvh] animate-fade-in">
           {/* Header */}
-          <div className="p-4 sm:p-5 pb-3 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-amber-50 via-white to-pastel-50">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-800 font-black text-xs shrink-0">
+          <div className="p-4 sm:p-5 pb-3 border-b border-[#E6DFD3] flex items-center justify-between gap-2 bg-[#FAF8F5]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-[#FBF5E8] border border-[#E8CF9A] flex items-center justify-center text-[#855F22] font-bold text-xs shrink-0 tabular-nums">
                 {currentStepIndex + 1}
               </div>
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block truncate">
-                  Panduan Halaman • Langkah {currentStepIndex + 1} dari {steps.length}
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#855F22] block truncate">
+                  Panduan • Langkah {currentStepIndex + 1} dari {steps.length}
                 </span>
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 font-serif leading-tight truncate">
+                <h3 className="text-sm sm:text-base font-bold text-[#1C1917] font-serif leading-tight truncate">
                   {step.title}
                 </h3>
               </div>
@@ -834,22 +818,23 @@ export function SpotlightTour() {
             <button
               type="button"
               onClick={handleFinish}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0 ml-2"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#57534E] hover:text-[#1C1917] hover:bg-[#F3EFE8] transition-colors shrink-0"
               title="Lewati Panduan"
+              aria-label="Lewati Panduan"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
 
           {/* Body */}
           <div className="p-4 sm:p-5 overflow-y-auto space-y-3">
-            <p className="text-xs font-semibold text-pastel-700">{step.subtitle}</p>
-            <p className="text-xs text-slate-600 leading-relaxed">{step.description}</p>
+            <p className="text-xs font-semibold text-[#8C3B2B]">{step.subtitle}</p>
+            <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">{step.description}</p>
 
             {/* Visual Preview Box */}
             <div className="space-y-1.5 pt-1">
-              <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
-                <Eye className="w-3.5 h-3.5 text-amber-500" />
+              <span className="text-[11px] font-semibold text-[#57534E] flex items-center gap-1">
+                <Eye className="w-3.5 h-3.5 text-[#855F22]" aria-hidden="true" />
                 {step.previewTitle}
               </span>
               {step.previewContent}
@@ -857,18 +842,18 @@ export function SpotlightTour() {
           </div>
 
           {/* Footer Controls */}
-          <div className="p-3.5 sm:p-4 border-t border-slate-100 bg-slate-50/90 flex items-center justify-between gap-2">
+          <div className="p-3.5 sm:p-4 border-t border-[#E6DFD3] bg-[#FAF8F5] flex items-center justify-between gap-2 pb-safe sm:pb-4">
             {/* Step Dots */}
-            <div className="flex items-center gap-1.5 overflow-x-auto py-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none">
               {steps.map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => setCurrentStepIndex(idx)}
-                  className={`h-2 rounded-full transition-all shrink-0 ${
+                  className={`h-2.5 rounded-full transition-colors shrink-0 ${
                     idx === currentStepIndex
-                      ? "w-6 bg-amber-500"
-                      : "w-2 bg-slate-300 hover:bg-slate-400"
+                      ? "w-6 bg-[#8C3B2B]"
+                      : "w-2.5 bg-[#D5CBB8] hover:bg-[#855F22]"
                   }`}
                   aria-label={`Ke langkah ${idx + 1}`}
                 />
@@ -881,9 +866,9 @@ export function SpotlightTour() {
                 <button
                   type="button"
                   onClick={handlePrev}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-[#57534E] hover:bg-[#F3EFE8] hover:text-[#1C1917] transition-colors"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Sebelumnya</span>
                 </button>
               )}
@@ -892,19 +877,19 @@ export function SpotlightTour() {
                 <button
                   type="button"
                   onClick={handleFinish}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition-all"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#8C3B2B] hover:bg-[#732F22] text-white transition-colors"
                 >
                   <span>Selesai</span>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition-all"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#8C3B2B] hover:bg-[#732F22] text-white transition-colors"
                 >
                   <span>Lanjut</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>

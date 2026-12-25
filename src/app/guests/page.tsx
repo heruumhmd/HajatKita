@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -6,16 +6,10 @@ import {
   Users,
   Plus,
   Share2,
-  DollarSign,
-  MessageSquare,
   Search,
-  BookOpen,
-  CheckCircle2,
-  Clock,
   ExternalLink,
   Trash2,
   Edit2,
-  Gift,
 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { GuestItem, GuestSide, RSVPStatus } from "@/types";
@@ -33,7 +27,6 @@ function GuestsContent() {
     editGuest,
     deleteGuest,
     recordEnvelope,
-    updateGuestRSVP,
     familyQuota,
     updateFamilyQuota,
     wedding,
@@ -145,7 +138,7 @@ function GuestsContent() {
           pax: safePax,
           rsvpStatus,
         });
-        showToastSuccess(`Data tamu "${name}" berhasil diperbarui! ✨`);
+        showToastSuccess(`Data tamu "${name}" berhasil diperbarui! âœ¨`);
       } else {
         addGuest({
           name: name.trim(),
@@ -155,7 +148,7 @@ function GuestsContent() {
           pax: safePax,
           rsvpStatus,
         });
-        showToastSuccess(`Tamu "${name}" berhasil ditambahkan! 👥`);
+        showToastSuccess(`Tamu "${name}" berhasil ditambahkan! ðŸ‘¥`);
       }
       setIsAddModalOpen(false);
     } finally {
@@ -182,14 +175,14 @@ function GuestsContent() {
     if (!recordingEnvelopeId) return;
     const amount = Math.max(0, parseFloat(envelopeInput) || 0);
     recordEnvelope(recordingEnvelopeId, amount, giftInput.trim());
-    showToastSuccess("Catatan amplop & kado berhasil disimpan! 💌");
+    showToastSuccess("Catatan amplop & kado berhasil disimpan! ðŸ’Œ");
     setRecordingEnvelopeId(null);
     setEnvelopeInput("");
     setGiftInput("");
   };
 
   const generateWhatsAppMessage = (guest: GuestItem) => {
-    showToastInfo(`Membuka WhatsApp untuk mengirim undangan ke ${guest.name}... 💬`);
+    showToastInfo(`Membuka WhatsApp untuk mengirim undangan ke ${guest.name}... ðŸ’¬`);
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
     const inviteUrl = `${origin}/invitation/${wedding.slug || "undangan-kami"}`;
 
@@ -225,9 +218,9 @@ function GuestsContent() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-indigo-50/60 via-white to-slate-50/80 rounded-3xl p-6 border border-indigo-200/60 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-indigo-50/60 via-white to-slate-50/80 rounded-2xl p-6 border border-indigo-200/60 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
             <Users className="w-6 h-6 text-pastel-700" />
           </div>
           <div>
@@ -246,9 +239,9 @@ function GuestsContent() {
             <button
               type="button"
               onClick={() => switchTab("GUESTS")}
-              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center shrink-0 ${
+              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap flex items-center justify-center shrink-0 ${
                 activeTab === "GUESTS"
-                  ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/50"
+                  ? "bg-white text-slate-900 shadow-editorial-sm ring-1 ring-slate-200/50"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
               }`}
             >
@@ -258,9 +251,9 @@ function GuestsContent() {
               id="tour-guests-quota"
               type="button"
               onClick={() => switchTab("QUOTA")}
-              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center shrink-0 ${
+              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap flex items-center justify-center shrink-0 ${
                 activeTab === "QUOTA"
-                  ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/50"
+                  ? "bg-white text-slate-900 shadow-editorial-sm ring-1 ring-slate-200/50"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
               }`}
             >
@@ -270,9 +263,9 @@ function GuestsContent() {
               id="tour-guests-ledger"
               type="button"
               onClick={() => switchTab("AMPLOP_LEDGER")}
-              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center shrink-0 ${
+              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap flex items-center justify-center shrink-0 ${
                 activeTab === "AMPLOP_LEDGER"
-                  ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/50"
+                  ? "bg-white text-slate-900 shadow-editorial-sm ring-1 ring-slate-200/50"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
               }`}
             >
@@ -287,7 +280,7 @@ function GuestsContent() {
         <div className="space-y-4">
           {/* Quick Stats Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
               <span className="text-xs text-slate-500 font-semibold block">Total Tamu Diundang</span>
               <span className="text-2xl font-black font-mono text-slate-900 mt-1 block">
                 {guests.length} Undangan
@@ -295,7 +288,7 @@ function GuestsContent() {
               <span className="text-[11px] text-slate-400">Estimasi total: {totalInvitedPax} Pax</span>
             </div>
 
-            <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
               <span className="text-xs text-slate-500 font-semibold block">Konfirmasi Hadir (RSVP)</span>
               <span className="text-2xl font-black font-mono text-emerald-700 mt-1 block">
                 {confirmedPax} Pax
@@ -305,7 +298,7 @@ function GuestsContent() {
               </span>
             </div>
 
-            <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
               <span className="text-xs text-slate-500 font-semibold block">Tautan Undangan Digital</span>
               <a
                 href={`/invitation/${wedding.slug || "undangan-kami"}`}
@@ -321,7 +314,7 @@ function GuestsContent() {
           </div>
 
           {/* Action & Search Bar */}
-          <div className="bg-white p-4 rounded-3xl border border-slate-200/90 shadow-subtle-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-subtle-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -337,7 +330,7 @@ function GuestsContent() {
               id="tour-guests-add"
               type="button"
               onClick={handleOpenAdd}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors shrink-0 w-full sm:w-auto"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors shrink-0 w-full sm:w-auto"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Tamu</span>
@@ -346,7 +339,7 @@ function GuestsContent() {
 
           {/* Guest Cards / Table */}
           {filteredGuests.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
+            <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
               <Users className="w-10 h-10 text-slate-300 mx-auto" />
               <h3 className="font-bold text-slate-800 text-sm">Belum Ada Daftar Tamu</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -355,7 +348,7 @@ function GuestsContent() {
               <button
                 type="button"
                 onClick={handleOpenAdd}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah Tamu Pertama</span>
@@ -366,7 +359,7 @@ function GuestsContent() {
               {filteredGuests.map((guest) => (
                 <div
                   key={guest.id}
-                  className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-subtle-sm hover:border-pastel-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-subtle-sm hover:border-pastel-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -414,7 +407,7 @@ function GuestsContent() {
                     <button
                       type="button"
                       onClick={() => generateWhatsAppMessage(guest)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-colors shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-colors shadow-editorial-sm"
                     >
                       <Share2 className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Kirim Undangan WA</span>
@@ -447,7 +440,7 @@ function GuestsContent() {
 
       {/* VIEW 2: KUOTA 4 PILAR */}
       {activeTab === "QUOTA" && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-6">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-6">
           <div className="space-y-1 pb-3 border-b border-slate-100">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 font-serif">
               Simulasi Kuota 4 Pilar Keluarga
@@ -567,7 +560,7 @@ function GuestsContent() {
 
       {/* VIEW 3: BUKU AMPLOP & KADO */}
       {activeTab === "AMPLOP_LEDGER" && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-4">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-900 font-serif">
@@ -632,8 +625,8 @@ function GuestsContent() {
 
       {/* Record Envelope Modal */}
       {recordingEnvelopeId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-slate-900 text-base font-serif">Catat Amplop / Kado</h3>
             <form onSubmit={handleSaveEnvelope} className="space-y-3">
               <div>
@@ -672,7 +665,7 @@ function GuestsContent() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
                 >
                   Simpan Amplop
                 </button>
@@ -684,8 +677,8 @@ function GuestsContent() {
 
       {/* Add / Edit Guest Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-base font-serif">
                 {editingGuest ? "Edit Tamu Undangan" : "Tambah Tamu Undangan Baru"}
@@ -804,7 +797,7 @@ function GuestsContent() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 disabled:opacity-50 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 disabled:opacity-50 text-white shadow-editorial-sm"
                 >
                   {isSubmitting ? "Menyimpan..." : (editingGuest ? "Simpan Perubahan" : "Tambah Tamu")}
                 </button>

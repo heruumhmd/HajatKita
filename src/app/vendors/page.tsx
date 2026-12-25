@@ -1,17 +1,11 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import {
   ShieldCheck,
   ShieldAlert,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  FileText,
-  ArrowRight,
   Plus,
   Trash2,
-  Phone,
   Check,
   Edit2,
 } from "lucide-react";
@@ -63,7 +57,7 @@ export default function VendorsPage() {
     toggleVendorStage(vendor.id, stageIndex);
     const willBePaid = !stage.isPaid;
     if (willBePaid) {
-      showToastSuccess(`Termin "${stage.name}" ditandai terbayar! 💰`);
+      showToastSuccess(`Termin "${stage.name}" ditandai terbayar! ðŸ’°`);
     } else {
       showToastInfo(`Status termin "${stage.name}" dikembalikan ke belum bayar`);
     }
@@ -129,7 +123,7 @@ export default function VendorsPage() {
             },
           ],
         });
-        showToastSuccess(`Kontrak vendor "${vendorName}" berhasil diperbarui! 🤝`);
+        showToastSuccess(`Kontrak vendor "${vendorName}" berhasil diperbarui! ðŸ¤`);
       } else {
         // Default safe Indonesian wedding payment milestones
         const defaultStages = [
@@ -164,7 +158,7 @@ export default function VendorsPage() {
           contactPhone,
           stages: defaultStages,
         });
-        showToastSuccess(`Vendor "${vendorName}" berhasil didaftarkan! 📝`);
+        showToastSuccess(`Vendor "${vendorName}" berhasil didaftarkan! ðŸ“`);
       }
 
       setIsModalOpen(false);
@@ -189,9 +183,9 @@ export default function VendorsPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-blue-50/60 via-white to-slate-50/80 rounded-3xl p-6 border border-blue-200/60 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-blue-50/60 via-white to-slate-50/80 rounded-2xl p-6 border border-blue-200/60 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
             <ShieldCheck className="w-6 h-6 text-pastel-700" />
           </div>
           <div>
@@ -208,7 +202,7 @@ export default function VendorsPage() {
           id="tour-vendors-add"
           type="button"
           onClick={handleOpenAddVendor}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors w-full sm:w-auto self-stretch sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors w-full sm:w-auto self-stretch sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah Kontrak Vendor</span>
@@ -216,7 +210,7 @@ export default function VendorsPage() {
       </div>
 
       {/* Anti-Scam Golden Rules Banner */}
-      <div id="tour-vendors-golden" className="p-4 bg-amber-50/70 border border-amber-200 rounded-3xl flex items-start gap-3">
+      <div id="tour-vendors-golden" className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
         <div className="text-xs text-slate-700 leading-relaxed">
           <strong className="text-amber-900">Prinsip Aman Pembayaran Hajat Kita:</strong> Jangan pernah melunasi 100% biaya vendor (terutama katering, dekorasi, &amp; dokumentasi) jauh sebelum hari H. Sisakan minimal <strong>20% - 30%</strong> yang baru dilunasi pada H+1 setelah pekerjaan selesai secara memuaskan di lapangan.
@@ -225,7 +219,7 @@ export default function VendorsPage() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Total Komitmen Kontrak Vendor</span>
           <span className="text-2xl font-black font-mono text-slate-900 mt-1 block">
             {formatRupiah(totalContractAll)}
@@ -233,7 +227,7 @@ export default function VendorsPage() {
           <span className="text-[11px] text-slate-400">{vendors.length} Rekanan Terdaftar</span>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Realisasi Termin Terbayar</span>
           <span className="text-2xl font-black font-mono text-emerald-700 mt-1 block">
             {formatRupiah(totalPaidAll)}
@@ -247,7 +241,7 @@ export default function VendorsPage() {
       {/* Vendor List Cards */}
       <div id="tour-vendors-list">
       {vendors.length === 0 ? (
-        <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
+        <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
           <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto" />
           <h3 className="font-bold text-slate-800 text-sm">Belum Ada Rekanan Vendor</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -256,7 +250,7 @@ export default function VendorsPage() {
           <button
             type="button"
             onClick={handleOpenAddVendor}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Tambah Vendor Pertama</span>
@@ -265,14 +259,10 @@ export default function VendorsPage() {
       ) : (
         <div className="space-y-4">
           {vendors.map((vm) => {
-            const paidSum = vm.stages
-              .filter((s) => s.isPaid)
-              .reduce((sum, s) => sum + s.amount, 0);
-
             return (
               <div
                 key={vm.id}
-                className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-4"
+                className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                   <div>
@@ -321,7 +311,7 @@ export default function VendorsPage() {
                   {vm.stages.map((stage, sIdx) => (
                     <div
                       key={sIdx}
-                      className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${
+                      className={`p-4 rounded-2xl border transition-colors flex flex-col justify-between ${
                         stage.isPaid
                           ? "bg-emerald-50/30 border-emerald-200"
                           : "bg-slate-50/70 border-slate-200"
@@ -352,7 +342,7 @@ export default function VendorsPage() {
                         <button
                           type="button"
                           onClick={() => handleToggleStage(vm, sIdx)}
-                          className={`w-full py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 ${
+                          className={`w-full py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-colors shadow-editorial-sm flex items-center justify-center gap-1.5 ${
                             stage.isPaid
                               ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
                               : "bg-pastel-600 hover:bg-pastel-700 text-white"
@@ -380,8 +370,8 @@ export default function VendorsPage() {
 
       {/* Add / Edit Vendor Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-base font-serif">
                 {editingVendor ? "Edit Kontrak Rekanan Vendor" : "Tambah Kontrak Rekanan Vendor"}
@@ -489,7 +479,7 @@ export default function VendorsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 disabled:opacity-50 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 disabled:opacity-50 text-white shadow-editorial-sm"
                 >
                   {isSubmitting ? "Menyimpan..." : (editingVendor ? "Simpan Perubahan" : "Simpan Vendor")}
                 </button>

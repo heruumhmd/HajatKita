@@ -1,19 +1,11 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import {
   Home,
   Plus,
   ExternalLink,
-  CheckCircle2,
-  Circle,
-  Tag,
   Gift,
-  Share2,
-  Sparkles,
-  Bed,
-  UtensilsCrossed,
-  Tv,
   Check,
   Trash2,
   Copy,
@@ -60,7 +52,7 @@ export default function PostWeddingPage() {
     });
     if (!friendName) return;
     claimPostWedding(item.id, friendName);
-    showToastSuccess(`Kado "${item.name}" berhasil diklaim atas nama ${friendName}! 🎁`);
+    showToastSuccess(`Kado "${item.name}" berhasil diklaim atas nama ${friendName}! ðŸŽ`);
   };
 
   const handleOpenAdd = () => {
@@ -104,7 +96,7 @@ export default function PostWeddingPage() {
         purchaseUrl: cleanUrl,
         priority,
       });
-      showToastSuccess(`Wishlist "${name}" berhasil diperbarui! 🏠`);
+      showToastSuccess(`Wishlist "${name}" berhasil diperbarui! ðŸ `);
     } else {
       addPostWedding({
         name: name.trim(),
@@ -116,7 +108,7 @@ export default function PostWeddingPage() {
         isAcquired: false,
         isGiftClaimable: true,
       });
-      showToastSuccess(`Wishlist "${name}" berhasil ditambahkan! 🏠`);
+      showToastSuccess(`Wishlist "${name}" berhasil ditambahkan! ðŸ `);
     }
 
     setIsModalOpen(false);
@@ -132,7 +124,7 @@ export default function PostWeddingPage() {
     togglePostWedding(item.id);
     const willBeAcquired = !item.isAcquired;
     if (willBeAcquired) {
-      showToastSuccess(`"${item.name}" ditandai sudah terpenuhi! 🎉`);
+      showToastSuccess(`"${item.name}" ditandai sudah terpenuhi! ðŸŽ‰`);
     } else {
       showToastInfo(`Status "${item.name}" diubah ke belum terpenuhi`);
     }
@@ -169,7 +161,7 @@ export default function PostWeddingPage() {
       const url = `${origin}/registry/${wedding.slug || "kami-berdua"}`;
       navigator.clipboard.writeText(url);
       setCopiedLink(true);
-      showToastSuccess("Tautan wishlist kado berhasil disalin! 🎁");
+      showToastSuccess("Tautan wishlist kado berhasil disalin! ðŸŽ");
       setTimeout(() => setCopiedLink(false), 2500);
     }
   };
@@ -177,9 +169,9 @@ export default function PostWeddingPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-teal-50/60 via-white to-emerald-50/40 rounded-3xl p-6 border border-teal-200/70 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-teal-50/60 via-white to-emerald-50/40 rounded-2xl p-6 border border-teal-200/70 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
             <Home className="w-6 h-6 text-pastel-700" />
           </div>
           <div>
@@ -196,7 +188,7 @@ export default function PostWeddingPage() {
           <button
             type="button"
             onClick={copyShareLink}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs border border-slate-200 shadow-xs transition-colors w-full sm:w-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs border border-slate-200 shadow-editorial-sm transition-colors w-full sm:w-auto"
           >
             {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-pastel-600" />}
             <span>{copiedLink ? "Link Tersalin!" : "Salin Link Wishlist"}</span>
@@ -206,7 +198,7 @@ export default function PostWeddingPage() {
             id="tour-postwedding-add"
             type="button"
             onClick={handleOpenAdd}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors w-full sm:w-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors w-full sm:w-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Kebutuhan</span>
@@ -216,7 +208,7 @@ export default function PostWeddingPage() {
 
       {/* Summary Cards */}
       <div id="tour-postwedding-guard" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Total Kebutuhan Rumah</span>
           <span className="text-2xl font-black font-mono text-slate-900 mt-1 block">
             {formatRupiah(totalCost)}
@@ -224,7 +216,7 @@ export default function PostWeddingPage() {
           <span className="text-[11px] text-slate-400">Total nilai seluruh perabotan</span>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Telah Terpenuhi / Dihadiahi</span>
           <span className="text-2xl font-black font-mono text-emerald-700 mt-1 block">
             {formatRupiah(acquiredCost)}
@@ -234,7 +226,7 @@ export default function PostWeddingPage() {
           </span>
         </div>
 
-        <div id="tour-postwedding-registry" className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-subtle-sm">
+        <div id="tour-postwedding-registry" className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
           <span className="text-xs text-slate-500 font-semibold block">Tautan Registry Publik</span>
           <a
             href={`/registry/${wedding.slug || "registry-kami"}`}
@@ -250,7 +242,7 @@ export default function PostWeddingPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/90 shadow-subtle-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-subtle-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           {["ALL", "Kamar Tidur", "Dapur", "Ruang Keluarga", "Elektronik"].map((room) => (
             <button
@@ -259,7 +251,7 @@ export default function PostWeddingPage() {
               onClick={() => setSelectedRoom(room)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedRoom === room
-                  ? "bg-pastel-600 text-white shadow-xs"
+                  ? "bg-pastel-600 text-white shadow-editorial-sm"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -282,7 +274,7 @@ export default function PostWeddingPage() {
 
       {/* Items Grid */}
       {filteredItems.length === 0 ? (
-        <div className="bg-white rounded-3xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
+        <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
           <Home className="w-10 h-10 text-slate-300 mx-auto" />
           <h3 className="font-bold text-slate-800 text-sm">Belum Ada Barang Pasca-Nikah</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -291,7 +283,7 @@ export default function PostWeddingPage() {
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Tambah Kebutuhan Pertama</span>
@@ -302,7 +294,7 @@ export default function PostWeddingPage() {
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className={`bg-white rounded-3xl p-5 border transition-all shadow-subtle-sm flex flex-col justify-between ${
+              className={`bg-white rounded-2xl p-5 border transition-colors shadow-subtle-sm flex flex-col justify-between ${
                 item.isAcquired
                   ? "border-emerald-200 bg-emerald-50/10"
                   : "border-slate-200/90 hover:border-pastel-300"
@@ -348,7 +340,7 @@ export default function PostWeddingPage() {
                   <button
                     type="button"
                     onClick={() => handleTogglePostWedding(item)}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs ${
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shadow-editorial-sm ${
                       item.isAcquired
                         ? "bg-emerald-600 text-white"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -402,8 +394,8 @@ export default function PostWeddingPage() {
 
       {/* Add / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="font-bold text-slate-900 text-base font-serif">
                 {editingItem ? "Edit Kebutuhan Pasca-Nikah" : "Tambah Kebutuhan Rumah Pasca-Nikah"}
@@ -518,7 +510,7 @@ export default function PostWeddingPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-xs"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
                 >
                   {editingItem ? "Simpan Perubahan" : "Tambah Kebutuhan"}
                 </button>

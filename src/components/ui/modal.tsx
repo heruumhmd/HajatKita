@@ -82,7 +82,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/45 p-4 backdrop-blur-sm animate-fade-in no-print"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1C1917]/45 p-0 sm:p-4 backdrop-blur-sm animate-fade-in no-print"
       role="presentation"
       onClick={onClose}
     >
@@ -92,14 +92,18 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={`flex max-h-[90vh] w-full ${maxWidthClass} flex-col rounded-2xl border border-[#E6DFD3] bg-white shadow-editorial-lg`}
+        className={`flex max-h-[92dvh] sm:max-h-[88dvh] w-full ${maxWidthClass} flex-col rounded-t-2xl sm:rounded-2xl border-t sm:border border-[#E6DFD3] bg-white shadow-editorial-lg`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#E6DFD3] px-5 py-4">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
+          <span className="h-1.5 w-10 rounded-full bg-[#D5CBB8]" />
+        </div>
+
+        <div className="flex items-start justify-between gap-4 border-b border-[#E6DFD3] px-5 py-3.5 sm:py-4 shrink-0">
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="font-serif text-lg font-bold tracking-tight text-[#1C1917]"
+              className="font-serif text-lg font-bold tracking-tight text-[#1C1917] break-words"
             >
               {title}
             </h2>
@@ -119,10 +123,10 @@ export function Modal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-5 py-4 min-h-0">{children}</div>
 
         {footer ? (
-          <div className="flex flex-col-reverse gap-2 border-t border-[#E6DFD3] bg-[#FAF8F5] px-5 py-3.5 sm:flex-row sm:justify-end rounded-b-2xl">
+          <div className="flex flex-col-reverse gap-2 border-t border-[#E6DFD3] bg-[#FAF8F5] px-5 pt-3.5 pb-safe sm:pb-3.5 sm:flex-row sm:justify-end sm:rounded-b-2xl shrink-0">
             {footer}
           </div>
         ) : null}

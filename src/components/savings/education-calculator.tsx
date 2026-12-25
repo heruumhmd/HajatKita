@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
@@ -102,7 +102,7 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
       </div>
 
       {/* Output Education */}
-      <div className="lg:col-span-6 bg-gradient-to-br from-rose-50/70 via-white to-slate-50 p-6 rounded-3xl border border-rose-200/80 space-y-4">
+      <div className="lg:col-span-6 bg-gradient-to-br from-rose-50/70 via-white to-slate-50 p-6 rounded-2xl border border-rose-200/80 space-y-4">
         <span className="text-xs font-bold uppercase tracking-wider text-rose-800">
           Estimasi Biaya Masa Depan (FV)
         </span>
@@ -143,7 +143,7 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
               Math.round(eduCalculations.futureCost)
             )
           }
-          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs shadow-xs transition-colors"
+          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs shadow-editorial-sm transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>Jadikan Target Tabungan ({formatShortRupiah(eduCalculations.futureCost)})</span>

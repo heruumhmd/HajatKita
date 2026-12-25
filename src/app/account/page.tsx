@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -10,8 +10,6 @@ import {
   Copy,
   Check,
   ShieldCheck,
-  Calendar,
-  MapPin,
   Database,
   Trash2,
   RefreshCw,
@@ -25,7 +23,6 @@ import {
 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
-import { formatRupiah } from "@/lib/utils";
 import { showToastSuccess, showToastInfo, showConfirmDialog, showSuccessAlert, showErrorAlert } from "@/lib/swal";
 
 function AccountPageContent() {
@@ -38,10 +35,8 @@ function AccountPageContent() {
     updateWedding,
     clearAllData,
     currentUser,
-    isLoggedIn,
     pairWithPartner,
     unpairPartner,
-    generateNewInviteCode,
     requireAuth,
     syncNow,
     refreshWorkspace,
@@ -169,7 +164,7 @@ function AccountPageContent() {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(wedding.inviteCode);
       setCopiedCode(true);
-      showToastSuccess("Kode pasangan berhasil disalin! 📋");
+      showToastSuccess("Kode pasangan berhasil disalin! ðŸ“‹");
       setTimeout(() => setCopiedCode(false), 2000);
     }
   };
@@ -179,14 +174,14 @@ function AccountPageContent() {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(getJoinUrl());
       setCopiedLink(true);
-      showToastSuccess("Tautan bergabung berhasil disalin! 🔗");
+      showToastSuccess("Tautan bergabung berhasil disalin! ðŸ”—");
       setTimeout(() => setCopiedLink(false), 2000);
     }
   };
 
   const shareWhatsApp = () => {
     syncNow();
-    showToastInfo("Membuka WhatsApp untuk berbagi tautan... 💬");
+    showToastInfo("Membuka WhatsApp untuk berbagi tautan... ðŸ’¬");
     const message = encodeURIComponent(
       `Halo sayang! Yuk gabung ke Wedding Workspace "Hajat Kita" untuk merencanakan pernikahan kita bersama.\n\nKlik tautan ini untuk langsung terhubung:\n${getJoinUrl()}\n\natau gunakan Kode Pasangan: *${wedding.inviteCode}* di menu Akun & Pasangan.`
     );
@@ -257,7 +252,7 @@ function AccountPageContent() {
 
     await syncNow();
     setSaveSuccess(true);
-    showToastSuccess("Profil pernikahan berhasil disimpan & disinkronkan! 💍");
+    showToastSuccess("Profil pernikahan berhasil disimpan & disinkronkan! ðŸ’");
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
@@ -280,9 +275,9 @@ function AccountPageContent() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-stone-50/90 via-white to-pastel-50/60 rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-stone-50/90 via-white to-pastel-50/60 rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs shrink-0">
+          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm shrink-0">
             <User className="w-5 h-5 sm:w-6 sm:h-6 text-pastel-700" />
           </div>
           <div>
@@ -302,7 +297,7 @@ function AccountPageContent() {
               setGuestEnteredWorkspace(false);
               router.push("/");
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 font-bold text-xs shadow-2xs transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 font-bold text-xs shadow-editorial-sm transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5 text-pastel-600" />
             <span>Buka Landing Page</span>
@@ -313,7 +308,7 @@ function AccountPageContent() {
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs shadow-2xs transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs shadow-editorial-sm transition-colors disabled:opacity-50"
               title="Keluar dari sesi akun ini"
             >
               <LogOut className="w-3.5 h-3.5 text-rose-600" />
@@ -323,7 +318,7 @@ function AccountPageContent() {
 
           {/* Linked Couple Header Chip */}
           {wedding.isPartnerConnected && effectivePartner && (
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 shadow-2xs">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 shadow-editorial-sm">
               <div className="flex -space-x-2 shrink-0">
                 <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
                 <CuteAvatarBadge cardId={effectivePartner.avatarCardId || "cat-princess"} size="xs" />
@@ -346,7 +341,7 @@ function AccountPageContent() {
 
       {/* Offline Guest Mode Alert Banner */}
       {!currentUser && (
-        <div className="p-4 sm:p-4.5 bg-gradient-to-r from-amber-50/90 via-white to-amber-50/70 border border-amber-200/90 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+        <div className="p-4 sm:p-4 sm:p-5 bg-gradient-to-r from-amber-50/90 via-white to-amber-50/70 border border-amber-200/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-editorial-sm">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-9 h-9 rounded-2xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-800 shrink-0">
               <Compass className="w-4 h-4 text-amber-800" />
@@ -367,14 +362,14 @@ function AccountPageContent() {
                 setGuestEnteredWorkspace(false);
                 router.push("/");
               }}
-              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-2xs transition-colors"
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs shadow-editorial-sm transition-colors"
             >
-              ← Buka Landing Page
+              â† Buka Landing Page
             </button>
             <button
               type="button"
               onClick={() => setIsAuthModalOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5"
+              className="px-3.5 py-1.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors flex items-center gap-1.5"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Masuk Akun</span>
@@ -411,7 +406,7 @@ function AccountPageContent() {
 
       {/* Join Invite Notification if accessed via link */}
       {joinParam && !wedding.isPartnerConnected && (
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-50 to-pastel-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-50 to-pastel-50 border-2 border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-editorial-sm">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-700 shrink-0">
               <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
@@ -429,7 +424,7 @@ function AccountPageContent() {
             type="button"
             onClick={handlePairing}
             disabled={pairingLoading}
-            className="px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors shrink-0"
           >
             {pairingLoading ? "Menghubungkan..." : "Hubungkan Sekarang"}
           </button>
@@ -437,7 +432,7 @@ function AccountPageContent() {
       )}
 
       {/* 1. Duo Workspace & Partner Synchronization Card */}
-      <div id="tour-account-pair" className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm space-y-5">
+      <div id="tour-account-pair" className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
           <div className="flex items-center gap-2 text-slate-900">
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
@@ -452,13 +447,13 @@ function AccountPageContent() {
 
         {/* Current Couple Connection State */}
         {wedding.isPartnerConnected && effectivePartner ? (
-          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-50/70 via-teal-50/30 to-pastel-50/50 border border-emerald-200/90 shadow-2xs space-y-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-teal-50/30 to-pastel-50/50 border border-emerald-200/90 shadow-editorial-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-200/60">
               <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-950 font-serif">
                 <Heart className="w-4 h-4 text-rose-500 fill-rose-500 shrink-0" />
                 <span>Akun Saling Terhubung (Duo Workspace Aktif)</span>
               </div>
-              <span className="text-[10px] font-bold text-emerald-700 bg-white/90 border border-emerald-200 px-2.5 py-1 rounded-full shadow-2xs self-start sm:self-center">
+              <span className="text-[10px] font-bold text-emerald-700 bg-white/90 border border-emerald-200 px-2.5 py-1 rounded-full shadow-editorial-sm self-start sm:self-center">
                 Tersinkron Database
               </span>
             </div>
@@ -466,7 +461,7 @@ function AccountPageContent() {
             {/* Couple Visual Cards Bridge */}
             <div className="grid grid-cols-1 md:grid-cols-7 gap-3 items-center">
               {/* Card 1: User Account */}
-              <div className="md:col-span-3 p-3.5 bg-white/90 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
+              <div className="md:col-span-3 p-3.5 bg-white/90 rounded-2xl border border-slate-200/80 shadow-editorial-sm flex items-center gap-3">
                 <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -488,7 +483,7 @@ function AccountPageContent() {
 
               {/* Center Connection Icon */}
               <div className="md:col-span-1 flex flex-col items-center justify-center gap-1 py-1">
-                <div className="w-9 h-9 rounded-2xl bg-white border border-rose-200 shadow-2xs flex items-center justify-center text-rose-500">
+                <div className="w-9 h-9 rounded-2xl bg-white border border-rose-200 shadow-editorial-sm flex items-center justify-center text-rose-500">
                   <Heart className="w-5 h-5 fill-rose-500 text-rose-500" />
                 </div>
                 <span className="text-[9px] font-bold text-rose-600">
@@ -497,7 +492,7 @@ function AccountPageContent() {
               </div>
 
               {/* Card 2: Partner Account */}
-              <div className="md:col-span-3 p-3.5 bg-white/90 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
+              <div className="md:col-span-3 p-3.5 bg-white/90 rounded-2xl border border-slate-200/80 shadow-editorial-sm flex items-center gap-3">
                 <CuteAvatarBadge cardId={effectivePartner.avatarCardId || "cat-princess"} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -529,7 +524,7 @@ function AccountPageContent() {
                 type="button"
                 onClick={handleUnpair}
                 disabled={unpairingLoading}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 font-bold text-xs border border-rose-200 shadow-2xs transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 font-bold text-xs border border-rose-200 shadow-editorial-sm transition-colors shrink-0"
               >
                 <UserX className="w-3.5 h-3.5 text-rose-600" />
                 <span>{unpairingLoading ? "Memproses..." : "Batalkan Hubungan"}</span>
@@ -553,7 +548,7 @@ function AccountPageContent() {
               <button
                 type="button"
                 onClick={copyCode}
-                className="p-1.5 text-slate-500 hover:text-pastel-700 bg-white/80 hover:bg-white rounded-lg border border-slate-200/80 transition-colors shadow-2xs"
+                className="p-1.5 text-slate-500 hover:text-pastel-700 bg-white/80 hover:bg-white rounded-lg border border-slate-200/80 transition-colors shadow-editorial-sm"
                 title="Salin Kode Saja"
               >
                 {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -568,7 +563,7 @@ function AccountPageContent() {
             <button
               type="button"
               onClick={copyLink}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs border border-slate-200 shadow-xs transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs border border-slate-200 shadow-editorial-sm transition-colors shrink-0"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Link2 className="w-3.5 h-3.5 text-pastel-600" />}
               <span>{copiedLink ? "Link Tersalin!" : "Salin Link Gabung"}</span>
@@ -577,7 +572,7 @@ function AccountPageContent() {
             <button
               type="button"
               onClick={shareWhatsApp}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-editorial-sm transition-colors shrink-0"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Kirim via WA</span>
@@ -603,19 +598,19 @@ function AccountPageContent() {
             <button
               type="submit"
               disabled={pairingLoading}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-colors shrink-0 text-center"
+              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-editorial-sm transition-colors shrink-0 text-center"
             >
               {pairingLoading ? "Menghubungkan..." : "Sinkronkan Sekarang"}
             </button>
           </div>
           <p className="text-[11px] text-slate-500 leading-snug">
-            💡 <strong>Prinsip Aman Hajat Kita:</strong> Jika Anda pernah terhubung dengan orang yang sama sebelumnya, menghubungkan kembali akan memulihkan data lama tanpa hilang. Namun jika menghubungkan dengan pasangan berbeda, data lama tidak akan dibawa.
+            ðŸ’¡ <strong>Prinsip Aman Hajat Kita:</strong> Jika Anda pernah terhubung dengan orang yang sama sebelumnya, menghubungkan kembali akan memulihkan data lama tanpa hilang. Namun jika menghubungkan dengan pasangan berbeda, data lama tidak akan dibawa.
           </p>
         </form>
       </div>
 
       {/* 2. Form Edit Profil Pernikahan */}
-      <div id="tour-account-profile" className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm space-y-6">
+      <div id="tour-account-profile" className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm space-y-6">
         <div className="flex items-center justify-between pb-2 border-b border-slate-100 text-pastel-700">
           <div className="flex items-center gap-2">
             <Heart className="w-5 h-5 fill-rose-500 text-rose-500 shrink-0" />
@@ -633,9 +628,9 @@ function AccountPageContent() {
 
         {/* Synced with Partner Banner */}
         {wedding.isPartnerConnected && effectivePartner ? (
-          <div className="p-4 sm:p-4.5 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-teal-50/60 to-pastel-50/70 border border-emerald-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="p-4 sm:p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-teal-50/60 to-pastel-50/70 border border-emerald-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-editorial-sm">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-white border border-rose-200 flex items-center justify-center text-rose-500 shrink-0 shadow-2xs">
+              <div className="w-10 h-10 rounded-xl bg-white border border-rose-200 flex items-center justify-center text-rose-500 shrink-0 shadow-editorial-sm">
                 <Heart className="w-5 h-5 fill-rose-500 text-rose-500" />
               </div>
               <div className="min-w-0">
@@ -657,9 +652,9 @@ function AccountPageContent() {
               type="button"
               onClick={async () => {
                 await refreshWorkspace();
-                showToastSuccess("Data berhasil disinkronkan dari database! 🔄");
+                showToastSuccess("Data berhasil disinkronkan dari database! ðŸ”„");
               }}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200 transition-colors shadow-2xs shrink-0 self-start sm:self-center"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200 transition-colors shadow-editorial-sm shrink-0 self-start sm:self-center"
               title="Perbarui biodata dari database"
             >
               <RefreshCw className="w-3.5 h-3.5 text-emerald-600" />
@@ -875,7 +870,7 @@ function AccountPageContent() {
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors text-center"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors text-center"
             >
               Simpan Profil Pernikahan
             </button>
@@ -884,7 +879,7 @@ function AccountPageContent() {
       </div>
 
       {/* 3. Manajemen Data & Template */}
-      <div id="tour-account-data" className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm space-y-4">
+      <div id="tour-account-data" className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-subtle-sm space-y-4">
         <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-800">
           <Database className="w-5 h-5 text-amber-600 shrink-0" />
           <h2 className="text-base sm:text-lg font-bold font-serif">
@@ -900,7 +895,7 @@ function AccountPageContent() {
           <button
             type="button"
             onClick={handleClearAll}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs border border-rose-200 transition-colors shadow-xs w-full sm:w-auto text-center"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs border border-rose-200 transition-colors shadow-editorial-sm w-full sm:w-auto text-center"
           >
             <Trash2 className="w-4 h-4 text-rose-600" />
             <span>Kosongkan Semua Data Rencana</span>
