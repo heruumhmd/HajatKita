@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useId, useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 import { calculateEducationFund } from "@/lib/calculators";
@@ -15,6 +15,10 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
   const [eduCurrentAge, setEduCurrentAge] = useState("0");
   const [eduInflationRate, setEduInflationRate] = useState("10");
   const [eduPresentCost, setEduPresentCost] = useState("35000000");
+  const stageId = useId();
+  const ageId = useId();
+  const inflationId = useId();
+  const costId = useId();
 
   const eduCalculations = useMemo(() => {
     const rawAge = parseInt(eduCurrentAge, 10);
@@ -40,6 +44,7 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
     });
 
     return {
+      presentCost,
       yearsRemaining,
       stagePassed,
       futureCost,
@@ -53,10 +58,11 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-6 space-y-4">
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={stageId} className="block text-xs font-bold text-slate-700 mb-1">
             Jenjang Pendidikan yang Dituju
           </label>
           <select
+            id={stageId}
             value={eduTargetStage}
             onChange={(e) => setEduTargetStage(e.target.value as "PERSALINAN" | "SD" | "SMP" | "SMA" | "KULIAH")}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-pastel-500 outline-none bg-white"
@@ -71,10 +77,11 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor={ageId} className="block text-xs font-bold text-slate-700 mb-1">
               Usia Anak Saat Ini (Tahun)
             </label>
             <input
+              id={ageId}
               type="number"
               min="0"
               value={eduCurrentAge}
@@ -84,10 +91,11 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor={inflationId} className="block text-xs font-bold text-slate-700 mb-1">
               Asumsi Inflasi Biaya (%/thn)
             </label>
             <input
+              id={inflationId}
               type="number"
               min="0"
               max="50"
@@ -110,17 +118,19 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
         ) : null}
 
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={costId} className="block text-xs font-bold text-slate-700 mb-1">
             Estimasi Biaya Jenjang Tersebut Saat Ini (Rp)
           </label>
           <input
+            id={costId}
             type="number"
+            min="0"
             value={eduPresentCost}
             onChange={(e) => setEduPresentCost(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"
           />
           <span className="text-[11px] text-slate-500 font-medium">
-            = {formatRupiah(parseFloat(eduPresentCost) || 0)}
+            = {formatRupiah(eduCalculations.presentCost)}
           </span>
         </div>
       </div>
@@ -139,7 +149,7 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
           <div className="flex justify-between py-1.5">
             <span className="text-slate-600">Biaya Standar Hari Ini:</span>
             <span className="font-bold font-mono text-slate-900">
-              {formatRupiah(parseFloat(eduPresentCost) || 0)}
+              {formatRupiah(eduCalculations.presentCost)}
             </span>
           </div>
           <div className="flex justify-between py-1.5 bg-rose-50/80 p-2.5 rounded-xl">

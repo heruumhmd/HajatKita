@@ -177,18 +177,25 @@ function AccountPageContent() {
     syncFormFromWedding();
   }, [wedding.id, wedding.version, syncFormFromWedding]);
 
+  const inviteCode = (wedding.inviteCode || "").trim();
+  const hasInviteCode = inviteCode.length > 0;
+  const persistedSlug = (wedding.slug || "").trim();
+  const draftSlug = slug.trim();
+  const hasUnsavedSlug = Boolean(draftSlug && draftSlug !== persistedSlug);
+
   const getOrigin = () => {
     return typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   };
 
   const getJoinUrl = () => {
-    return `${getOrigin()}/account?join=${wedding.inviteCode}`;
+    return `${getOrigin()}/account?join=${inviteCode}`;
   };
 
   const copyCode = () => {
+    if (!hasInviteCode) return;
     void syncNow();
     if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(wedding.inviteCode);
+      void navigator.clipboard.writeText(inviteCode);
       setCopiedCode(true);
       showToastSuccess("Kode pasangan berhasil disalin.");
       window.setTimeout(() => setCopiedCode(false), 2000);
@@ -196,6 +203,7 @@ function AccountPageContent() {
   };
 
   const copyLink = () => {
+    if (!hasInviteCode) return;
     void syncNow();
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       void navigator.clipboard.writeText(getJoinUrl());
@@ -206,12 +214,13 @@ function AccountPageContent() {
   };
 
   const shareWhatsApp = () => {
+    if (!hasInviteCode) return;
     void syncNow();
     showToastInfo("Membuka WhatsApp untuk berbagi tautan...");
     const message = encodeURIComponent(
-      `Halo! Yuk gabung ke Wedding Workspace "Hajat Kita" untuk merencanakan pernikahan kita bersama.\n\nKlik tautan ini untuk langsung terhubung:\n${getJoinUrl()}\n\natau gunakan Kode Pasangan: *${wedding.inviteCode}* di menu Akun & Pasangan.`
+      `Halo! Yuk gabung ke Wedding Workspace "Hajat Kita" untuk merencanakan pernikahan kita bersama.\n\nKlik tautan ini untuk langsung terhubung:\n${getJoinUrl()}\n\natau gunakan Kode Pasangan: *${inviteCode}* di menu Akun & Pasangan.`
     );
-    window.open(`https://wa.me/?text=${message}`, "_blank");
+    window.open(`https://wa.me/?text=${message}`, "_blank", "noopener,noreferrer");
   };
 
   const handleRotateInviteCode = async () => {
@@ -753,17 +762,23 @@ function AccountPageContent() {
               <p className="text-[11px] font-semibold text-[#57534E] uppercase tracking-wider">
                 Pratinjau Tautan Publik Anda
               </p>
-              {slug.trim() ? (
+              {hasUnsavedSlug ? (
+                <p className="text-xs text-[#855F22] bg-[#FBF5E8] border border-[#E8CF9A] rounded-lg px-3 py-2 leading-relaxed">
+                  Slug baru <strong className="font-mono">{draftSlug}</strong> belum disimpan — klik{" "}
+                  <strong>Simpan Profil Pernikahan</strong> agar tautan aktif.
+                </p>
+              ) : null}
+              {persistedSlug ? (
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
                     <span className="text-[#57534E] min-w-0 break-all">
-                      Undangan:{" "}
+                      {hasUnsavedSlug ? "Tautan aktif saat ini: " : "Undangan: "}
                       <strong className="font-mono text-[#8C3B2B]">
-                        /invitation/{slug.trim()}
+                        /invitation/{persistedSlug}
                       </strong>
                     </span>
                     <a
-                      href={`/invitation/${slug.trim()}`}
+                      href={`/invitation/${persistedSlug}`}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex min-h-[36px] items-center gap-1 text-[#8C3B2B] font-semibold hover:underline shrink-0"
@@ -776,11 +791,11 @@ function AccountPageContent() {
                     <span className="text-[#57534E] min-w-0 break-all">
                       Registry Kado:{" "}
                       <strong className="font-mono text-[#855F22]">
-                        /registry/{slug.trim()}
+                        /registry/{persistedSlug}
                       </strong>
                     </span>
                     <a
-                      href={`/registry/${slug.trim()}`}
+                      href={`/registry/${persistedSlug}`}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex min-h-[36px] items-center gap-1 text-[#855F22] font-semibold hover:underline shrink-0"
@@ -790,11 +805,11 @@ function AccountPageContent() {
                     </a>
                   </div>
                 </>
-              ) : (
+              ) : !hasUnsavedSlug ? (
                 <p className="text-xs text-[#57534E] leading-relaxed">
                   Isi <strong>Slug Tautan Publik</strong> lalu simpan profil untuk mengaktifkan tautan undangan digital dan registry kado publik Anda.
                 </p>
-              )}
+              ) : null}
             </div>
 
             <div className="pt-1 flex justify-end">
@@ -915,8 +930,9 @@ function AccountPageContent() {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    disabled={!hasInviteCode}
                     onClick={copyCode}
-                    className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] bg-white rounded-xl border border-[#D5CBB8] transition-colors"
+                    className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] disabled:opacity-40 bg-white rounded-xl border border-[#D5CBB8] transition-colors"
                     title="Salin Kode Pasangan"
                     aria-label="Salin Kode Pasangan"
                   >
@@ -942,8 +958,9 @@ function AccountPageContent() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  disabled={!hasInviteCode}
                   onClick={copyLink}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] disabled:opacity-40 text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors"
                 >
                   {copiedLink ? (
                     <Check className="w-3.5 h-3.5 text-[#166534] shrink-0" aria-hidden="true" />
@@ -955,8 +972,9 @@ function AccountPageContent() {
 
                 <button
                   type="button"
+                  disabled={!hasInviteCode}
                   onClick={shareWhatsApp}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs transition-colors"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] disabled:opacity-40 text-white font-semibold text-xs transition-colors"
                 >
                   <Share2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">Kirim WA</span>

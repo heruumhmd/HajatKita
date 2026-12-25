@@ -249,7 +249,7 @@ export default function SeserahanPage() {
       </div>
 
       <div className="bg-white p-4 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setSelectedBox("ALL")}

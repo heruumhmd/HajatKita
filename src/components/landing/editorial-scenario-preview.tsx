@@ -84,7 +84,7 @@ export function EditorialScenarioPreview() {
       <div
         role="tablist"
         aria-label="Modul HajatKita"
-        className="mt-8 grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-b border-[#E6DFD3] pb-3"
+        className="mt-8 flex flex-wrap gap-2 border-b border-[#E6DFD3] pb-3"
       >
         {TABS.map((tab) => {
           const TabIcon = tab.icon;
@@ -103,7 +103,7 @@ export function EditorialScenarioPreview() {
               }`}
             >
               <TabIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{tab.label}</span>
+              <span>{tab.label}</span>
             </button>
           );
         })}

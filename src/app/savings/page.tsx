@@ -276,7 +276,12 @@ export default function SavingsPage() {
     const newEstimatedTotal = depositTargetGoal.currentAmount + amountNum;
     if (newEstimatedTotal >= depositTargetGoal.targetAmount) {
       try {
-        confetti({
+        const fire = confetti.create(undefined, {
+          resize: true,
+          useWorker: false,
+          disableForReducedMotion: true,
+        });
+        fire({
           particleCount: 80,
           spread: 80,
           origin: { y: 0.6 },
@@ -443,7 +448,7 @@ export default function SavingsPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 p-1 bg-[#F3EFE8] rounded-xl self-stretch sm:self-auto overflow-x-auto scrollbar-none max-w-full">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#F3EFE8] rounded-xl self-stretch sm:self-auto max-w-full">
               {(
                 [
                   { id: "KPR", label: "Rumah & KPR" },

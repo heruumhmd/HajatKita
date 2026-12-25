@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useId, useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 import { LifeSavingsCategory } from "@/types";
@@ -12,6 +12,8 @@ interface EmergencyFundCalculatorProps {
 export function EmergencyFundCalculator({ onSetGoal }: EmergencyFundCalculatorProps) {
   const [emgMonthlyExpense, setEmgMonthlyExpense] = useState("8500000");
   const [emgMultiplier, setEmgMultiplier] = useState("6");
+  const expenseId = useId();
+  const multiplierId = useId();
 
   const emgCalculations = useMemo(() => {
     const monthly = Math.max(0, parseFloat(emgMonthlyExpense) || 0);
@@ -28,25 +30,28 @@ export function EmergencyFundCalculator({ onSetGoal }: EmergencyFundCalculatorPr
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-6 space-y-4">
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={expenseId} className="block text-xs font-bold text-slate-700 mb-1">
             Pengeluaran Rutin Bulanan Keluarga (Rp)
           </label>
           <input
+            id={expenseId}
             type="number"
+            min="0"
             value={emgMonthlyExpense}
             onChange={(e) => setEmgMonthlyExpense(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"
           />
           <span className="text-[11px] text-slate-500 font-medium">
-            = {formatRupiah(parseFloat(emgMonthlyExpense) || 0)}
+            = {formatRupiah(emgCalculations.monthly)}
           </span>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={multiplierId} className="block text-xs font-bold text-slate-700 mb-1">
             Faktor Pengali Dana Darurat
           </label>
           <select
+            id={multiplierId}
             value={emgMultiplier}
             onChange={(e) => setEmgMultiplier(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-pastel-500 outline-none bg-white"

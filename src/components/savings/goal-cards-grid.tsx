@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import {
   Sparkles,
   Plus,
@@ -59,6 +59,7 @@ export function GoalCardsGrid({
   onOpenHistory,
   onLoadTemplate,
 }: GoalCardsGridProps) {
+  const searchId = useId();
   const filteredGoals = useMemo(() => {
     return lifeGoals.filter((g) => {
       const matchCategory = selectedCategory === "ALL" || g.category === selectedCategory;
@@ -74,9 +75,9 @@ export function GoalCardsGrid({
   return (
     <div className="space-y-5">
       {/* Filter Pills Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-editorial-sm">
-        {/* Category horizontal scrolling buttons */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-editorial-sm">
+        {/* Category pills wrap cleanly across tablet & desktop */}
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setSelectedCategory("ALL")}
@@ -119,7 +120,11 @@ export function GoalCardsGrid({
 
         {/* Search Input */}
         <div className="relative min-w-[200px] shrink-0">
+          <label htmlFor={searchId} className="sr-only">
+            Cari impian
+          </label>
           <input
+            id={searchId}
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

@@ -39,10 +39,7 @@ export default function BudgetPage() {
 
   const totalAllocated = budgetCategories.reduce((acc, curr) => acc + curr.allocated, 0);
   const totalSpent = budgetCategories.reduce((acc, curr) => acc + curr.spent, 0);
-  const remainingBudget = budgetCategories.reduce(
-    (acc, curr) => acc + Math.max(0, curr.allocated - curr.spent),
-    0
-  );
+  const netRemainingBudget = totalAllocated - totalSpent;
 
   const handleOpenAdd = () => {
     if (!requireAuth()) return;
@@ -263,7 +260,7 @@ export default function BudgetPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E6DFD3]">
                   {budgetCategories.map((cat) => {
-                    const sisa = Math.max(0, cat.allocated - cat.spent);
+                    const diff = cat.allocated - cat.spent;
                     return (
                       <tr key={cat.id} className="hover:bg-[#FAF8F5] transition-colors">
                         <td className="py-3.5 px-3 font-semibold text-[#1C1917]">{cat.name}</td>
@@ -276,8 +273,14 @@ export default function BudgetPage() {
                         <td className="py-3.5 px-3 font-mono tabular-nums text-[#166534] font-semibold">
                           {formatRupiah(cat.spent)}
                         </td>
-                        <td className="py-3.5 px-3 font-mono tabular-nums text-[#92400E] font-semibold">
-                          {formatRupiah(sisa)}
+                        <td
+                          className={`py-3.5 px-3 font-mono tabular-nums font-semibold ${
+                            diff < 0 ? "text-[#991B1B]" : "text-[#92400E]"
+                          }`}
+                        >
+                          {diff < 0
+                            ? `Overbudget +${formatRupiah(Math.abs(diff))}`
+                            : formatRupiah(diff)}
                         </td>
                         <td className="py-3.5 px-3 text-center">
                           <span
@@ -324,8 +327,14 @@ export default function BudgetPage() {
                     <td className="py-3 px-3 font-mono tabular-nums text-[#166534]">
                       {formatRupiah(totalSpent)}
                     </td>
-                    <td className="py-3 px-3 font-mono tabular-nums text-[#92400E]">
-                      {formatRupiah(remainingBudget)}
+                    <td
+                      className={`py-3 px-3 font-mono tabular-nums ${
+                        netRemainingBudget < 0 ? "text-[#991B1B]" : "text-[#92400E]"
+                      }`}
+                    >
+                      {netRemainingBudget < 0
+                        ? `Overbudget +${formatRupiah(Math.abs(netRemainingBudget))}`
+                        : formatRupiah(netRemainingBudget)}
                     </td>
                     <td colSpan={2} />
                   </tr>
@@ -337,7 +346,7 @@ export default function BudgetPage() {
             <div className="lg:hidden space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {budgetCategories.map((cat) => {
-                  const sisa = Math.max(0, cat.allocated - cat.spent);
+                  const diff = cat.allocated - cat.spent;
                   const percentSpent =
                     cat.allocated > 0
                       ? Math.min(100, Math.round((cat.spent / cat.allocated) * 100))
@@ -377,7 +386,15 @@ export default function BudgetPage() {
                         </div>
                         <div className="flex justify-between text-[11px] text-[#57534E] tabular-nums">
                           <span>Realisasi {percentSpent}%</span>
-                          <span className="font-mono">Sisa {formatRupiah(sisa)}</span>
+                          <span
+                            className={`font-mono ${
+                              diff < 0 ? "text-[#991B1B] font-semibold" : ""
+                            }`}
+                          >
+                            {diff < 0
+                              ? `Overbudget +${formatRupiah(Math.abs(diff))}`
+                              : `Sisa ${formatRupiah(diff)}`}
+                          </span>
                         </div>
                       </div>
 
@@ -428,9 +445,17 @@ export default function BudgetPage() {
                   <span>Total Dibayar</span>
                   <span className="font-mono tabular-nums">{formatRupiah(totalSpent)}</span>
                 </div>
-                <div className="flex justify-between gap-2 text-[#92400E] font-bold border-t border-[#D5CBB8] pt-2">
-                  <span>Total Sisa Tagihan</span>
-                  <span className="font-mono tabular-nums">{formatRupiah(remainingBudget)}</span>
+                <div
+                  className={`flex justify-between gap-2 font-bold border-t border-[#D5CBB8] pt-2 ${
+                    netRemainingBudget < 0 ? "text-[#991B1B]" : "text-[#92400E]"
+                  }`}
+                >
+                  <span>{netRemainingBudget < 0 ? "Overbudget" : "Total Sisa Tagihan"}</span>
+                  <span className="font-mono tabular-nums">
+                    {netRemainingBudget < 0
+                      ? `+${formatRupiah(Math.abs(netRemainingBudget))}`
+                      : formatRupiah(netRemainingBudget)}
+                  </span>
                 </div>
               </div>
             </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useId, useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 import { calculateKpr } from "@/lib/calculators";
@@ -16,6 +16,11 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
   const [kprTenor, setKprTenor] = useState("15");
   const [kprInterestRate, setKprInterestRate] = useState("7.25");
   const [kprJointIncome, setKprJointIncome] = useState("18000000");
+  const priceId = useId();
+  const dpId = useId();
+  const tenorId = useId();
+  const rateId = useId();
+  const incomeId = useId();
 
   const kprCalculations = useMemo(() => {
     const rawPrice = parseFloat(kprHomePrice);
@@ -57,37 +62,43 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-6 space-y-4">
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={priceId} className="block text-xs font-bold text-slate-700 mb-1">
             Estimasi Harga Properti Rumah (Rp)
           </label>
           <input
+            id={priceId}
             type="number"
+            min="0"
             value={kprHomePrice}
             onChange={(e) => setKprHomePrice(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"
           />
           <span className="text-[11px] text-slate-500 font-medium">
-            = {formatRupiah(parseFloat(kprHomePrice) || 0)}
+            = {formatRupiah(kprCalculations.price)}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor={dpId} className="block text-xs font-bold text-slate-700 mb-1">
               Target Uang Muka (DP %)
             </label>
             <input
+              id={dpId}
               type="number"
+              min="0"
+              max="100"
               value={kprDpPercent}
               onChange={(e) => setKprDpPercent(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor={tenorId} className="block text-xs font-bold text-slate-700 mb-1">
               Tenor Pinjaman (Tahun)
             </label>
             <select
+              id={tenorId}
               value={kprTenor}
               onChange={(e) => setKprTenor(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-pastel-500 outline-none bg-white"
@@ -103,10 +114,11 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor={rateId} className="block text-xs font-bold text-slate-700 mb-1">
               Suku Bunga / Margin (%/tahun)
             </label>
             <input
+              id={rateId}
               type="number"
               min="0"
               max="100"
@@ -117,11 +129,13 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor={incomeId} className="block text-xs font-bold text-slate-700 mb-1">
               Total Gaji Berdua (Joint Income)
             </label>
             <input
+              id={incomeId}
               type="number"
+              min="0"
               value={kprJointIncome}
               onChange={(e) => setKprJointIncome(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"

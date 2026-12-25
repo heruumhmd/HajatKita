@@ -130,6 +130,12 @@ export default function VendorsPage() {
           const paidSum = existingStages
             .filter((s) => s.isPaid)
             .reduce((sum, s) => sum + (Number.isFinite(s.amount) ? s.amount : 0), 0);
+          if (paidSum > contractNum) {
+            showToastWarning(
+              `Nilai kontrak (${formatRupiah(contractNum)}) lebih kecil dari total termin yang sudah dibayar (${formatRupiah(paidSum)}). Batalkan tanda lunas termin terlebih dahulu jika ingin menurunkan kontrak.`
+            );
+            return;
+          }
           const unpaidIndices = existingStages
             .map((s, idx) => (!s.isPaid ? idx : -1))
             .filter((idx) => idx >= 0);

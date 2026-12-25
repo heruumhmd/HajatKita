@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useId, useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 import { LifeSavingsCategory } from "@/types";
@@ -12,9 +12,12 @@ interface HajjCalculatorProps {
 export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
   const [hajjType, setHajjType] = useState<"HAJI_REGULER" | "HAJI_PLUS" | "UMROH_DUO">("HAJI_REGULER");
   const [hajjPersons, setHajjPersons] = useState("2");
+  const typeId = useId();
+  const personsId = useId();
 
   const hajjCalculations = useMemo(() => {
-    const persons = Math.max(1, parseInt(hajjPersons, 10) || 2);
+    const rawPersons = parseInt(hajjPersons, 10);
+    const persons = Number.isFinite(rawPersons) ? Math.max(1, rawPersons) : 1;
     let porsiPerPerson = 25000000;
     let totalEstPelunasanPerPerson = 55000000;
 
@@ -41,10 +44,11 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-6 space-y-4">
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={typeId} className="block text-xs font-bold text-slate-700 mb-1">
             Jenis Ibadah ke Tanah Suci
           </label>
           <select
+            id={typeId}
             value={hajjType}
             onChange={(e) => setHajjType(e.target.value as "HAJI_REGULER" | "HAJI_PLUS" | "UMROH_DUO")}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-pastel-500 outline-none bg-white"
@@ -56,11 +60,13 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={personsId} className="block text-xs font-bold text-slate-700 mb-1">
             Jumlah Jamaah (Orang)
           </label>
           <input
+            id={personsId}
             type="number"
+            min="1"
             value={hajjPersons}
             onChange={(e) => setHajjPersons(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"

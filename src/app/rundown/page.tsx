@@ -106,13 +106,13 @@ export default function RundownPage() {
       addRundown({
         startTime: formattedStart,
         endTime: formattedEnd,
-        activity,
-        picName: picName || "Panitia Acara",
-        picPhone: picPhone || "-",
-        location: location || "Venue Utama",
+        activity: cleanActivity,
+        picName: picName.trim() || "Panitia Acara",
+        picPhone: picPhone.trim() || "-",
+        location: location.trim() || "Venue Utama",
         phase,
       });
-      showToastSuccess(`Agenda "${activity}" berhasil ditambahkan.`);
+      showToastSuccess(`Agenda "${cleanActivity}" berhasil ditambahkan.`);
     }
 
     setIsModalOpen(false);

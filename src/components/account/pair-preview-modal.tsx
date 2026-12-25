@@ -101,6 +101,11 @@ function WorkspaceSummaryCard({
               {m.label}: <span className="font-mono font-bold text-[#1C1917]">{summary.breakdown[m.key]}</span>
             </span>
           ))}
+          {nonZeroModules.length > 6 ? (
+            <span className="rounded-lg bg-[#F3EFE8] border border-[#E6DFD3] px-2 py-0.5 text-[11px] font-medium text-[#57534E]">
+              +{nonZeroModules.length - 6} lainnya
+            </span>
+          ) : null}
         </div>
       ) : (
         <p className="text-[11px] italic text-[#78716C]">Belum ada item modul yang terisi.</p>

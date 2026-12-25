@@ -15,6 +15,9 @@ const EDITORIAL_DONUT_PALETTE = [
   "#57534E",
 ];
 
+const formatDefaultContributorLabel = (src: string) =>
+  src.startsWith("Tabungan ") ? src : `Tabungan ${src}`;
+
 export function SavingDonutCard() {
   const {
     wedding,
@@ -77,9 +80,9 @@ export function SavingDonutCard() {
     if (!item) return;
     setEditingId(item.id || idOrIdx);
     setDepositAmount(item.amount.toString());
-    const defaultLabelMatch = /^Tabungan (Calon Suami|Calon Istri|Bantuan Keluarga|Tabungan Bersama)$/.test(
-      item.label
-    );
+    const defaultLabelMatch =
+      item.label === "Tabungan Bersama" ||
+      /^Tabungan (Calon Suami|Calon Istri|Bantuan Keluarga)$/.test(item.label);
     setCustomLabel(defaultLabelMatch ? "" : item.label);
     if (item.label.includes("Calon Istri") || item.label.includes("Istri")) {
       setContributor("Calon Istri");
@@ -104,7 +107,7 @@ export function SavingDonutCard() {
     }
 
     isSubmittingRef.current = true;
-    const label = customLabel.trim() || `Tabungan ${contributor}`;
+    const label = customLabel.trim() || formatDefaultContributorLabel(contributor);
 
     if (editingId !== null) {
       const existing = savingContributions.find((c, i) =>
@@ -127,7 +130,12 @@ export function SavingDonutCard() {
 
       void import("canvas-confetti")
         .then((confettiModule) => {
-          confettiModule.default({
+          const fire = confettiModule.default.create(undefined, {
+            resize: true,
+            useWorker: false,
+            disableForReducedMotion: true,
+          });
+          fire({
             particleCount: 45,
             spread: 60,
             origin: { y: 0.7 },
@@ -346,7 +354,7 @@ export function SavingDonutCard() {
               type="text"
               value={customLabel}
               onChange={(e) => setCustomLabel(e.target.value)}
-              placeholder={`Contoh: Tabungan ${contributor}`}
+              placeholder={`Contoh: ${formatDefaultContributorLabel(contributor)}`}
               className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#8C3B2B] focus:outline-none"
             />
           </div>

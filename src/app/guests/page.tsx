@@ -616,7 +616,6 @@ function GuestsContent() {
                   min="0"
                   value={field.value}
                   onChange={(e) => {
-                    if (!requireAuth()) return;
                     field.onChange(Math.max(0, parseInt(e.target.value, 10) || 0));
                   }}
                   className="w-full min-h-[44px] text-base font-bold font-mono tabular-nums bg-white border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
@@ -651,7 +650,6 @@ function GuestsContent() {
                     min="0"
                     value={familyQuota.venueCapacity}
                     onChange={(e) => {
-                      if (!requireAuth()) return;
                       updateFamilyQuota(
                         { venueCapacity: Math.max(0, parseInt(e.target.value, 10) || 0) },
                         { silent: true }
@@ -674,7 +672,6 @@ function GuestsContent() {
                     min="0"
                     value={costPerPax}
                     onChange={(e) => {
-                      if (!requireAuth()) return;
                       updateFamilyQuota(
                         { costPerPax: Math.max(0, parseInt(e.target.value, 10) || 0) },
                         { silent: true }
