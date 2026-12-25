@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSql, type DbRow } from "@/db";
 import { findWeddingForEmail } from "@/db/find-wedding";
 import { officialAdminSteps } from "@/lib/default-templates";
+import { resetSchema } from "@/lib/validation";
 import { resolveActor } from "@/server/auth/resolve-actor";
 import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
 import { buildWeddingDto } from "@/server/wedding/couple-mapper";
@@ -27,6 +28,16 @@ export async function POST(req: NextRequest) {
     if (!db) {
       return NextResponse.json({ success: false, message: "Database not configured" }, { status: 503 });
     }
+
+    const rawBody = await req.json().catch(() => ({}));
+    const parsed = resetSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: parsed.error.issues.map((i) => i.message).join(", ") || "Payload reset tidak valid" },
+        { status: 400 }
+      );
+    }
+    const { baseVersion } = parsed.data;
 
     const existing = await findWeddingForEmail(actor.email);
     if (!existing) {
@@ -95,18 +106,61 @@ export async function POST(req: NextRequest) {
       deletedItemIds: [],
     };
 
-    const updatedRows = await db`
-      UPDATE weddings SET
-        target_budget = 0,
-        current_savings = 0,
-        plan_data = ${JSON.stringify(cleanPlanData)},
-        version = version + 1,
-        updated_at = NOW()
-      WHERE id = ${existing.id}::uuid
-      RETURNING *
-    `;
+    const updatedRows =
+      typeof baseVersion === "number"
+        ? await db`
+            UPDATE weddings SET
+              target_budget = 0,
+              current_savings = 0,
+              plan_data = ${JSON.stringify(cleanPlanData)},
+              version = version + 1,
+              updated_at = NOW()
+            WHERE id = ${existing.id}::uuid
+              AND version = ${baseVersion}
+              AND (
+                LOWER(primary_user_email) = ${actor.email}
+                OR (
+                  is_partner_connected = TRUE
+                  AND (
+                    LOWER(partner_user_email) = ${actor.email}
+                    OR LOWER(partner_email) = ${actor.email}
+                  )
+                )
+              )
+            RETURNING *
+          `
+        : await db`
+            UPDATE weddings SET
+              target_budget = 0,
+              current_savings = 0,
+              plan_data = ${JSON.stringify(cleanPlanData)},
+              version = version + 1,
+              updated_at = NOW()
+            WHERE id = ${existing.id}::uuid
+              AND (
+                LOWER(primary_user_email) = ${actor.email}
+                OR (
+                  is_partner_connected = TRUE
+                  AND (
+                    LOWER(partner_user_email) = ${actor.email}
+                    OR LOWER(partner_email) = ${actor.email}
+                  )
+                )
+              )
+            RETURNING *
+          `;
 
     const updatedRow = updatedRows[0];
+    if (!updatedRow) {
+      return NextResponse.json(
+        {
+          success: false,
+          conflict: true,
+          message: "Konflik versi atau akses berubah saat mereset data. Silakan muat ulang halaman.",
+        },
+        { status: 409 }
+      );
+    }
     const weddingDto = buildWeddingDto(
       updatedRow,
       actor.email,

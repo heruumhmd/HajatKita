@@ -20,6 +20,28 @@ export interface PairServiceResult {
   workspaceToken?: string;
 }
 
+function getPgErrorInfo(err: unknown): { code: string; constraint: string; message: string } {
+  if (typeof err !== "object" || err === null) {
+    return { code: "", constraint: "", message: "" };
+  }
+  const e = err as { code?: unknown; constraint?: unknown; message?: unknown };
+  return {
+    code: String(e.code || ""),
+    constraint: String(e.constraint || ""),
+    message: String(e.message || ""),
+  };
+}
+
+function isInviteCodeUniqueViolation(err: unknown): boolean {
+  const { code, constraint, message } = getPgErrorInfo(err);
+  return code === "23505" && (constraint.includes("invite_code") || message.includes("invite_code"));
+}
+
+function isSlugUniqueViolation(err: unknown): boolean {
+  const { code, constraint, message } = getPgErrorInfo(err);
+  return code === "23505" && (constraint.includes("slug") || message.includes("slug"));
+}
+
 function parsePlanJson(raw: unknown): PlanData {
   if (!raw || typeof raw !== "string") return {};
   try {
@@ -448,155 +470,242 @@ export async function executePartnerPair(
   const planJson = JSON.stringify(finalPlanWithLog);
 
   let activeWeddingId = String(ctx.targetWedding.id);
-  if (ctx.scenario === "RECONNECT" && ctx.historicalWedding) {
-    activeWeddingId = String(ctx.historicalWedding.id);
-    const safePrimary = String(
-      ctx.historicalWedding.primary_user_email || ctx.coupleRecord?.user1_email || ctx.targetOwnerEmail
-    )
-      .toLowerCase()
-      .trim();
-    const safePartner =
-      safePrimary === cleanUserEmail ? ctx.targetOwnerEmail : cleanUserEmail;
-    const partnerRow = safePartner === cleanUserEmail ? joinerRow : ctx.targetOwnerRow;
+  let updatedRow: DbRow | null = null;
 
-    await db.transaction((txn) => [
-      shouldClearJoinerSlug
-        ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
-        : txn`SELECT 1`,
-      ctx.coupleRecord
-        ? txn`
-            UPDATE couple_history
-            SET status = 'ACTIVE', unpaired_at = NULL, updated_at = NOW()
-            WHERE id = ${ctx.coupleRecord.id}::uuid
-          `
-        : txn`SELECT 1`,
-      txn`
-        UPDATE weddings SET
-          title = ${s.title},
-          groom_name = ${s.groomName},
-          bride_name = ${s.brideName},
-          wedding_date = ${s.weddingDate || null},
-          city = ${s.city || null},
-          target_budget = ${s.targetBudget},
-          current_savings = ${s.currentSavings},
-          slug = ${s.slug || null},
-          venue_name = ${s.venueName || null},
-          venue_address = ${s.venueAddress || null},
-          mahar_details = ${s.maharDetails || null},
-          wali_nikah = ${s.waliNikah || null},
-          penghulu = ${s.penghulu || null},
-          saksi_nikah = ${s.saksiNikah || null},
-          is_partner_connected = TRUE,
-          primary_user_email = ${safePrimary || null},
-          partner_name = ${String(partnerRow?.name || joinerDisplayName)},
-          partner_email = ${safePartner},
-          partner_user_email = ${safePartner},
-          partner_role = ${String(partnerRow?.role || effectiveUser2Role)},
-          partner_avatar_card_id = ${String(partnerRow?.avatar_card_id || effectiveUser2Avatar)},
-          plan_data = ${planJson},
-          version = version + 1,
-          updated_at = NOW()
-        WHERE id = ${activeWeddingId}::uuid
-      `,
-    ]);
-  } else if (ctx.scenario === "NEW_PARTNER_ISOLATED") {
-    const newWeddingId = crypto.randomUUID();
-    const newInviteCode = generateSecureInviteCode();
-    await db.transaction((txn) => [
-      shouldClearJoinerSlug
-        ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
-        : txn`SELECT 1`,
-      txn`
-        INSERT INTO weddings (
-          id, title, invite_code, groom_name, bride_name, wedding_date, city,
-          target_budget, current_savings, slug, venue_name, venue_address,
-          mahar_details, wali_nikah, penghulu, saksi_nikah,
-          is_partner_connected, primary_user_email,
-          partner_name, partner_email, partner_user_email, partner_role, partner_avatar_card_id,
-          plan_data, version, updated_at
-        ) VALUES (
-          ${newWeddingId}::uuid,
-          ${s.title},
-          ${newInviteCode},
-          ${s.groomName},
-          ${s.brideName},
-          ${s.weddingDate || null},
-          ${s.city || null},
-          ${s.targetBudget},
-          ${s.currentSavings},
-          ${s.slug || null},
-          ${s.venueName || null},
-          ${s.venueAddress || null},
-          ${s.maharDetails || null},
-          ${s.waliNikah || null},
-          ${s.penghulu || null},
-          ${s.saksiNikah || null},
-          TRUE,
-          ${ctx.targetOwnerEmail || null},
-          ${joinerDisplayName},
-          ${cleanUserEmail},
-          ${cleanUserEmail},
-          ${effectiveUser2Role},
-          ${effectiveUser2Avatar},
-          ${planJson},
-          0,
-          NOW()
-        )
-      `,
-      txn`
-        INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
-        VALUES (${ctx.targetOwnerEmail}, ${cleanUserEmail}, ${newWeddingId}::uuid, 'ACTIVE', NOW())
-      `,
-    ]);
-    activeWeddingId = newWeddingId;
-  } else {
-    await db.transaction((txn) => [
-      shouldClearJoinerSlug
-        ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
-        : txn`SELECT 1`,
-      txn`
-        UPDATE couple_history
-        SET status = 'UNPAIRED', unpaired_at = NOW(), updated_at = NOW()
-        WHERE wedding_id = ${activeWeddingId}::uuid AND status = 'ACTIVE'
-      `,
-      txn`
-        INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
-        VALUES (${ctx.targetOwnerEmail}, ${cleanUserEmail}, ${activeWeddingId}::uuid, 'ACTIVE', NOW())
-      `,
-      txn`
-        UPDATE weddings SET
-          title = ${s.title},
-          groom_name = ${s.groomName},
-          bride_name = ${s.brideName},
-          wedding_date = ${s.weddingDate || null},
-          city = ${s.city || null},
-          target_budget = ${s.targetBudget},
-          current_savings = ${s.currentSavings},
-          slug = ${s.slug || null},
-          venue_name = ${s.venueName || null},
-          venue_address = ${s.venueAddress || null},
-          mahar_details = ${s.maharDetails || null},
-          wali_nikah = ${s.waliNikah || null},
-          penghulu = ${s.penghulu || null},
-          saksi_nikah = ${s.saksiNikah || null},
-          is_partner_connected = TRUE,
-          partner_name = ${joinerDisplayName},
-          partner_email = ${cleanUserEmail},
-          partner_user_email = ${cleanUserEmail},
-          partner_role = ${effectiveUser2Role},
-          partner_avatar_card_id = ${effectiveUser2Avatar},
-          primary_user_email = COALESCE(primary_user_email, ${ctx.targetOwnerEmail || null}),
-          plan_data = ${planJson},
-          version = version + 1,
-          updated_at = NOW()
-        WHERE id = ${activeWeddingId}::uuid
-      `,
-    ]);
+  try {
+    if (ctx.scenario === "RECONNECT" && ctx.historicalWedding) {
+      activeWeddingId = String(ctx.historicalWedding.id);
+      const safePrimary = String(
+        ctx.historicalWedding.primary_user_email || ctx.coupleRecord?.user1_email || ctx.targetOwnerEmail
+      )
+        .toLowerCase()
+        .trim();
+      const safePartner =
+        safePrimary === cleanUserEmail ? ctx.targetOwnerEmail : cleanUserEmail;
+      const partnerRow = safePartner === cleanUserEmail ? joinerRow : ctx.targetOwnerRow;
+
+      const txnResults = await db.transaction((txn) => [
+        shouldClearJoinerSlug
+          ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
+          : txn`SELECT 1`,
+        ctx.coupleRecord
+          ? txn`
+              UPDATE couple_history
+              SET status = 'ACTIVE', unpaired_at = NULL, updated_at = NOW()
+              WHERE id = ${ctx.coupleRecord.id}::uuid
+                AND status = 'UNPAIRED'
+                AND EXISTS (
+                  SELECT 1 FROM weddings WHERE id = ${activeWeddingId}::uuid AND is_partner_connected = FALSE
+                )
+              RETURNING id
+            `
+          : txn`SELECT 1`,
+        txn`
+          UPDATE weddings SET
+            title = ${s.title},
+            groom_name = ${s.groomName},
+            bride_name = ${s.brideName},
+            wedding_date = ${s.weddingDate || null},
+            city = ${s.city || null},
+            target_budget = ${s.targetBudget},
+            current_savings = ${s.currentSavings},
+            slug = ${s.slug || null},
+            venue_name = ${s.venueName || null},
+            venue_address = ${s.venueAddress || null},
+            mahar_details = ${s.maharDetails || null},
+            wali_nikah = ${s.waliNikah || null},
+            penghulu = ${s.penghulu || null},
+            saksi_nikah = ${s.saksiNikah || null},
+            is_partner_connected = TRUE,
+            primary_user_email = ${safePrimary || null},
+            partner_name = ${String(partnerRow?.name || joinerDisplayName)},
+            partner_email = ${safePartner},
+            partner_user_email = ${safePartner},
+            partner_role = ${String(partnerRow?.role || effectiveUser2Role)},
+            partner_avatar_card_id = ${String(partnerRow?.avatar_card_id || effectiveUser2Avatar)},
+            plan_data = ${planJson},
+            version = version + 1,
+            updated_at = NOW()
+          WHERE id = ${activeWeddingId}::uuid AND is_partner_connected = FALSE
+          RETURNING *
+        `,
+      ]);
+      updatedRow = txnResults[2]?.[0] || null;
+      if (!updatedRow) {
+        return {
+          status: 409,
+          body: {
+            success: false,
+            message: "Workspace ini baru saja terhubung dengan pasangan lain. Silakan muat ulang halaman.",
+          },
+        };
+      }
+    } else if (ctx.scenario === "NEW_PARTNER_ISOLATED") {
+      const newWeddingId = crypto.randomUUID();
+      let inserted = false;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const newInviteCode = generateSecureInviteCode();
+        try {
+          const txnResults = await db.transaction((txn) => [
+            shouldClearJoinerSlug
+              ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
+              : txn`SELECT 1`,
+            txn`
+              INSERT INTO weddings (
+                id, title, invite_code, groom_name, bride_name, wedding_date, city,
+                target_budget, current_savings, slug, venue_name, venue_address,
+                mahar_details, wali_nikah, penghulu, saksi_nikah,
+                is_partner_connected, primary_user_email,
+                partner_name, partner_email, partner_user_email, partner_role, partner_avatar_card_id,
+                plan_data, version, updated_at
+              ) VALUES (
+                ${newWeddingId}::uuid,
+                ${s.title},
+                ${newInviteCode},
+                ${s.groomName},
+                ${s.brideName},
+                ${s.weddingDate || null},
+                ${s.city || null},
+                ${s.targetBudget},
+                ${s.currentSavings},
+                ${s.slug || null},
+                ${s.venueName || null},
+                ${s.venueAddress || null},
+                ${s.maharDetails || null},
+                ${s.waliNikah || null},
+                ${s.penghulu || null},
+                ${s.saksiNikah || null},
+                TRUE,
+                ${ctx.targetOwnerEmail || null},
+                ${joinerDisplayName},
+                ${cleanUserEmail},
+                ${cleanUserEmail},
+                ${effectiveUser2Role},
+                ${effectiveUser2Avatar},
+                ${planJson},
+                0,
+                NOW()
+              )
+              RETURNING *
+            `,
+            txn`
+              INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
+              VALUES (${ctx.targetOwnerEmail}, ${cleanUserEmail}, ${newWeddingId}::uuid, 'ACTIVE', NOW())
+            `,
+          ]);
+          updatedRow = txnResults[1]?.[0] || null;
+          activeWeddingId = newWeddingId;
+          inserted = true;
+          break;
+        } catch (innerErr) {
+          if (isInviteCodeUniqueViolation(innerErr) && attempt < 2) {
+            continue;
+          }
+          throw innerErr;
+        }
+      }
+      if (!inserted) {
+        return {
+          status: 500,
+          body: { success: false, message: "Gagal membuat workspace pasangan baru." },
+        };
+      }
+    } else {
+      // FIRST_PAIR: atomically insert ACTIVE couple_history ONLY when wedding is unpaired and neither user has an active link
+      const txnResults = await db.transaction((txn) => [
+        shouldClearJoinerSlug
+          ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
+          : txn`SELECT 1`,
+        txn`
+          INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
+          SELECT ${ctx.targetOwnerEmail}, ${cleanUserEmail}, id, 'ACTIVE', NOW()
+          FROM weddings
+          WHERE id = ${activeWeddingId}::uuid
+            AND is_partner_connected = FALSE
+            AND NOT EXISTS (
+              SELECT 1 FROM couple_history ch
+              WHERE ch.status = 'ACTIVE'
+                AND (
+                  LOWER(ch.user1_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                  OR LOWER(ch.user2_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                )
+            )
+          RETURNING id
+        `,
+        txn`
+          UPDATE weddings SET
+            title = ${s.title},
+            groom_name = ${s.groomName},
+            bride_name = ${s.brideName},
+            wedding_date = ${s.weddingDate || null},
+            city = ${s.city || null},
+            target_budget = ${s.targetBudget},
+            current_savings = ${s.currentSavings},
+            slug = ${s.slug || null},
+            venue_name = ${s.venueName || null},
+            venue_address = ${s.venueAddress || null},
+            mahar_details = ${s.maharDetails || null},
+            wali_nikah = ${s.waliNikah || null},
+            penghulu = ${s.penghulu || null},
+            saksi_nikah = ${s.saksiNikah || null},
+            is_partner_connected = TRUE,
+            partner_name = ${joinerDisplayName},
+            partner_email = ${cleanUserEmail},
+            partner_user_email = ${cleanUserEmail},
+            partner_role = ${effectiveUser2Role},
+            partner_avatar_card_id = ${effectiveUser2Avatar},
+            primary_user_email = COALESCE(primary_user_email, ${ctx.targetOwnerEmail || null}),
+            plan_data = ${planJson},
+            version = version + 1,
+            updated_at = NOW()
+          WHERE id = ${activeWeddingId}::uuid AND is_partner_connected = FALSE
+          RETURNING *
+        `,
+      ]);
+      const insertedHistory = txnResults[1]?.[0];
+      updatedRow = txnResults[2]?.[0] || null;
+      if (!insertedHistory || !updatedRow) {
+        return {
+          status: 409,
+          body: {
+            success: false,
+            message: "Workspace atau akun ini baru saja terhubung dengan pasangan lain. Silakan muat ulang halaman.",
+          },
+        };
+      }
+    }
+  } catch (err) {
+    if (isSlugUniqueViolation(err)) {
+      return {
+        status: 409,
+        body: {
+          success: false,
+          code: "SLUG_TAKEN",
+          message: "Slug undangan sudah digunakan oleh pasangan lain. Silakan pilih slug lain.",
+        },
+      };
+    }
+    if (getPgErrorInfo(err).code === "23505") {
+      return {
+        status: 409,
+        body: {
+          success: false,
+          message: "Workspace atau akun ini baru saja terhubung dengan pasangan lain. Silakan muat ulang halaman.",
+        },
+      };
+    }
+    throw err;
   }
 
-  const updatedRows = await db`SELECT * FROM weddings WHERE id = ${activeWeddingId}::uuid LIMIT 1`;
-  const finalWedding = updatedRows[0];
-  const weddingDto = buildWeddingDto(finalWedding, cleanUserEmail, ctx.targetOwnerRow, joinerRow, true);
+  const finalWedding = updatedRow
+    ? updatedRow
+    : (await db`SELECT * FROM weddings WHERE id = ${activeWeddingId}::uuid LIMIT 1`)[0];
+  const finalPrimaryEmail = String(finalWedding.primary_user_email || "").toLowerCase().trim();
+  const dtoUser1Row =
+    finalPrimaryEmail === cleanUserEmail ? joinerRow : ctx.targetOwnerRow;
+  const dtoUser2Row =
+    finalPrimaryEmail === cleanUserEmail ? ctx.targetOwnerRow : joinerRow;
+  const weddingDto = buildWeddingDto(finalWedding, cleanUserEmail, dtoUser1Row, dtoUser2Row, true);
   const pairToken = createWorkspaceToken(cleanUserEmail, weddingDto.id, 30, tokenVersion);
 
   return {

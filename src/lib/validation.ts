@@ -85,6 +85,11 @@ export const unpairSchema = z.object({
   weddingId: uuidSchema.optional(),
 });
 
+export const resetSchema = z.object({
+  weddingId: uuidSchema.optional(),
+  baseVersion: z.number().int().min(0).optional(),
+});
+
 export const syncPayloadSchema = z
   .object({
     baseVersion: z.number().int().min(0).optional(),

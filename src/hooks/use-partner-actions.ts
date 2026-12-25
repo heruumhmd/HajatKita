@@ -62,6 +62,7 @@ interface UsePartnerActionsParams {
   syncedRevisionRef: React.MutableRefObject<number>;
   prevPartnerStateRef: React.MutableRefObject<PartnerSnapshotState | null>;
   flushBeforePair: () => Promise<boolean>;
+  cancelScheduledSave: () => void;
   applyRemoteState: (wedding: WeddingProject, planData: PlanData, user?: User | null) => void;
   resetLocalState: (keepUser?: boolean) => void;
   persistCacheDebounced: (email?: string | null) => void;
@@ -94,6 +95,7 @@ export function usePartnerActions({
   syncedRevisionRef,
   prevPartnerStateRef,
   flushBeforePair,
+  cancelScheduledSave,
   applyRemoteState,
   resetLocalState,
   persistCacheDebounced,
@@ -137,6 +139,7 @@ export function usePartnerActions({
         if (isLoggedIn && localRevisionRef.current !== syncedRevisionRef.current) {
           await flushBeforePair();
         }
+        cancelScheduledSave();
         const activeUser = currentUserRef.current;
         const res = await fetch("/api/partner/pair", {
           method: "POST",
@@ -190,6 +193,7 @@ export function usePartnerActions({
       lastEtagRef,
       prevPartnerStateRef,
       flushBeforePair,
+      cancelScheduledSave,
       applyRemoteState,
       persistCacheDebounced,
       postBroadcast,
@@ -198,6 +202,7 @@ export function usePartnerActions({
 
   const unpairPartner = useCallback(async (): Promise<{ success: boolean; message: string }> => {
     try {
+      cancelScheduledSave();
       const res = await fetch("/api/partner/unpair", {
         method: "POST",
         credentials: "same-origin",
@@ -255,6 +260,7 @@ export function usePartnerActions({
     localRevisionRef,
     syncedRevisionRef,
     prevPartnerStateRef,
+    cancelScheduledSave,
     resetLocalState,
     applyRemoteState,
     snapshotToPlanData,
@@ -262,14 +268,14 @@ export function usePartnerActions({
     postBroadcast,
   ]);
 
-  const generateNewInviteCode = useCallback(async (): Promise<void> => {
-    if (!isLoggedIn) return;
+  const generateNewInviteCode = useCallback(async (): Promise<boolean> => {
+    if (!isLoggedIn) return false;
     try {
       const res = await fetch("/api/wedding/invite-code", {
         method: "POST",
         credentials: "same-origin",
       });
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const data = (await res.json()) as { success?: boolean; inviteCode?: string; version?: number };
       if (data.success && data.inviteCode) {
         lastEtagRef.current = null;
@@ -284,9 +290,12 @@ export function usePartnerActions({
         );
         syncedRevisionRef.current = localRevisionRef.current;
         postBroadcast("PARTNER_CHANGED", userEmail);
+        return true;
       }
+      return false;
     } catch (err) {
       logger.warn("generateNewInviteCode failed", err);
+      return false;
     }
   }, [
     isLoggedIn,

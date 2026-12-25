@@ -33,6 +33,7 @@ interface UsePlanningActionsParams {
   setAdminSteps: React.Dispatch<React.SetStateAction<AdminStep[]>>;
   trackDeletedId: (id: string) => void;
   markDirty: () => void;
+  onWeddingMutated?: (patch: Partial<WeddingProject>) => void;
   addActivity: AddActivityFn;
 }
 
@@ -46,6 +47,7 @@ export function usePlanningActions({
   setAdminSteps,
   trackDeletedId,
   markDirty,
+  onWeddingMutated,
   addActivity,
 }: UsePlanningActionsParams) {
   const updateWedding = useCallback(
@@ -55,6 +57,7 @@ export function usePlanningActions({
         const num = Number(sanitized.targetBudget);
         sanitized.targetBudget = Number.isFinite(num) && num >= 0 ? num : 0;
       }
+      onWeddingMutated?.(sanitized);
       setWedding((prev) => ({ ...prev, ...sanitized }));
       markDirty();
       addActivity(actorName, actorRole, "Memperbarui informasi pernikahan", {
@@ -62,7 +65,7 @@ export function usePlanningActions({
         module: "WEDDING",
       });
     },
-    [actorName, actorRole, setWedding, markDirty, addActivity]
+    [actorName, actorRole, setWedding, onWeddingMutated, markDirty, addActivity]
   );
 
   const addChecklist = useCallback(

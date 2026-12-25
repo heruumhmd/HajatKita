@@ -169,7 +169,7 @@ export function buildWeakEtag(
 export function toEpoch(value: unknown): number {
   if (!value) return 0;
   const ms = new Date(String(value)).getTime();
-  return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
+  return Number.isFinite(ms) ? Math.floor(ms) : 0;
 }
 
 export async function fetchCoupleRows(weddingRow: DbRow) {

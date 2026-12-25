@@ -91,7 +91,7 @@ export async function handlePublicGiftClaim(body: unknown): Promise<NextResponse
       timestamp: now,
       createdAt: new Date(now).toISOString(),
     });
-    planData.activityLogs = activityLogs.slice(0, 500);
+    planData.activityLogs = activityLogs.slice(0, 200);
 
     const updateResult = await db`
       UPDATE weddings SET

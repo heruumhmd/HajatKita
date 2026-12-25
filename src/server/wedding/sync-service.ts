@@ -177,6 +177,43 @@ export async function handleAuthenticatedSyncGet(
   return response;
 }
 
+async function computePostResponseEtag(
+  db: NonNullable<ReturnType<typeof getSql>>,
+  weddingRow: DbRow,
+  userEmail: string,
+  userRow: DbRow | null,
+  isConnected: boolean
+): Promise<string> {
+  const primary = weddingRow.primary_user_email
+    ? String(weddingRow.primary_user_email).toLowerCase().trim()
+    : "";
+  const partner = weddingRow.partner_user_email
+    ? String(weddingRow.partner_user_email).toLowerCase().trim()
+    : weddingRow.partner_email
+    ? String(weddingRow.partner_email).toLowerCase().trim()
+    : "";
+  const partnerEmailCandidate = isConnected
+    ? primary === userEmail
+      ? partner
+      : primary
+    : "";
+  let partnerUpdatedEpoch = 0;
+  if (partnerEmailCandidate && partnerEmailCandidate !== userEmail) {
+    const pRows = await db`
+      SELECT updated_at FROM users WHERE LOWER(email) = ${partnerEmailCandidate} LIMIT 1
+    `;
+    partnerUpdatedEpoch = toEpoch(pRows[0]?.updated_at);
+  }
+  return buildWeakEtag(
+    String(weddingRow.id || ""),
+    Number(weddingRow.version ?? 0),
+    String(weddingRow.invite_code || ""),
+    isConnected,
+    toEpoch(userRow?.updated_at),
+    partnerUpdatedEpoch
+  );
+}
+
 export async function handleAuthenticatedSyncPost(
   _req: NextRequest,
   actor: ResolvedActor,
@@ -242,7 +279,10 @@ export async function handleAuthenticatedSyncPost(
         THEN users.name
         ELSE COALESCE(NULLIF(EXCLUDED.name, ''), users.name)
       END,
-      nickname = COALESCE(NULLIF(EXCLUDED.nickname, ''), users.nickname),
+      nickname = CASE
+        WHEN ${isProfileExplicit} THEN COALESCE(NULLIF(EXCLUDED.nickname, ''), users.nickname)
+        ELSE COALESCE(NULLIF(users.nickname, ''), NULLIF(EXCLUDED.nickname, ''))
+      END,
       image = COALESCE(NULLIF(EXCLUDED.image, ''), users.image),
       avatar_card_id = CASE
         WHEN ${isProfileExplicit} THEN COALESCE(NULLIF(${userAvatar}, ''), users.avatar_card_id)
@@ -252,9 +292,18 @@ export async function handleAuthenticatedSyncPost(
         WHEN ${isProfileExplicit} THEN COALESCE(NULLIF(${userRole}, ''), users.role)
         ELSE COALESCE(users.role, ${userRole || "GROOM"})
       END,
-      phone = COALESCE(${userPhone}, users.phone),
-      bio = COALESCE(${userBio}, users.bio),
-      updated_at = NOW()
+      phone = CASE
+        WHEN ${isProfileExplicit} THEN COALESCE(${userPhone}, users.phone)
+        ELSE COALESCE(users.phone, ${userPhone})
+      END,
+      bio = CASE
+        WHEN ${isProfileExplicit} THEN COALESCE(${userBio}, users.bio)
+        ELSE COALESCE(users.bio, ${userBio})
+      END,
+      updated_at = CASE
+        WHEN ${isProfileExplicit} THEN NOW()
+        ELSE users.updated_at
+      END
     RETURNING *
   `;
   const persistedUserRow = upsertedUsers[0] || null;
@@ -297,6 +346,19 @@ export async function handleAuthenticatedSyncPost(
     const existingPlan = parsePlanJson(existingWedding.plan_data);
     const finalPlanData = mergePlanData(existingPlan, incomingPlanData);
     const planDataJson = JSON.stringify(finalPlanData);
+
+    const existingSavingsList = Array.isArray(existingPlan.savingContributions)
+      ? existingPlan.savingContributions
+      : [];
+    const mergedSavingsList = Array.isArray(finalPlanData.savingContributions)
+      ? finalPlanData.savingContributions
+      : [];
+    const authoritativeSavings =
+      mergedSavingsList.length > 0
+        ? mergedSavingsList.reduce((sum, item) => sum + Math.max(0, Number(item?.amount) || 0), 0)
+        : existingSavingsList.length > 0
+        ? 0
+        : mergeScalarNum(weddingInput.currentSavings, existingWedding.current_savings, explicitProfileSave);
 
     const inputGroom = typeof weddingInput.groomName === "string" ? weddingInput.groomName.trim() : "";
     const inputBride = typeof weddingInput.brideName === "string" ? weddingInput.brideName.trim() : "";
@@ -349,7 +411,7 @@ export async function handleAuthenticatedSyncPost(
         wedding_date = ${validWeddingDate},
         city = ${mergeScalarText(weddingInput.city, existingWedding.city, explicitProfileSave)},
         target_budget = ${mergeScalarNum(weddingInput.targetBudget, existingWedding.target_budget, explicitProfileSave)},
-        current_savings = ${mergeScalarNum(weddingInput.currentSavings, existingWedding.current_savings, explicitProfileSave)},
+        current_savings = ${authoritativeSavings},
         slug = ${resolvedSlug},
         venue_name = ${mergeScalarText(weddingInput.venueName, existingWedding.venue_name, explicitProfileSave)},
         venue_address = ${mergeScalarText(weddingInput.venueAddress, existingWedding.venue_address, explicitProfileSave)},
@@ -367,7 +429,18 @@ export async function handleAuthenticatedSyncPost(
         plan_data = ${planDataJson},
         version = version + 1,
         updated_at = NOW()
-      WHERE id = ${savedWeddingId}::uuid AND version = ${clientBaseVersion}
+      WHERE id = ${savedWeddingId}::uuid
+        AND version = ${clientBaseVersion}
+        AND (
+          LOWER(primary_user_email) = ${userEmail}
+          OR (
+            is_partner_connected = TRUE
+            AND (
+              LOWER(partner_user_email) = ${userEmail}
+              OR LOWER(partner_email) = ${userEmail}
+            )
+          )
+        )
       RETURNING *
     `;
     } catch (err) {
@@ -385,26 +458,90 @@ export async function handleAuthenticatedSyncPost(
     }
 
     if (!updateResult || updateResult.length === 0) {
-      // Return HTTP 409 Conflict with authoritative latest DB row so client reconciles safely
+      // Re-verify membership before returning any workspace state (prevents post-unpair TOCTOU leak!)
       const freshRows = await db`SELECT * FROM weddings WHERE id = ${savedWeddingId}::uuid LIMIT 1`;
-      const freshW = freshRows[0] || existingWedding;
-      const freshCouple = await fetchCoupleRows(freshW);
-      const latestWedding = buildWeddingDto(
-        freshW,
-        userEmail,
-        freshCouple.user1Row,
-        freshCouple.user2Row,
-        freshCouple.isConnected
-      );
+      const freshW = freshRows[0] || null;
+      if (freshW) {
+        const freshCouple = await fetchCoupleRows(freshW);
+        const freshPrimary = String(freshW.primary_user_email || "").toLowerCase().trim();
+        const freshPartner = String(freshW.partner_user_email || freshW.partner_email || "").toLowerCase().trim();
+        const stillAuthorized =
+          freshPrimary === userEmail ||
+          (freshCouple.isConnected &&
+            (freshCouple.user2Email === userEmail || freshPartner === userEmail));
+
+        if (stillAuthorized) {
+          const latestWedding = buildWeddingDto(
+            freshW,
+            userEmail,
+            freshCouple.user1Row,
+            freshCouple.user2Row,
+            freshCouple.isConnected
+          );
+          const conflictEtag = await computePostResponseEtag(
+            db,
+            freshW,
+            userEmail,
+            persistedUserRow,
+            freshCouple.isConnected
+          );
+          return NextResponse.json(
+            {
+              success: false,
+              conflict: true,
+              version: latestWedding.version,
+              wedding: latestWedding,
+              user: persistedUserDto,
+              planData: parsePlanJson(freshW.plan_data),
+              message: "Konflik versi: data telah diperbarui dari perangkat lain.",
+            },
+            {
+              status: 409,
+              headers: {
+                ETag: conflictEtag,
+                "Cache-Control": "private, no-cache",
+              },
+            }
+          );
+        }
+      }
+
+      // Actor is no longer authorized on savedWeddingId (unpaired concurrently) -> return ONLY actor's own solo workspace (or null)
+      const ownWedding = await findWeddingForEmail(userEmail);
+      if (ownWedding && String(ownWedding.id) !== savedWeddingId) {
+        const ownCouple = await fetchCoupleRows(ownWedding);
+        const ownDto = buildWeddingDto(
+          ownWedding,
+          userEmail,
+          ownCouple.user1Row,
+          ownCouple.user2Row,
+          ownCouple.isConnected
+        );
+        return NextResponse.json(
+          {
+            success: false,
+            conflict: true,
+            unpaired: true,
+            version: ownDto.version,
+            wedding: ownDto,
+            user: persistedUserDto,
+            planData: parsePlanJson(ownWedding.plan_data),
+            message: "Koneksi pasangan telah diputus dari perangkat lain.",
+          },
+          { status: 409 }
+        );
+      }
+
       return NextResponse.json(
         {
           success: false,
           conflict: true,
-          version: latestWedding.version,
-          wedding: latestWedding,
+          unpaired: true,
+          version: 0,
+          wedding: null,
           user: persistedUserDto,
-          planData: parsePlanJson(freshW.plan_data),
-          message: "Konflik versi: data telah diperbarui dari perangkat lain.",
+          planData: null,
+          message: "Koneksi pasangan telah diputus dari perangkat lain.",
         },
         { status: 409 }
       );
@@ -418,17 +555,32 @@ export async function handleAuthenticatedSyncPost(
       user2Row,
       isConnected
     );
+    const updatedEtag = await computePostResponseEtag(
+      db,
+      updatedRow,
+      userEmail,
+      persistedUserRow,
+      isConnected
+    );
     const workspaceToken = createWorkspaceToken(userEmail, authoritativeWedding.id, 30, tokenVersion);
 
-    const response = NextResponse.json({
-      success: true,
-      weddingId: authoritativeWedding.id,
-      inviteCode: authoritativeWedding.inviteCode,
-      version: authoritativeWedding.version,
-      wedding: authoritativeWedding,
-      user: persistedUserDto,
-      planData: finalPlanData,
-    });
+    const response = NextResponse.json(
+      {
+        success: true,
+        weddingId: authoritativeWedding.id,
+        inviteCode: authoritativeWedding.inviteCode,
+        version: authoritativeWedding.version,
+        wedding: authoritativeWedding,
+        user: persistedUserDto,
+        planData: finalPlanData,
+      },
+      {
+        headers: {
+          ETag: updatedEtag,
+          "Cache-Control": "private, no-cache",
+        },
+      }
+    );
 
     response.cookies.set("hajat_workspace_token", workspaceToken, {
       path: "/",
@@ -438,6 +590,25 @@ export async function handleAuthenticatedSyncPost(
       maxAge: 30 * 24 * 60 * 60,
     });
     return response;
+  }
+
+  // Prevent a recently unpaired partner with a stale wedding UUID from cloning shared ex-partner data into a new solo wedding
+  const incomingWeddingId = typeof weddingInput.id === "string" ? weddingInput.id.trim() : "";
+  const isUuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(incomingWeddingId);
+  if (isUuidLike) {
+    return NextResponse.json(
+      {
+        success: false,
+        conflict: true,
+        unpaired: true,
+        version: 0,
+        wedding: null,
+        user: persistedUserDto,
+        planData: null,
+        message: "Koneksi pasangan telah diputus atau workspace tidak lagi tersedia untuk akun ini.",
+      },
+      { status: 409 }
+    );
   }
 
   // INSERT branch for new wedding (STRICT: NEVER trust client pairing fields on INSERT!)
@@ -450,6 +621,13 @@ export async function handleAuthenticatedSyncPost(
   for (let attempt = 0; attempt < 3; attempt++) {
     const finalInviteCode = generateSecureInviteCode();
     try {
+      const createdSavingsList = Array.isArray(incomingPlanData.savingContributions)
+        ? incomingPlanData.savingContributions
+        : [];
+      const initialSavings =
+        createdSavingsList.length > 0
+          ? createdSavingsList.reduce((sum, item) => sum + Math.max(0, Number(item?.amount) || 0), 0)
+          : Number(weddingInput.currentSavings || 0) || 0;
       const insertRows = await db`
         INSERT INTO weddings (
           title, invite_code, groom_name, bride_name, wedding_date, city,
@@ -465,7 +643,7 @@ export async function handleAuthenticatedSyncPost(
           ${validWeddingDate},
           ${String(weddingInput.city || "")},
           ${Number(weddingInput.targetBudget || 0) || 0},
-          ${Number(weddingInput.currentSavings || 0) || 0},
+          ${initialSavings},
           ${cleanSlug},
           ${String(weddingInput.venueName || "")},
           ${String(weddingInput.venueAddress || "")},
@@ -495,17 +673,33 @@ export async function handleAuthenticatedSyncPost(
         null,
         false
       );
+      const createdEtag = buildWeakEtag(
+        authoritativeWedding.id,
+        authoritativeWedding.version,
+        authoritativeWedding.inviteCode,
+        false,
+        toEpoch(persistedUserRow?.updated_at),
+        0
+      );
       const workspaceToken = createWorkspaceToken(userEmail, authoritativeWedding.id, 30, tokenVersion);
 
-      const response = NextResponse.json({
-        success: true,
-        weddingId: authoritativeWedding.id,
-        inviteCode: authoritativeWedding.inviteCode,
-        version: authoritativeWedding.version,
-        wedding: authoritativeWedding,
-        user: persistedUserDto,
-        planData: incomingPlanData,
-      });
+      const response = NextResponse.json(
+        {
+          success: true,
+          weddingId: authoritativeWedding.id,
+          inviteCode: authoritativeWedding.inviteCode,
+          version: authoritativeWedding.version,
+          wedding: authoritativeWedding,
+          user: persistedUserDto,
+          planData: incomingPlanData,
+        },
+        {
+          headers: {
+            ETag: createdEtag,
+            "Cache-Control": "private, no-cache",
+          },
+        }
+      );
 
       response.cookies.set("hajat_workspace_token", workspaceToken, {
         path: "/",

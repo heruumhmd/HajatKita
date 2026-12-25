@@ -9,6 +9,7 @@ import {
   uuid,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -30,7 +31,7 @@ export const users = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
   },
-  (table) => [index("idx_users_lower_email").on(sql`lower(${table.email})`)]
+  (table) => [uniqueIndex("idx_users_unique_lower_email").on(sql`lower(${table.email})`)]
 );
 
 // 2. Shared Wedding Project Workspace
@@ -53,7 +54,7 @@ export const weddings = pgTable(
     waliNikah: varchar("wali_nikah", { length: 255 }),
     penghulu: varchar("penghulu", { length: 255 }),
     saksiNikah: varchar("saksi_nikah", { length: 255 }),
-    isPartnerConnected: boolean("is_partner_connected").default(false),
+    isPartnerConnected: boolean("is_partner_connected").notNull().default(false),
     partnerName: varchar("partner_name", { length: 255 }),
     partnerEmail: varchar("partner_email", { length: 255 }),
     partnerRole: varchar("partner_role", { length: 50 }),
@@ -76,8 +77,12 @@ export const weddings = pgTable(
     uniqueIndex("idx_weddings_unique_solo_primary")
       .on(sql`lower(${table.primaryUserEmail})`)
       .where(
-        sql`${table.primaryUserEmail} IS NOT NULL AND ${table.primaryUserEmail} != '' AND (${table.isPartnerConnected} = FALSE OR ${table.isPartnerConnected} IS NULL)`
+        sql`${table.primaryUserEmail} IS NOT NULL AND ${table.primaryUserEmail} != '' AND ${table.isPartnerConnected} = FALSE`
       ),
+    check(
+      "chk_weddings_no_self_pair",
+      sql`${table.partnerUserEmail} IS NULL OR ${table.primaryUserEmail} IS NULL OR lower(${table.partnerUserEmail}) != lower(${table.primaryUserEmail})`
+    ),
   ]
 );
 
@@ -103,14 +108,14 @@ export const coupleHistory = pgTable(
       table.status
     ),
     index("idx_couple_history_wedding_id").on(table.weddingId),
-    index("idx_couple_history_active_wedding")
+    uniqueIndex("idx_couple_history_unique_active_wedding")
       .on(table.weddingId)
       .where(sql`${table.status} = 'ACTIVE'`),
-    index("idx_couple_history_active_user1")
-      .on(sql`lower(${table.user1Email})`, table.updatedAt.desc())
+    uniqueIndex("idx_couple_history_unique_active_user1")
+      .on(sql`lower(${table.user1Email})`)
       .where(sql`${table.status} = 'ACTIVE'`),
-    index("idx_couple_history_active_user2")
-      .on(sql`lower(${table.user2Email})`, table.updatedAt.desc())
+    uniqueIndex("idx_couple_history_unique_active_user2")
+      .on(sql`lower(${table.user2Email})`)
       .where(sql`${table.status} = 'ACTIVE'`),
   ]
 );

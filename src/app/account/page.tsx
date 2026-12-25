@@ -241,9 +241,13 @@ function AccountPageContent() {
     });
     if (!isConfirmed) return;
     setRotatingCode(true);
-    await generateNewInviteCode();
+    const ok = await generateNewInviteCode();
     setRotatingCode(false);
-    showToastSuccess("Kode undangan baru berhasil dibuat.");
+    if (ok) {
+      showToastSuccess("Kode undangan baru berhasil dibuat.");
+    } else {
+      await showErrorAlert("Gagal Memperbarui Kode", "Tidak dapat membuat kode undangan baru saat ini. Silakan coba lagi.");
+    }
   };
 
   const executePairWithStrategy = async (code: string, strategy: PairMergeStrategy) => {
@@ -352,10 +356,18 @@ function AccountPageContent() {
       slug: slug ? slug.toLowerCase().replace(/[^a-z0-9-]/g, "-") : "",
     });
 
-    await syncNow({ explicitProfileSave: true });
-    setSaveSuccess(true);
-    showToastSuccess("Profil pernikahan berhasil disimpan & disinkronkan.");
-    setTimeout(() => setSaveSuccess(false), 3000);
+    const ok = await syncNow({ explicitProfileSave: true });
+    if (ok) {
+      setSaveSuccess(true);
+      showToastSuccess("Profil pernikahan berhasil disimpan & disinkronkan.");
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } else {
+      hasUserEditedRef.current = true;
+      await showErrorAlert(
+        "Gagal Menyimpan Profil",
+        "Perubahan belum berhasil disinkronkan ke server. Periksa slug atau koneksi internet Anda lalu coba kembali."
+      );
+    }
   };
 
   const handleClearAll = async () => {

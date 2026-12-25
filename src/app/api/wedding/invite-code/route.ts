@@ -40,8 +40,24 @@ export async function POST(req: NextRequest) {
             version = version + 1,
             updated_at = NOW()
           WHERE id = ${existing.id}::uuid
+            AND (
+              LOWER(primary_user_email) = ${actor.email}
+              OR (
+                is_partner_connected = TRUE
+                AND (
+                  LOWER(partner_user_email) = ${actor.email}
+                  OR LOWER(partner_email) = ${actor.email}
+                )
+              )
+            )
           RETURNING id, invite_code, version
         `;
+        if (rows.length === 0) {
+          return NextResponse.json(
+            { success: false, message: "Akses workspace berubah. Silakan muat ulang halaman." },
+            { status: 409 }
+          );
+        }
         if (rows.length > 0) {
           return NextResponse.json({
             success: true,

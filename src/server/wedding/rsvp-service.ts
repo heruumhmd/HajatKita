@@ -101,7 +101,7 @@ export async function handlePublicRsvp(body: unknown): Promise<NextResponse> {
     });
 
     planData.guests = guests;
-    planData.activityLogs = activityLogs.slice(0, 500);
+    planData.activityLogs = activityLogs.slice(0, 200);
 
     const updateResult = await db`
       UPDATE weddings SET

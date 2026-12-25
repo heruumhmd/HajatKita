@@ -56,7 +56,7 @@ export async function findWeddingForEmail(email: string | null | undefined): Pro
     SELECT * FROM weddings
     WHERE (LOWER(partner_user_email) = ${cleanEmail}
        OR LOWER(partner_email) = ${cleanEmail})
-      AND (is_partner_connected = TRUE OR is_partner_connected IS NULL)
+      AND is_partner_connected = TRUE
     ORDER BY updated_at DESC, id ASC LIMIT 1
   `;
 
@@ -118,7 +118,7 @@ export async function findWeddingFingerprintForEmail(
     FROM weddings
     WHERE (LOWER(partner_user_email) = ${cleanEmail}
        OR LOWER(partner_email) = ${cleanEmail})
-      AND (is_partner_connected = TRUE OR is_partner_connected IS NULL)
+      AND is_partner_connected = TRUE
     ORDER BY updated_at DESC, id ASC LIMIT 1
   `;
 

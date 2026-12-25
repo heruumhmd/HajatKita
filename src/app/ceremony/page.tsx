@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Gem, Utensils, Heart, Edit2, Check } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
-import { showToastSuccess } from "@/lib/swal";
+import { showErrorAlert, showToastSuccess } from "@/lib/swal";
 
 export default function CeremonyPage() {
   const { wedding, updateWedding, requireAuth, syncNow } = useWedding();
@@ -46,9 +46,16 @@ export default function CeremonyPage() {
       penghulu,
       saksiNikah: saksi,
     });
-    await syncNow();
-    showToastSuccess("Detail sakral akad nikah berhasil disimpan! 💍");
-    setIsEditingCeremony(false);
+    const ok = await syncNow({ explicitProfileSave: true });
+    if (ok) {
+      showToastSuccess("Detail sakral akad nikah berhasil disimpan! 💍");
+      setIsEditingCeremony(false);
+    } else {
+      await showErrorAlert(
+        "Gagal Menyimpan",
+        "Detail akad nikah belum berhasil disinkronkan ke server. Silakan coba lagi."
+      );
+    }
   };
 
   return (

@@ -82,7 +82,11 @@ export async function getPublicInvitationBySlug(slug: string): Promise<PublicInv
       };
       if (Array.isArray(parsed.guests)) {
         for (const g of parsed.guests) {
-          if (g?.rsvpStatus === "ATTENDING" || g?.rsvpStatus === "HADIR") {
+          if (
+            g?.rsvpStatus === "CONFIRMED_ATTENDING" ||
+            g?.rsvpStatus === "ATTENDING" ||
+            g?.rsvpStatus === "HADIR"
+          ) {
             attendingCount += Number(g.pax ?? 1) || 1;
           }
           const note = String(g?.notes || "").trim();

@@ -103,47 +103,64 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const rotatedInviteCode = generateSecureInviteCode();
-
-    // Atomic transaction: detach prior archived rows for u1 to avoid idx_weddings_unique_solo_primary,
-    // mark active couple_history UNPAIRED, disconnect partner, rotate invite_code, and bump version.
-    const txnResults = await db.transaction((txn) => [
-      u1
-        ? txn`
+    let updatedOwnerRow: Record<string, unknown> | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rotatedInviteCode = generateSecureInviteCode();
+      try {
+        // Atomic transaction: detach prior archived rows for u1 to avoid idx_weddings_unique_solo_primary,
+        // mark active couple_history UNPAIRED, disconnect partner, rotate invite_code, and bump version.
+        const txnResults = await db.transaction((txn) => [
+          u1
+            ? txn`
+                UPDATE weddings SET
+                  primary_user_email = NULL,
+                  updated_at = NOW()
+                WHERE id != ${targetWedding.id}::uuid
+                  AND LOWER(primary_user_email) = ${u1}
+                  AND is_partner_connected = FALSE
+                  AND EXISTS (
+                    SELECT 1 FROM couple_history ch
+                    WHERE ch.wedding_id = weddings.id AND ch.status = 'UNPAIRED'
+                  )
+              `
+            : txn`SELECT 1`,
+          txn`
+            UPDATE couple_history
+            SET status = 'UNPAIRED', unpaired_at = NOW(), updated_at = NOW()
+            WHERE wedding_id = ${targetWedding.id}::uuid AND status = 'ACTIVE'
+          `,
+          txn`
             UPDATE weddings SET
-              primary_user_email = NULL,
+              is_partner_connected = FALSE,
+              partner_name = NULL,
+              partner_email = NULL,
+              partner_user_email = NULL,
+              partner_role = NULL,
+              partner_avatar_card_id = NULL,
+              invite_code = ${rotatedInviteCode},
+              version = version + 1,
               updated_at = NOW()
-            WHERE id != ${targetWedding.id}::uuid
-              AND LOWER(primary_user_email) = ${u1}
-              AND (is_partner_connected = FALSE OR is_partner_connected IS NULL)
-              AND EXISTS (
-                SELECT 1 FROM couple_history ch
-                WHERE ch.wedding_id = weddings.id AND ch.status = 'UNPAIRED'
-              )
-          `
-        : txn`SELECT 1`,
-      txn`
-        UPDATE couple_history
-        SET status = 'UNPAIRED', unpaired_at = NOW(), updated_at = NOW()
-        WHERE wedding_id = ${targetWedding.id}::uuid AND status = 'ACTIVE'
-      `,
-      txn`
-        UPDATE weddings SET
-          is_partner_connected = FALSE,
-          partner_name = NULL,
-          partner_email = NULL,
-          partner_user_email = NULL,
-          partner_role = NULL,
-          partner_avatar_card_id = NULL,
-          invite_code = ${rotatedInviteCode},
-          version = version + 1,
-          updated_at = NOW()
-        WHERE id = ${targetWedding.id}::uuid
-        RETURNING *
-      `,
-    ]);
-
-    const updatedOwnerRow = txnResults[2]?.[0];
+            WHERE id = ${targetWedding.id}::uuid AND is_partner_connected = TRUE
+            RETURNING *
+          `,
+        ]);
+        updatedOwnerRow = txnResults[2]?.[0];
+        break;
+      } catch (err) {
+        const pgErr =
+          typeof err === "object" && err !== null
+            ? (err as { code?: unknown; constraint?: unknown; message?: unknown })
+            : {};
+        const isInviteCollision =
+          String(pgErr.code || "") === "23505" &&
+          (String(pgErr.constraint || "").includes("invite_code") ||
+            String(pgErr.message || "").includes("invite_code"));
+        if (isInviteCollision && attempt < 2) {
+          continue;
+        }
+        throw err;
+      }
+    }
     const actorUserRows = await db`SELECT * FROM users WHERE LOWER(email) = ${cleanUserEmail} LIMIT 1`;
     const actorUserRow = actorUserRows[0] || null;
     const actorUserDto = actorUserRow ? formatUserRow(actorUserRow) : null;
@@ -152,28 +169,35 @@ export async function POST(req: NextRequest) {
     const baseMessage =
       "Hubungan pasangan berhasil dibatalkan. Data bersama Anda tetap tersimpan aman di database dan kode undangan telah diperbarui.";
 
-    if (isOwner && updatedOwnerRow) {
-      const ownerDto = buildWeddingDto(updatedOwnerRow, cleanUserEmail, actorUserRow, null, false);
-      const token = createWorkspaceToken(cleanUserEmail, ownerDto.id, 30, tokenVersion);
-      const res = NextResponse.json({
-        success: true,
-        exists: true,
-        message: baseMessage,
-        unpairedWeddingId: targetWedding.id,
-        version: ownerDto.version,
-        inviteCode: ownerDto.inviteCode,
-        wedding: ownerDto,
-        planData: parsePlanJson(updatedOwnerRow.plan_data),
-        user: actorUserDto,
-      });
-      res.cookies.set("hajat_workspace_token", token, {
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-        secure: isHttpsRuntime(),
-        maxAge: 30 * 24 * 60 * 60,
-      });
-      return res;
+    if (isOwner) {
+      let ownerRow = updatedOwnerRow;
+      if (!ownerRow) {
+        const refreshed = await db`SELECT * FROM weddings WHERE id = ${targetWedding.id}::uuid LIMIT 1`;
+        ownerRow = refreshed[0];
+      }
+      if (ownerRow) {
+        const ownerDto = buildWeddingDto(ownerRow, cleanUserEmail, actorUserRow, null, false);
+        const token = createWorkspaceToken(cleanUserEmail, ownerDto.id, 30, tokenVersion);
+        const res = NextResponse.json({
+          success: true,
+          exists: true,
+          message: baseMessage,
+          unpairedWeddingId: targetWedding.id,
+          version: ownerDto.version,
+          inviteCode: ownerDto.inviteCode,
+          wedding: ownerDto,
+          planData: parsePlanJson(ownerRow.plan_data),
+          user: actorUserDto,
+        });
+        res.cookies.set("hajat_workspace_token", token, {
+          path: "/",
+          httpOnly: true,
+          sameSite: "lax",
+          secure: isHttpsRuntime(),
+          maxAge: 30 * 24 * 60 * 60,
+        });
+        return res;
+      }
     }
 
     // Partner B (joiner): immediately return their own preserved solo workspace (or empty)

@@ -108,7 +108,7 @@ export interface WeddingContextType {
   previewPairWithPartner: (inviteCode: string) => Promise<PairPreviewResponse>;
   pairWithPartner: (inviteCode: string, strategy?: PairMergeStrategy) => Promise<PairActionResult>;
   unpairPartner: () => Promise<{ success: boolean; message: string }>;
-  generateNewInviteCode: () => Promise<void>;
+  generateNewInviteCode: () => Promise<boolean>;
   syncNow: (options?: { explicitProfileSave?: boolean }) => Promise<boolean>;
   refreshWorkspace: () => Promise<void>;
   lastSyncedAt: number | null;
@@ -205,7 +205,8 @@ function WeddingProviderInner({
   const [resetAt, setResetAt] = useState<number | undefined>(undefined);
 
   const localRevisionRef = useRef(0);
-  const profileDirtyRef = useRef(false);
+  const profileRevisionRef = useRef(0);
+  const weddingRevisionRef = useRef(0);
   const deletedItemIdsRef = useRef<Set<string>>(new Set());
 
   const snapshotRef = useRef<WorkspaceSnapshot>({
@@ -363,15 +364,95 @@ function WeddingProviderInner({
           : []
       );
       const nextDeleted = Array.isArray(planData.deletedItemIds) ? planData.deletedItemIds : [];
+      const nextSavings = Array.isArray(planData.savingContributions)
+        ? (planData.savingContributions as unknown as SavingContribution[])
+        : [];
+      const nextChecklist = Array.isArray(planData.checklist)
+        ? (planData.checklist as unknown as ChecklistItem[])
+        : [];
+      const nextSeserahan = Array.isArray(planData.seserahan)
+        ? (planData.seserahan as unknown as SeserahanItem[])
+        : [];
+      const nextPostWedding = Array.isArray(planData.postWedding)
+        ? (planData.postWedding as unknown as PostWeddingItem[])
+        : [];
+      const nextGuests = Array.isArray(planData.guests)
+        ? (planData.guests as unknown as GuestItem[])
+        : [];
+      const nextFamilyQuota = planData.familyQuota
+        ? { ...defaultFamilyQuota, ...(planData.familyQuota as unknown as Partial<FamilyQuota>) }
+        : defaultFamilyQuota;
+      const nextRundown = Array.isArray(planData.rundown)
+        ? (planData.rundown as unknown as RundownItem[])
+        : [];
+      const nextBudget = Array.isArray(planData.budgetCategories)
+        ? (planData.budgetCategories as unknown as BudgetCategory[])
+        : [];
+      const nextVendors = Array.isArray(planData.vendors)
+        ? (planData.vendors as unknown as VendorMilestone[])
+        : [];
+      const nextAlignment = Array.isArray(planData.alignmentTopics)
+        ? (planData.alignmentTopics as unknown as AlignmentTopic[])
+        : [];
+      const nextAdminSteps =
+        Array.isArray(planData.adminSteps) && planData.adminSteps.length > 0
+          ? (planData.adminSteps as unknown as AdminStep[])
+          : officialAdminSteps;
+      const nextLogs = Array.isArray(planData.activityLogs)
+        ? (planData.activityLogs as unknown as ActivityLog[])
+        : [];
+      const nextLifeGoals = Array.isArray(planData.lifeGoals)
+        ? (planData.lifeGoals as unknown as LifeSavingsGoal[])
+        : [];
+      const nextResetAt = typeof planData.resetAt === "number" ? planData.resetAt : undefined;
+
+      // Keep snapshotRef in sync immediately so 409 retries/syncNow never read stale pre-render data
+      snapshotRef.current = {
+        wedding: nextWedding,
+        savingContributions: nextSavings,
+        checklist: nextChecklist,
+        seserahan: nextSeserahan,
+        postWedding: nextPostWedding,
+        guests: nextGuests,
+        familyQuota: nextFamilyQuota,
+        rundown: nextRundown,
+        budgetCategories: nextBudget,
+        vendors: nextVendors,
+        alignmentTopics: nextAlignment,
+        adminSteps: nextAdminSteps,
+        activityLogs: nextLogs,
+        lifeGoals: nextLifeGoals,
+        deletedItemIds: nextDeleted,
+        resetAt: nextResetAt,
+      };
+
       deletedItemIdsRef.current = new Set(nextDeleted);
       setDeletedItemIds(nextDeleted);
-      setResetAt(typeof planData.resetAt === "number" ? planData.resetAt : undefined);
+      setResetAt(nextResetAt);
     },
     []
   );
 
   const resetLocalState = useCallback((keepUser = false) => {
     if (!keepUser) setCurrentUser(null);
+    snapshotRef.current = {
+      wedding: cleanEmptyWedding,
+      savingContributions: [],
+      checklist: [],
+      seserahan: [],
+      postWedding: [],
+      guests: [],
+      familyQuota: defaultFamilyQuota,
+      rundown: [],
+      budgetCategories: [],
+      vendors: [],
+      alignmentTopics: [],
+      adminSteps: officialAdminSteps,
+      activityLogs: [],
+      lifeGoals: [],
+      deletedItemIds: [],
+      resetAt: undefined,
+    };
     setWedding(cleanEmptyWedding);
     setSavingContributions([]);
     setChecklist([]);
@@ -397,7 +478,8 @@ function WeddingProviderInner({
     currentUser,
     snapshotRef,
     localRevisionRef,
-    profileDirtyRef,
+    profileRevisionRef,
+    weddingRevisionRef,
     applyRemoteState,
     resetLocalState,
     setIsAuthModalOpen: modals.setIsAuthModalOpen,
@@ -441,6 +523,14 @@ function WeddingProviderInner({
     []
   );
 
+  const handleWeddingMutated = useCallback((patch: Partial<WeddingProject>) => {
+    weddingRevisionRef.current += 1;
+    snapshotRef.current = {
+      ...snapshotRef.current,
+      wedding: { ...snapshotRef.current.wedding, ...patch },
+    };
+  }, []);
+
   const planning = usePlanningActions({
     actorName,
     actorRole,
@@ -451,6 +541,7 @@ function WeddingProviderInner({
     setAdminSteps,
     trackDeletedId,
     markDirty,
+    onWeddingMutated: handleWeddingMutated,
     addActivity,
   });
 
@@ -481,7 +572,7 @@ function WeddingProviderInner({
 
   const updateUserProfile = useCallback(
     (data: Partial<User>) => {
-      profileDirtyRef.current = true;
+      profileRevisionRef.current += 1;
       setCurrentUser((prev) => (prev ? { ...prev, ...data } : prev));
       markDirty();
       addActivity(data.name || actorName, data.role || actorRole, "Memperbarui profil akun", {

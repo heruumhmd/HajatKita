@@ -28,7 +28,8 @@ export function middleware(req: NextRequest) {
 
   const origin = req.headers.get("origin");
   if (origin) {
-    const reqHost = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
+    const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const reqHost = forwardedHost || req.headers.get("host") || req.nextUrl.host;
     try {
       const originUrl = new URL(origin);
       if (originUrl.host !== reqHost) {
