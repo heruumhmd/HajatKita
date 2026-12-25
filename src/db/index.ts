@@ -16,6 +16,8 @@ export interface SqlExecutor {
 const globalForDb = globalThis as typeof globalThis & {
   __hajatPglite?: PGliteInstance;
   __hajatPgliteUrl?: string;
+  __hajatPgliteMigrated?: Promise<void>;
+  __hajatPgliteInMigration?: boolean;
   __hajatPgPool?: PgPool;
   __hajatPgUrl?: string;
   __hajatNeonClient?: ReturnType<typeof neon<false, false>>;
@@ -60,6 +62,9 @@ function isLocalTcpPostgres(url: string): boolean {
 
 async function getPgliteClient(connectionString: string): Promise<PGliteInstance> {
   if (globalForDb.__hajatPglite && globalForDb.__hajatPgliteUrl === connectionString) {
+    if (globalForDb.__hajatPgliteMigrated && !globalForDb.__hajatPgliteInMigration) {
+      await globalForDb.__hajatPgliteMigrated;
+    }
     return globalForDb.__hajatPglite;
   }
   const { PGlite } = await import("@electric-sql/pglite");
@@ -72,6 +77,15 @@ async function getPgliteClient(connectionString: string): Promise<PGliteInstance
   await instance.waitReady;
   globalForDb.__hajatPglite = instance;
   globalForDb.__hajatPgliteUrl = connectionString;
+  if (!globalForDb.__hajatPgliteMigrated) {
+    globalForDb.__hajatPgliteInMigration = true;
+    globalForDb.__hajatPgliteMigrated = import("./migrate")
+      .then((m) => m.ensureSchemaMigrations())
+      .finally(() => {
+        globalForDb.__hajatPgliteInMigration = false;
+      });
+  }
+  await globalForDb.__hajatPgliteMigrated;
   return instance;
 }
 
@@ -251,6 +265,8 @@ export async function resetDbClientForTests(): Promise<void> {
     }
     globalForDb.__hajatPglite = undefined;
     globalForDb.__hajatPgliteUrl = undefined;
+    globalForDb.__hajatPgliteMigrated = undefined;
+    globalForDb.__hajatPgliteInMigration = false;
   }
   globalForDb.__hajatNeonClient = undefined;
   globalForDb.__hajatNeonUrl = undefined;

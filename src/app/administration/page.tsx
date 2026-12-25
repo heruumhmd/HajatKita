@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { FileCheck2, CheckCircle2, ExternalLink, ChevronDown } from "lucide-react";
@@ -31,7 +31,7 @@ export default function AdministrationPage() {
     toggleAdminRequirement(stepId, req.id);
     const willBeDone = !req.isDone;
     if (willBeDone) {
-      showToastSuccess(`Syarat KUA terpenuhi: "${req.title}"! âœ…`);
+      showToastSuccess(`Syarat KUA terpenuhi: "${req.title}"! ✅`);
     } else {
       showToastInfo(`Status berkas: "${req.title}" dikembalikan`);
     }

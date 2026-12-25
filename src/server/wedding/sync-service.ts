@@ -44,6 +44,33 @@ function parsePlanJson(raw: unknown): PlanData {
   }
 }
 
+function mergeScalarText(
+  incoming: unknown,
+  existing: unknown,
+  allowEmpty: boolean
+): string | null {
+  if (incoming === undefined) {
+    return existing ? String(existing) : null;
+  }
+  const trimmed = typeof incoming === "string" ? incoming.trim() : "";
+  if (trimmed !== "") return trimmed;
+  if (allowEmpty) return null;
+  return existing ? String(existing) : null;
+}
+
+function mergeScalarNum(
+  incoming: unknown,
+  existing: unknown,
+  allowZero: boolean
+): number {
+  if (incoming === undefined) {
+    return Number(existing ?? 0) || 0;
+  }
+  const n = Number(incoming) || 0;
+  if (n > 0 || allowZero) return n;
+  return Number(existing ?? 0) || 0;
+}
+
 function getPgErrorCode(err: unknown): string | undefined {
   if (typeof err === "object" && err !== null && "code" in err) {
     return String((err as { code?: unknown }).code || "");
@@ -188,6 +215,9 @@ export async function handleAuthenticatedSyncPost(
     ? userInput.avatarCardId.trim()
     : null;
   const userRole = userInput.role === "BRIDE" || userInput.role === "GROOM" ? userInput.role : null;
+  const defaultAvatarForRole = userRole === "BRIDE" ? "champagne-melati" : "soga-kawung";
+  const isProfileExplicit = userInput.profileExplicit === true;
+  const explicitProfileSave = body.explicitProfileSave === true;
   const userPhone = typeof userInput.phone === "string" ? userInput.phone.trim() : null;
   const userBio = typeof userInput.bio === "string" ? userInput.bio.trim() : null;
 
@@ -198,7 +228,7 @@ export async function handleAuthenticatedSyncPost(
       ${userNickname},
       ${userEmail},
       ${userImage},
-      ${userAvatar || "soga-kawung"},
+      ${userAvatar || defaultAvatarForRole},
       ${userRole || "GROOM"},
       ${userPhone},
       ${userBio},
@@ -214,8 +244,14 @@ export async function handleAuthenticatedSyncPost(
       END,
       nickname = COALESCE(NULLIF(EXCLUDED.nickname, ''), users.nickname),
       image = COALESCE(NULLIF(EXCLUDED.image, ''), users.image),
-      avatar_card_id = COALESCE(NULLIF(${userAvatar}, ''), users.avatar_card_id),
-      role = COALESCE(NULLIF(${userRole}, ''), users.role),
+      avatar_card_id = CASE
+        WHEN ${isProfileExplicit} THEN COALESCE(NULLIF(${userAvatar}, ''), users.avatar_card_id)
+        ELSE COALESCE(users.avatar_card_id, ${userAvatar || defaultAvatarForRole})
+      END,
+      role = CASE
+        WHEN ${isProfileExplicit} THEN COALESCE(NULLIF(${userRole}, ''), users.role)
+        ELSE COALESCE(users.role, ${userRole || "GROOM"})
+      END,
       phone = COALESCE(${userPhone}, users.phone),
       bio = COALESCE(${userBio}, users.bio),
       updated_at = NOW()
@@ -275,12 +311,25 @@ export async function handleAuthenticatedSyncPost(
       ? brideFromUsers || String(existingWedding.bride_name || "")
       : inputBride || brideFromUsers || String(existingWedding.bride_name || "");
 
+    const incomingDate =
+      weddingInput.weddingDate !== undefined ? parseDateInput(weddingInput.weddingDate) : undefined;
     const validWeddingDate =
-      weddingInput.weddingDate !== undefined
-        ? parseDateInput(weddingInput.weddingDate)
-        : existingWedding.wedding_date
-        ? String(existingWedding.wedding_date)
-        : null;
+      incomingDate === undefined
+        ? existingWedding.wedding_date
+          ? String(existingWedding.wedding_date)
+          : null
+        : incomingDate || (explicitProfileSave ? null : existingWedding.wedding_date ? String(existingWedding.wedding_date) : null);
+
+    const incomingTitle = typeof weddingInput.title === "string" ? weddingInput.title.trim() : "";
+    const resolvedTitle =
+      explicitProfileSave && incomingTitle
+        ? incomingTitle
+        : incomingTitle && incomingTitle !== "Pernikahan Kita"
+        ? incomingTitle
+        : String(existingWedding.title || "Pernikahan Kita");
+
+    const incomingSlugRaw = mergeScalarText(weddingInput.slug, existingWedding.slug, explicitProfileSave);
+    const resolvedSlug = incomingSlugRaw ? incomingSlugRaw.toLowerCase() : null;
 
     const clientBaseVersion =
       typeof body.baseVersion === "number"
@@ -294,20 +343,20 @@ export async function handleAuthenticatedSyncPost(
     try {
       updateResult = await db`
       UPDATE weddings SET
-        title = ${weddingInput.title !== undefined ? String(weddingInput.title || "Pernikahan Kita") : String(existingWedding.title || "Pernikahan Kita")},
+        title = ${resolvedTitle},
         groom_name = COALESCE(NULLIF(${targetGroomName}, ''), groom_name),
         bride_name = COALESCE(NULLIF(${targetBrideName}, ''), bride_name),
         wedding_date = ${validWeddingDate},
-        city = ${weddingInput.city !== undefined ? (weddingInput.city ? String(weddingInput.city) : null) : existingWedding.city},
-        target_budget = ${weddingInput.targetBudget !== undefined ? Number(weddingInput.targetBudget) || 0 : existingWedding.target_budget},
-        current_savings = ${weddingInput.currentSavings !== undefined ? Number(weddingInput.currentSavings) || 0 : existingWedding.current_savings},
-        slug = ${weddingInput.slug !== undefined ? (weddingInput.slug ? String(weddingInput.slug).trim().toLowerCase() : null) : existingWedding.slug},
-        venue_name = ${weddingInput.venueName !== undefined ? (weddingInput.venueName ? String(weddingInput.venueName) : null) : existingWedding.venue_name},
-        venue_address = ${weddingInput.venueAddress !== undefined ? (weddingInput.venueAddress ? String(weddingInput.venueAddress) : null) : existingWedding.venue_address},
-        mahar_details = ${weddingInput.maharDetails !== undefined ? (weddingInput.maharDetails ? String(weddingInput.maharDetails) : null) : existingWedding.mahar_details},
-        wali_nikah = ${weddingInput.waliNikah !== undefined ? (weddingInput.waliNikah ? String(weddingInput.waliNikah) : null) : existingWedding.wali_nikah},
-        penghulu = ${weddingInput.penghulu !== undefined ? (weddingInput.penghulu ? String(weddingInput.penghulu) : null) : existingWedding.penghulu},
-        saksi_nikah = ${weddingInput.saksiNikah !== undefined ? (weddingInput.saksiNikah ? String(weddingInput.saksiNikah) : null) : existingWedding.saksi_nikah},
+        city = ${mergeScalarText(weddingInput.city, existingWedding.city, explicitProfileSave)},
+        target_budget = ${mergeScalarNum(weddingInput.targetBudget, existingWedding.target_budget, explicitProfileSave)},
+        current_savings = ${mergeScalarNum(weddingInput.currentSavings, existingWedding.current_savings, explicitProfileSave)},
+        slug = ${resolvedSlug},
+        venue_name = ${mergeScalarText(weddingInput.venueName, existingWedding.venue_name, explicitProfileSave)},
+        venue_address = ${mergeScalarText(weddingInput.venueAddress, existingWedding.venue_address, explicitProfileSave)},
+        mahar_details = ${mergeScalarText(weddingInput.maharDetails, existingWedding.mahar_details, explicitProfileSave)},
+        wali_nikah = ${mergeScalarText(weddingInput.waliNikah, existingWedding.wali_nikah, explicitProfileSave)},
+        penghulu = ${mergeScalarText(weddingInput.penghulu, existingWedding.penghulu, explicitProfileSave)},
+        saksi_nikah = ${mergeScalarText(weddingInput.saksiNikah, existingWedding.saksi_nikah, explicitProfileSave)},
         is_partner_connected = ${isConnected},
         partner_name = ${dbPartnerName},
         partner_email = ${dbPartnerEmail},

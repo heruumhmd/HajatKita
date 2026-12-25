@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -80,7 +80,7 @@ export default function TimelinePage() {
         assignedTo,
         isOfficialKUA,
       });
-      showToastSuccess(`Tugas "${title}" berhasil diperbarui! ðŸ“`);
+      showToastSuccess(`Tugas "${title}" berhasil diperbarui! 📝`);
     } else {
       addChecklist({
         title,
@@ -91,7 +91,7 @@ export default function TimelinePage() {
         assignedTo,
         isOfficialKUA,
       });
-      showToastSuccess(`Tugas "${title}" berhasil ditambahkan! ðŸ“`);
+      showToastSuccess(`Tugas "${title}" berhasil ditambahkan! 📝`);
     }
 
     setIsModalOpen(false);
@@ -105,7 +105,7 @@ export default function TimelinePage() {
     toggleChecklist(item.id);
     const willBeDone = item.status !== "COMPLETED";
     if (willBeDone) {
-      showToastSuccess(`Tugas selesai: "${item.title}"! ðŸŽ‰`);
+      showToastSuccess(`Tugas selesai: "${item.title}"! 🎉`);
     } else {
       showToastInfo(`Status tugas dikembalikan: "${item.title}"`);
     }

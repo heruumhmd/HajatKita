@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { GitFork, Clock, User, Phone, MapPin, Printer, Plus, Trash2, Edit2 } from "lucide-react";
@@ -88,7 +88,7 @@ export default function RundownPage() {
         location: location || "Venue Utama",
         phase,
       });
-      showToastSuccess(`Agenda "${activity}" berhasil diperbarui! â±ï¸`);
+      showToastSuccess(`Agenda "${activity}" berhasil diperbarui! ⏱️`);
     } else {
       addRundown({
         startTime: formattedStart,
@@ -99,7 +99,7 @@ export default function RundownPage() {
         location: location || "Venue Utama",
         phase,
       });
-      showToastSuccess(`Agenda "${activity}" berhasil ditambahkan! â±ï¸`);
+      showToastSuccess(`Agenda "${activity}" berhasil ditambahkan! ⏱️`);
     }
 
     setIsModalOpen(false);
@@ -119,7 +119,7 @@ export default function RundownPage() {
   };
 
   const handlePrint = () => {
-    showToastInfo("Mempersiapkan pratinjau cetak rundown / PDF... ðŸ–¨ï¸");
+    showToastInfo("Mempersiapkan pratinjau cetak rundown / PDF... 🖨️");
     window.print();
   };
 

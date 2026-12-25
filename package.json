@@ -12,7 +12,7 @@
     "check:full": "npm run check:task && npm run test:static && npm run build && npx tsx --test tests/static/tailwind-integrity.test.mjs && npm run test:api && npm run test:e2e",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "test:unit": "npx tsx --test tests/unit/token.test.mjs tests/unit/merge.test.mjs tests/unit/validation.test.mjs tests/unit/partner.test.mjs tests/unit/sync-hash.test.mjs tests/unit/env.test.mjs tests/unit/csv.test.mjs tests/unit/calculators.test.mjs tests/unit/utils.test.mjs tests/unit/cute-cards.test.mjs",
+    "test:unit": "npx tsx --test tests/unit/token.test.mjs tests/unit/merge.test.mjs tests/unit/workspace-reconciler.test.mjs tests/unit/validation.test.mjs tests/unit/partner.test.mjs tests/unit/sync-hash.test.mjs tests/unit/env.test.mjs tests/unit/csv.test.mjs tests/unit/calculators.test.mjs tests/unit/utils.test.mjs tests/unit/cute-cards.test.mjs",
     "test:static": "npx tsx tests/static/run-static-checks.mjs",
     "test:api": "npx tsx tests/api/run-api-tests.mjs",
     "test:e2e": "npx playwright test",

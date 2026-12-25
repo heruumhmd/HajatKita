@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -138,7 +138,7 @@ function GuestsContent() {
           pax: safePax,
           rsvpStatus,
         });
-        showToastSuccess(`Data tamu "${name}" berhasil diperbarui! âœ¨`);
+        showToastSuccess(`Data tamu "${name}" berhasil diperbarui! ✨`);
       } else {
         addGuest({
           name: name.trim(),
@@ -148,7 +148,7 @@ function GuestsContent() {
           pax: safePax,
           rsvpStatus,
         });
-        showToastSuccess(`Tamu "${name}" berhasil ditambahkan! ðŸ‘¥`);
+        showToastSuccess(`Tamu "${name}" berhasil ditambahkan! 👥`);
       }
       setIsAddModalOpen(false);
     } finally {
@@ -175,14 +175,14 @@ function GuestsContent() {
     if (!recordingEnvelopeId) return;
     const amount = Math.max(0, parseFloat(envelopeInput) || 0);
     recordEnvelope(recordingEnvelopeId, amount, giftInput.trim());
-    showToastSuccess("Catatan amplop & kado berhasil disimpan! ðŸ’Œ");
+    showToastSuccess("Catatan amplop & kado berhasil disimpan! 💌");
     setRecordingEnvelopeId(null);
     setEnvelopeInput("");
     setGiftInput("");
   };
 
   const generateWhatsAppMessage = (guest: GuestItem) => {
-    showToastInfo(`Membuka WhatsApp untuk mengirim undangan ke ${guest.name}... ðŸ’¬`);
+    showToastInfo(`Membuka WhatsApp untuk mengirim undangan ke ${guest.name}... 💬`);
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
     const inviteUrl = `${origin}/invitation/${wedding.slug || "undangan-kami"}`;
 

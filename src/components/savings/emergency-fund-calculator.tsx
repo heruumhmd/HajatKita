@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
@@ -75,7 +75,7 @@ export function EmergencyFundCalculator({ onSetGoal }: EmergencyFundCalculatorPr
             </span>
           </div>
           <div className="text-[11px] text-slate-600 leading-relaxed pt-1">
-            ðŸ’¡ Disarankan untuk menyimpan 20% di tabungan rekening operasional dan 80% di Reksadana Pasar Uang (RDPU) yang likuid tanpa biaya penarikan.
+            💡 Disarankan untuk menyimpan 20% di tabungan rekening operasional dan 80% di Reksadana Pasar Uang (RDPU) yang likuid tanpa biaya penarikan.
           </div>
         </div>
 

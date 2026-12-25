@@ -43,6 +43,10 @@ if (!headerResult.ok) console.log(headerResult.output);
 const routeResult = runStep("Internal Route Integrity (tests/static/route-checker.test.mjs)", "npx tsx --test tests/static/route-checker.test.mjs");
 if (!routeResult.ok) console.log(routeResult.output);
 
+// 6b. Encoding & Mojibake Integrity
+const encodingResult = runStep("Encoding Integrity (tests/static/encoding-integrity.test.mjs)", "npx tsx --test tests/static/encoding-integrity.test.mjs");
+if (!encodingResult.ok) console.log(encodingResult.output);
+
 // 7. Production NPM Audit (enabled strictly after Phase 1.1 upgrades)
 if (process.env.SKIP_AUDIT !== "1") {
   const auditResult = runStep("Production Dependency Audit (npm audit)", "npm audit --omit=dev --audit-level=moderate");

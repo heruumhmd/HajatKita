@@ -51,14 +51,14 @@ export function getEffectivePartner(
         name: u2.name || (u2.role === "GROOM" ? (wedding.groomName || "Calon Suami") : (wedding.brideName || "Calon Istri")),
         role: u2.role,
         email: u2.email || wedding.partnerUserEmail || "",
-        avatarCardId: u2.avatarCardId || (u2.role === "GROOM" ? "cat-prince" : "cat-princess"),
+        avatarCardId: u2.avatarCardId || (u2.role === "GROOM" ? "soga-kawung" : "champagne-melati"),
       };
     } else if (u2Email && u2Email === myEmail && u1) {
       resolved = {
         name: u1.name || (u1.role === "GROOM" ? (wedding.groomName || "Calon Suami") : (wedding.brideName || "Calon Istri")),
         role: u1.role,
         email: u1.email || wedding.primaryUserEmail || "",
-        avatarCardId: u1.avatarCardId || (u1.role === "GROOM" ? "cat-prince" : "cat-princess"),
+        avatarCardId: u1.avatarCardId || (u1.role === "GROOM" ? "soga-kawung" : "champagne-melati"),
       };
     }
   }
@@ -104,7 +104,7 @@ export function getEffectivePartner(
         name: partnerName,
         role: "BRIDE",
         email: partnerEmail,
-        avatarCardId: resolved?.avatarCardId || "duck-bride",
+        avatarCardId: resolved?.avatarCardId || "champagne-melati",
       };
     } else {
       let partnerName = wedding.groomName || "Calon Suami";
@@ -115,7 +115,7 @@ export function getEffectivePartner(
         name: partnerName,
         role: "GROOM",
         email: partnerEmail,
-        avatarCardId: resolved?.avatarCardId || "penguin-groom",
+        avatarCardId: resolved?.avatarCardId || "soga-kawung",
       };
     }
   }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import {
@@ -52,7 +52,7 @@ export default function PostWeddingPage() {
     });
     if (!friendName) return;
     claimPostWedding(item.id, friendName);
-    showToastSuccess(`Kado "${item.name}" berhasil diklaim atas nama ${friendName}! ðŸŽ`);
+    showToastSuccess(`Kado "${item.name}" berhasil diklaim atas nama ${friendName}! 🎁`);
   };
 
   const handleOpenAdd = () => {
@@ -96,7 +96,7 @@ export default function PostWeddingPage() {
         purchaseUrl: cleanUrl,
         priority,
       });
-      showToastSuccess(`Wishlist "${name}" berhasil diperbarui! ðŸ `);
+      showToastSuccess(`Wishlist "${name}" berhasil diperbarui! 🏠`);
     } else {
       addPostWedding({
         name: name.trim(),
@@ -108,7 +108,7 @@ export default function PostWeddingPage() {
         isAcquired: false,
         isGiftClaimable: true,
       });
-      showToastSuccess(`Wishlist "${name}" berhasil ditambahkan! ðŸ `);
+      showToastSuccess(`Wishlist "${name}" berhasil ditambahkan! 🏠`);
     }
 
     setIsModalOpen(false);
@@ -124,7 +124,7 @@ export default function PostWeddingPage() {
     togglePostWedding(item.id);
     const willBeAcquired = !item.isAcquired;
     if (willBeAcquired) {
-      showToastSuccess(`"${item.name}" ditandai sudah terpenuhi! ðŸŽ‰`);
+      showToastSuccess(`"${item.name}" ditandai sudah terpenuhi! 🎉`);
     } else {
       showToastInfo(`Status "${item.name}" diubah ke belum terpenuhi`);
     }
@@ -161,7 +161,7 @@ export default function PostWeddingPage() {
       const url = `${origin}/registry/${wedding.slug || "kami-berdua"}`;
       navigator.clipboard.writeText(url);
       setCopiedLink(true);
-      showToastSuccess("Tautan wishlist kado berhasil disalin! ðŸŽ");
+      showToastSuccess("Tautan wishlist kado berhasil disalin! 🎁");
       setTimeout(() => setCopiedLink(false), 2500);
     }
   };

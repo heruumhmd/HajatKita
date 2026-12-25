@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import {
@@ -96,7 +96,7 @@ export default function SeserahanPage() {
         purchaseUrl: cleanUrl,
         notes: newNotes,
       });
-      showToastSuccess(`Barang "${newItemName}" berhasil diperbarui! ðŸŽ`);
+      showToastSuccess(`Barang "${newItemName}" berhasil diperbarui! 🎁`);
     } else {
       addSeserahan({
         boxNumber: newBoxNumber,
@@ -109,7 +109,7 @@ export default function SeserahanPage() {
         isPurchased: false,
         notes: newNotes,
       });
-      showToastSuccess(`Barang "${newItemName}" berhasil ditambahkan ke ${boxNames[newBoxNumber] || 'kotak seserahan'}! ðŸŽ`);
+      showToastSuccess(`Barang "${newItemName}" berhasil ditambahkan ke ${boxNames[newBoxNumber] || 'kotak seserahan'}! 🎁`);
     }
 
     setIsModalOpen(false);
@@ -120,7 +120,7 @@ export default function SeserahanPage() {
     toggleSeserahan(item.id);
     const willBePurchased = !item.isPurchased;
     if (willBePurchased) {
-      showToastSuccess(`"${item.name}" ditandai sudah terbeli! ðŸ›ï¸`);
+      showToastSuccess(`"${item.name}" ditandai sudah terbeli! 🛍️`);
     } else {
       showToastInfo(`Status "${item.name}" diubah ke belum terbeli`);
     }
@@ -327,7 +327,7 @@ export default function SeserahanPage() {
                 <h3 className="font-extrabold text-slate-900 text-sm leading-snug">{item.name}</h3>
                 <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
                   <span>Merk: <strong className="text-slate-700">{item.brand}</strong></span>
-                  <span>â€¢</span>
+                  <span>•</span>
                   <span>{item.category}</span>
                 </div>
 

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
@@ -354,7 +354,7 @@ export default function ActivityHistoryPage() {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(fullText);
       setCopiedAudit(true);
-      showToastSuccess("Ringkasan jejak audit berhasil disalin ke papan klip! ðŸ“‹");
+      showToastSuccess("Ringkasan jejak audit berhasil disalin ke papan klip! 📋");
       setTimeout(() => setCopiedAudit(false), 2000);
     }
   };
@@ -387,7 +387,7 @@ export default function ActivityHistoryPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToastSuccess("Berkas audit CSV berhasil diunduh! ðŸ“¥");
+    showToastSuccess("Berkas audit CSV berhasil diunduh! 📥");
   };
 
   const groomName = wedding.groomName || "Suami";
@@ -580,7 +580,7 @@ export default function ActivityHistoryPage() {
                 onClick={() => setSearchQuery("")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 font-bold"
               >
-                âœ•
+                ✕
               </button>
             )}
           </div>
@@ -664,7 +664,7 @@ export default function ActivityHistoryPage() {
                 : "bg-amber-50/70 hover:bg-amber-100/70 text-amber-800 border border-amber-200"
             }`}
           >
-            âœï¸ Ubah
+            ✏️ Ubah
           </button>
           <button
             type="button"
@@ -675,7 +675,7 @@ export default function ActivityHistoryPage() {
                 : "bg-rose-50/70 hover:bg-rose-100/70 text-rose-800 border border-rose-200"
             }`}
           >
-            ðŸ—‘ï¸ Hapus
+            🗑️ Hapus
           </button>
           <button
             type="button"
@@ -686,7 +686,7 @@ export default function ActivityHistoryPage() {
                 : "bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-800 border border-indigo-200"
             }`}
           >
-            ðŸ”‘ Login/Logout
+            🔑 Login/Logout
           </button>
           <button
             type="button"
@@ -697,7 +697,7 @@ export default function ActivityHistoryPage() {
                 : "bg-sky-50/70 hover:bg-sky-100/70 text-sky-800 border border-sky-200"
             }`}
           >
-            âœ“ Status
+            ✓ Status
           </button>
 
           <span className="text-slate-300 mx-1 hidden sm:inline">|</span>

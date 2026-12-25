@@ -8,6 +8,7 @@ import { GET as syncGET, POST as syncPOST } from "../../src/app/api/wedding/sync
 import { POST as loginPOST } from "../../src/app/api/auth/login/route.ts";
 import { POST as logoutPOST } from "../../src/app/api/auth/logout/route.ts";
 import { POST as pairPOST } from "../../src/app/api/partner/pair/route.ts";
+import { POST as pairPreviewPOST } from "../../src/app/api/partner/pair/preview/route.ts";
 import { POST as unpairPOST } from "../../src/app/api/partner/unpair/route.ts";
 import { POST as inviteCodePOST } from "../../src/app/api/wedding/invite-code/route.ts";
 import { POST as resetPOST } from "../../src/app/api/wedding/reset/route.ts";
@@ -70,7 +71,7 @@ test("Real PostgreSQL Integration Suite (Cross-Device & Security)", async (t) =>
       body: JSON.stringify({
         baseVersion: 0,
         wedding: { city: "Yogyakarta", targetBudget: 120000000 },
-        user: { name: "Owner QA", role: "GROOM", avatarCardId: "penguin-groom" },
+        user: { name: "Owner QA", role: "GROOM", avatarCardId: "penguin-groom", profileExplicit: true },
         guests: [{ id: "g-1", name: "Tamu Satu", pax: 4, category: "VIP", envelopeAmount: 500000, _updatedAt: 200 }],
         checklist: [
           { id: "chk-1", title: "Booking Venue", status: "COMPLETED", _updatedAt: 200 },
@@ -243,5 +244,267 @@ test("Real PostgreSQL Integration Suite (Cross-Device & Security)", async (t) =>
       headers: { "x-hajat-token": oldToken },
     }));
     assert.equal(afterLogoutRes.status, 401);
+  });
+
+  await t.test("8. Richer Partner B auto-adopts data & transfers unique slug without 23505", async () => {
+    const emailA = "rich-a@example.test";
+    const emailB = "rich-b@example.test";
+    const tokA = createWorkspaceToken(emailA, "new", 30, 0);
+    const tokB = createWorkspaceToken(emailB, "new", 30, 0);
+
+    const createARes = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokA },
+      body: JSON.stringify({
+        user: { name: "Andi", role: "GROOM", profileExplicit: true },
+        wedding: { title: "Pernikahan Kita" },
+      }),
+    }));
+    const createdA = await createARes.json();
+    assert.equal(createARes.status, 200);
+
+    const createBRes = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB },
+      body: JSON.stringify({
+        user: { name: "Siti", role: "BRIDE", profileExplicit: true },
+        wedding: { city: "Surabaya", targetBudget: 150000000, slug: "siti-andi-2026" },
+        guests: [{ id: "gb-1", name: "Tamu Siti" }, { id: "gb-2", name: "Tamu Keluarga Siti" }],
+        budgetCategories: [{ id: "bb-1", name: "Catering Surabaya", allocated: 50000000, spent: 0, status: "BELUM_BAYAR" }],
+      }),
+    }));
+    assert.equal(createBRes.status, 200);
+
+    const previewRes = await pairPreviewPOST(new NextRequest("http://localhost:3000/api/partner/pair/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB, "x-forwarded-for": "10.10.1.1" },
+      body: JSON.stringify({ inviteCode: createdA.inviteCode }),
+    }));
+    assert.equal(previewRes.status, 200);
+    const previewBody = await previewRes.json();
+    assert.equal(previewBody.requiresChoice, false);
+    assert.equal(previewBody.richestSide, "JOINER");
+    assert.equal(previewBody.recommendedStrategy, "KEEP_JOINER");
+
+    const pairRes = await pairPOST(new NextRequest("http://localhost:3000/api/partner/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB, "x-forwarded-for": "10.10.1.2" },
+      body: JSON.stringify({ inviteCode: createdA.inviteCode, strategy: "AUTO", userName: "Siti" }),
+    }));
+    assert.equal(pairRes.status, 200);
+    const pairBody = await pairRes.json();
+    assert.equal(pairBody.wedding.city, "Surabaya");
+    assert.equal(pairBody.wedding.targetBudget, 150000000);
+    assert.equal(pairBody.wedding.slug, "siti-andi-2026");
+    assert.equal(pairBody.planData.guests.length, 2);
+    assert.equal(pairBody.planData.budgetCategories.length, 1);
+  });
+
+  await t.test("9. Both populated triggers requiresChoice and MERGE_RICHEST_PRIORITY merges both", async () => {
+    const emailA = "both-a@example.test";
+    const emailB = "both-b@example.test";
+    const tokA = createWorkspaceToken(emailA, "new", 30, 0);
+    const tokB = createWorkspaceToken(emailB, "new", 30, 0);
+
+    const aRes = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokA },
+      body: JSON.stringify({
+        user: { name: "Raka", role: "GROOM", profileExplicit: true },
+        wedding: { city: "Bandung", weddingDate: "2026-12-12", targetBudget: 100000000 },
+        checklist: [{ id: "ca1", title: "Venue" }, { id: "ca2", title: "KUA" }, { id: "ca3", title: "MUA" }],
+      }),
+    }));
+    const aBody = await aRes.json();
+
+    await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB },
+      body: JSON.stringify({
+        user: { name: "Dina", role: "BRIDE", profileExplicit: true },
+        wedding: { city: "Jakarta", weddingDate: "2026-12-20", venueName: "Gedung Serbaguna" },
+        seserahan: [{ id: "sb1", name: "Mukena" }],
+      }),
+    }));
+
+    const previewRes = await pairPreviewPOST(new NextRequest("http://localhost:3000/api/partner/pair/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB, "x-forwarded-for": "10.10.2.1" },
+      body: JSON.stringify({ inviteCode: aBody.inviteCode }),
+    }));
+    assert.equal(previewRes.status, 200);
+    const previewBody = await previewRes.json();
+    assert.equal(previewBody.requiresChoice, true);
+    assert.equal(previewBody.richestSide, "TARGET");
+
+    const pairRes = await pairPOST(new NextRequest("http://localhost:3000/api/partner/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB, "x-forwarded-for": "10.10.2.2" },
+      body: JSON.stringify({ inviteCode: aBody.inviteCode, strategy: "MERGE_RICHEST_PRIORITY", userName: "Dina" }),
+    }));
+    assert.equal(pairRes.status, 200);
+    const pairBody = await pairRes.json();
+    assert.equal(pairBody.wedding.city, "Bandung");
+    assert.equal(pairBody.wedding.weddingDate, "2026-12-12");
+    assert.equal(pairBody.wedding.venueName, "Gedung Serbaguna");
+    assert.equal(pairBody.planData.checklist.length, 3);
+    assert.equal(pairBody.planData.seserahan.length, 1);
+  });
+
+  await t.test("10. Cross-device ETag invalidates from 304 to 200 when partner pairs", async () => {
+    const emailA = "etag-a@example.test";
+    const emailB = "etag-b@example.test";
+    const tokA = createWorkspaceToken(emailA, "new", 30, 0);
+    const tokB = createWorkspaceToken(emailB, "new", 30, 0);
+
+    const aCreate = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokA },
+      body: JSON.stringify({ user: { name: "Etag A", role: "GROOM", profileExplicit: true }, wedding: { city: "Yogyakarta" } }),
+    }));
+    const aData = await aCreate.json();
+
+    const firstGet = await syncGET(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      headers: { "x-hajat-token": tokA },
+    }));
+    assert.equal(firstGet.status, 200);
+    const etag = firstGet.headers.get("ETag");
+    assert.ok(etag);
+
+    const cachedGet = await syncGET(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      headers: { "x-hajat-token": tokA, "If-None-Match": etag },
+    }));
+    assert.equal(cachedGet.status, 304);
+
+    await pairPOST(new NextRequest("http://localhost:3000/api/partner/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB, "x-forwarded-for": "10.10.3.1" },
+      body: JSON.stringify({ inviteCode: aData.inviteCode, userName: "Etag B" }),
+    }));
+
+    const afterPairGet = await syncGET(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      headers: { "x-hajat-token": tokA, "If-None-Match": etag },
+    }));
+    assert.equal(afterPairGet.status, 200);
+    const afterPairBody = await afterPairGet.json();
+    assert.equal(afterPairBody.wedding.isPartnerConnected, true);
+    assert.equal(afterPairBody.wedding.partnerInfo.email, emailB);
+  });
+
+  await t.test("11. Device 2 sync preserves existing role and non-empty scalars unless explicit", async () => {
+    const emailB = "etag-b@example.test";
+    const tokB = createWorkspaceToken(emailB, "new", 30, 0);
+
+    const beforeGet = await syncGET(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      headers: { "x-hajat-token": tokB },
+    }));
+    const beforeBody = await beforeGet.json();
+    assert.equal(beforeBody.user.role, "BRIDE");
+
+    const stealthRes = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB },
+      body: JSON.stringify({
+        baseVersion: beforeBody.version,
+        user: { name: "Etag B", role: "GROOM" }, // no profileExplicit
+        wedding: { city: "", targetBudget: 0 }, // no explicitProfileSave
+      }),
+    }));
+    assert.equal(stealthRes.status, 200);
+    const stealthBody = await stealthRes.json();
+    assert.equal(stealthBody.user.role, "BRIDE");
+    assert.equal(stealthBody.wedding.city, "Yogyakarta");
+  });
+
+  await t.test("12. Partner B unpair immediately returns solo workspace & reconnect restores", async () => {
+    const emailA = "rich-a@example.test";
+    const emailB = "rich-b@example.test";
+    const tokA = createWorkspaceToken(emailA, "new", 30, 0);
+    const tokB = createWorkspaceToken(emailB, "new", 30, 0);
+
+    const unpairRes = await unpairPOST(new NextRequest("http://localhost:3000/api/partner/unpair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB, "x-forwarded-for": "10.10.4.1" },
+      body: JSON.stringify({}),
+    }));
+    assert.equal(unpairRes.status, 200);
+    const unpairBody = await unpairRes.json();
+    assert.equal(unpairBody.exists, true);
+    assert.equal(unpairBody.wedding.isPartnerConnected, false);
+
+    const ownerGet = await syncGET(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      headers: { "x-hajat-token": tokA },
+    }));
+    const ownerBody = await ownerGet.json();
+    assert.equal(ownerBody.wedding.isPartnerConnected, false);
+
+    const reconnectRes = await pairPOST(new NextRequest("http://localhost:3000/api/partner/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokB, "x-forwarded-for": "10.10.4.2" },
+      body: JSON.stringify({ inviteCode: ownerBody.wedding.inviteCode, userName: "Siti" }),
+    }));
+    assert.equal(reconnectRes.status, 200);
+    const reconnectBody = await reconnectRes.json();
+    assert.equal(reconnectBody.isRestoredFromSamePartner, true);
+    assert.equal(reconnectBody.wedding.isPartnerConnected, true);
+  });
+
+  await t.test("13. Scenario 2b isolates ex-partner, carries pure solo new partner, and second unpair succeeds", async () => {
+    const emailOwner = "iso-owner@example.test";
+    const emailEx = "iso-ex@example.test";
+    const emailNew = "iso-new@example.test";
+    const tokOwner = createWorkspaceToken(emailOwner, "new", 30, 0);
+    const tokEx = createWorkspaceToken(emailEx, "new", 30, 0);
+    const tokNew = createWorkspaceToken(emailNew, "new", 30, 0);
+
+    const oCreate = await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokOwner },
+      body: JSON.stringify({
+        user: { name: "Owner Iso", role: "GROOM", profileExplicit: true },
+        checklist: [{ id: "ex-item-1", title: "Rahasia Mantan" }],
+      }),
+    }));
+    const oData = await oCreate.json();
+
+    await pairPOST(new NextRequest("http://localhost:3000/api/partner/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokEx, "x-forwarded-for": "10.10.5.1" },
+      body: JSON.stringify({ inviteCode: oData.inviteCode, userName: "Mantan" }),
+    }));
+
+    const u1Res = await unpairPOST(new NextRequest("http://localhost:3000/api/partner/unpair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokOwner, "x-forwarded-for": "10.10.5.2" },
+      body: JSON.stringify({}),
+    }));
+    const u1Body = await u1Res.json();
+    assert.equal(u1Res.status, 200);
+
+    await syncPOST(new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokNew },
+      body: JSON.stringify({
+        user: { name: "Pasangan Baru", role: "BRIDE", profileExplicit: true },
+        guests: [{ id: "new-g1", name: "Tamu Baru 1" }, { id: "new-g2", name: "Tamu Baru 2" }],
+      }),
+    }));
+
+    const p2Res = await pairPOST(new NextRequest("http://localhost:3000/api/partner/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokNew, "x-forwarded-for": "10.10.5.3" },
+      body: JSON.stringify({ inviteCode: u1Body.inviteCode, userName: "Pasangan Baru" }),
+    }));
+    assert.equal(p2Res.status, 200);
+    const p2Body = await p2Res.json();
+    assert.equal(p2Body.planData.checklist?.length || 0, 0, "Ex-partner item must NOT leak");
+    assert.equal(p2Body.planData.guests?.length || 0, 2, "New partner pure solo items must carry over");
+
+    const u2Res = await unpairPOST(new NextRequest("http://localhost:3000/api/partner/unpair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-hajat-token": tokOwner, "x-forwarded-for": "10.10.5.4" },
+      body: JSON.stringify({}),
+    }));
+    assert.equal(u2Res.status, 200, "Second unpair must succeed without idx_weddings_unique_solo_primary 23505");
   });
 });

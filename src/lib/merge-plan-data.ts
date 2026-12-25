@@ -220,6 +220,15 @@ export function mergeEntityList<T extends MergeableRecord>(
         );
       }
 
+      if (Array.isArray(ex.stages) || Array.isArray(matchedIncoming.stages)) {
+        merged.stages = mergeEntityList(
+          asRecordArray(ex.stages),
+          asRecordArray(matchedIncoming.stages),
+          "name",
+          deletedIdsSet
+        );
+      }
+
       result.push(merged as T);
       if (merged.id && typeof merged.id === "string") seenIds.add(merged.id);
       if (fk) seenFallbackKeys.add(fk);

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import {
@@ -57,7 +57,7 @@ export default function VendorsPage() {
     toggleVendorStage(vendor.id, stageIndex);
     const willBePaid = !stage.isPaid;
     if (willBePaid) {
-      showToastSuccess(`Termin "${stage.name}" ditandai terbayar! ðŸ’°`);
+      showToastSuccess(`Termin "${stage.name}" ditandai terbayar! 💰`);
     } else {
       showToastInfo(`Status termin "${stage.name}" dikembalikan ke belum bayar`);
     }
@@ -123,7 +123,7 @@ export default function VendorsPage() {
             },
           ],
         });
-        showToastSuccess(`Kontrak vendor "${vendorName}" berhasil diperbarui! ðŸ¤`);
+        showToastSuccess(`Kontrak vendor "${vendorName}" berhasil diperbarui! 🤝`);
       } else {
         // Default safe Indonesian wedding payment milestones
         const defaultStages = [
@@ -158,7 +158,7 @@ export default function VendorsPage() {
           contactPhone,
           stages: defaultStages,
         });
-        showToastSuccess(`Vendor "${vendorName}" berhasil didaftarkan! ðŸ“`);
+        showToastSuccess(`Vendor "${vendorName}" berhasil didaftarkan! 📝`);
       }
 
       setIsModalOpen(false);

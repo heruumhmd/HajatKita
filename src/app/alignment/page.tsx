@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState } from "react";
 import { HeartHandshake, CheckCircle2, Plus, Edit2, Trash2, BookOpen } from "lucide-react";
@@ -62,7 +62,7 @@ export default function AlignmentPage() {
     toggleAlignmentAgreed(topic.id);
     const willBeAgreed = !topic.isAgreed;
     if (willBeAgreed) {
-      showToastSuccess("Topik disepakati bersama pasangan! ðŸ¤");
+      showToastSuccess("Topik disepakati bersama pasangan! 🤝");
     } else {
       showToastInfo("Status kesepakatan topik dibatalkan");
     }
@@ -108,7 +108,7 @@ export default function AlignmentPage() {
     });
     if (!isConfirmed) return;
     loadRecommendedAlignmentTopics();
-    showToastSuccess("Rekomendasi topik pranikah berhasil dimuat! ðŸ’¡");
+    showToastSuccess("Rekomendasi topik pranikah berhasil dimuat! 💡");
   };
 
   const handleSaveAnswer = (e: React.FormEvent) => {
@@ -121,7 +121,7 @@ export default function AlignmentPage() {
     }
 
     updateAlignmentAnswer(answeringTopicId, activeAnswerRole, answerInput);
-    showToastSuccess("Jawaban Anda berhasil disimpan! ðŸ’¬");
+    showToastSuccess("Jawaban Anda berhasil disimpan! 💬");
     setAnsweringTopicId(null);
     setAnswerInput("");
   };
@@ -133,10 +133,10 @@ export default function AlignmentPage() {
 
     if (editingTopic) {
       editAlignmentTopic(editingTopic.id, question, category);
-      showToastSuccess("Topik diskusi berhasil diperbarui! ðŸ“");
+      showToastSuccess("Topik diskusi berhasil diperbarui! 📝");
     } else {
       addAlignmentTopic(question, category);
-      showToastSuccess("Topik diskusi baru berhasil ditambahkan! ðŸ’¡");
+      showToastSuccess("Topik diskusi baru berhasil ditambahkan! 💡");
     }
     setIsTopicModalOpen(false);
     setEditingTopic(null);
@@ -258,7 +258,7 @@ export default function AlignmentPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                    Topik #{idx + 1} â€¢ {t.category}
+                    Topik #{idx + 1} • {t.category}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${

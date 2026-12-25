@@ -56,6 +56,19 @@ export const claimGiftSchema = z.object({
     .max(100, { error: "Nama maksimal 100 karakter" }),
 });
 
+export const pairStrategySchema = z
+  .enum(["AUTO", "MERGE_RICHEST_PRIORITY", "KEEP_RICHEST", "KEEP_TARGET", "KEEP_JOINER"])
+  .optional()
+  .default("AUTO");
+
+export const pairPreviewSchema = z.object({
+  inviteCode: z
+    .string({ error: "Kode pasangan wajib diisi" })
+    .trim()
+    .min(1, { error: "Kode pasangan wajib diisi" })
+    .max(40),
+});
+
 export const pairSchema = z.object({
   inviteCode: z
     .string({ error: "Kode pasangan wajib diisi" })
@@ -65,6 +78,7 @@ export const pairSchema = z.object({
   userName: z.string().trim().max(120).optional(),
   userRole: z.enum(["GROOM", "BRIDE"]).optional(),
   userAvatarCardId: z.string().trim().max(60).optional(),
+  strategy: pairStrategySchema,
 });
 
 export const unpairSchema = z.object({
@@ -75,6 +89,7 @@ export const syncPayloadSchema = z
   .object({
     baseVersion: z.number().int().min(0).optional(),
     resetAt: z.number().nonnegative().optional(),
+    explicitProfileSave: z.boolean().optional(),
     wedding: z.record(z.string(), z.unknown()).optional(),
     user: z.record(z.string(), z.unknown()).nullable().optional(),
     savingContributions: z.array(z.record(z.string(), z.unknown())).optional(),

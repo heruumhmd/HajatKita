@@ -13,7 +13,16 @@ import { sortKeysRecursively, canonicalizePlanPayload, hashPayload } from "@/lib
 import { getDefaultCuteCardForRole } from "@/lib/cute-cards";
 import { showToastWarning } from "@/lib/swal";
 import { UIModalProvider, useUIModals } from "@/context/ui-modal-context";
-import { useCloudSync, type WorkspaceSnapshot } from "@/hooks/use-cloud-sync";
+import {
+  useCloudSync,
+  type SyncStatus,
+  type WorkspaceSnapshot,
+} from "@/hooks/use-cloud-sync";
+import type {
+  PairActionResult,
+  PairPreviewResponse,
+} from "@/hooks/use-partner-actions";
+import type { PairMergeStrategy } from "@/lib/workspace-reconciler";
 import { usePlanningActions } from "@/hooks/use-planning-actions";
 import { useSavingsActions } from "@/hooks/use-savings-actions";
 import { useGuestActions } from "@/hooks/use-guest-actions";
@@ -96,11 +105,14 @@ export interface WeddingContextType {
   logout: () => Promise<void>;
   updateUserProfile: (data: Partial<User>) => void;
   requireAuth: (callback?: () => void) => boolean;
-  pairWithPartner: (inviteCode: string) => Promise<{ success: boolean; message: string }>;
+  previewPairWithPartner: (inviteCode: string) => Promise<PairPreviewResponse>;
+  pairWithPartner: (inviteCode: string, strategy?: PairMergeStrategy) => Promise<PairActionResult>;
   unpairPartner: () => Promise<{ success: boolean; message: string }>;
   generateNewInviteCode: () => Promise<void>;
-  syncNow: () => Promise<boolean>;
+  syncNow: (options?: { explicitProfileSave?: boolean }) => Promise<boolean>;
   refreshWorkspace: () => Promise<void>;
+  lastSyncedAt: number | null;
+  syncStatus: SyncStatus;
   updateWedding: (data: Partial<WeddingProject>) => void;
   addSavingContribution: (item: Omit<SavingContribution, "id"> & { id?: string }) => void;
   editSavingContribution: (idOrIdx: string | number, item: Omit<SavingContribution, "percentage">) => void;
@@ -193,6 +205,7 @@ function WeddingProviderInner({
   const [resetAt, setResetAt] = useState<number | undefined>(undefined);
 
   const localRevisionRef = useRef(0);
+  const profileDirtyRef = useRef(false);
   const deletedItemIdsRef = useRef<Set<string>>(new Set());
 
   const snapshotRef = useRef<WorkspaceSnapshot>({
@@ -264,54 +277,95 @@ function WeddingProviderInner({
 
   const applyRemoteState = useCallback(
     (nextWedding: WeddingProject, planData: PlanData, user?: User | null) => {
-      if (user) setCurrentUser(user);
+      if (user) {
+        setCurrentUser((prev) => {
+          if (
+            prev &&
+            prev.id === user.id &&
+            prev.name === user.name &&
+            prev.nickname === user.nickname &&
+            prev.email === user.email &&
+            prev.image === user.image &&
+            prev.avatarCardId === user.avatarCardId &&
+            prev.role === user.role &&
+            prev.phone === user.phone &&
+            prev.bio === user.bio
+          ) {
+            return prev;
+          }
+          return user;
+        });
+      }
       setWedding(nextWedding);
-      if (Array.isArray(planData.savingContributions)) {
-        setSavingContributions(planData.savingContributions as unknown as SavingContribution[]);
-      }
-      if (Array.isArray(planData.checklist)) {
-        setChecklist(planData.checklist as unknown as ChecklistItem[]);
-      }
-      if (Array.isArray(planData.seserahan)) {
-        setSeserahan(planData.seserahan as unknown as SeserahanItem[]);
-      }
-      if (Array.isArray(planData.postWedding)) {
-        setPostWedding(planData.postWedding as unknown as PostWeddingItem[]);
-      }
-      if (Array.isArray(planData.guests)) {
-        setGuests(planData.guests as unknown as GuestItem[]);
-      }
-      if (planData.familyQuota) {
-        setFamilyQuota({ ...defaultFamilyQuota, ...(planData.familyQuota as unknown as Partial<FamilyQuota>) });
-      }
-      if (Array.isArray(planData.rundown)) {
-        setRundown(planData.rundown as unknown as RundownItem[]);
-      }
-      if (Array.isArray(planData.budgetCategories)) {
-        setBudgetCategories(planData.budgetCategories as unknown as BudgetCategory[]);
-      }
-      if (Array.isArray(planData.vendors)) {
-        setVendors(planData.vendors as unknown as VendorMilestone[]);
-      }
-      if (Array.isArray(planData.alignmentTopics)) {
-        setAlignmentTopics(planData.alignmentTopics as unknown as AlignmentTopic[]);
-      }
-      if (Array.isArray(planData.adminSteps) && planData.adminSteps.length > 0) {
-        setAdminSteps(planData.adminSteps as unknown as AdminStep[]);
-      }
-      if (Array.isArray(planData.activityLogs)) {
-        setActivityLogs(planData.activityLogs as unknown as ActivityLog[]);
-      }
-      if (Array.isArray(planData.lifeGoals)) {
-        setLifeGoals(planData.lifeGoals as unknown as LifeSavingsGoal[]);
-      }
-      if (Array.isArray(planData.deletedItemIds)) {
-        deletedItemIdsRef.current = new Set(planData.deletedItemIds);
-        setDeletedItemIds(planData.deletedItemIds);
-      }
-      if (typeof planData.resetAt === "number") {
-        setResetAt(planData.resetAt);
-      }
+      setSavingContributions(
+        Array.isArray(planData.savingContributions)
+          ? (planData.savingContributions as unknown as SavingContribution[])
+          : []
+      );
+      setChecklist(
+        Array.isArray(planData.checklist)
+          ? (planData.checklist as unknown as ChecklistItem[])
+          : []
+      );
+      setSeserahan(
+        Array.isArray(planData.seserahan)
+          ? (planData.seserahan as unknown as SeserahanItem[])
+          : []
+      );
+      setPostWedding(
+        Array.isArray(planData.postWedding)
+          ? (planData.postWedding as unknown as PostWeddingItem[])
+          : []
+      );
+      setGuests(
+        Array.isArray(planData.guests)
+          ? (planData.guests as unknown as GuestItem[])
+          : []
+      );
+      setFamilyQuota(
+        planData.familyQuota
+          ? { ...defaultFamilyQuota, ...(planData.familyQuota as unknown as Partial<FamilyQuota>) }
+          : defaultFamilyQuota
+      );
+      setRundown(
+        Array.isArray(planData.rundown)
+          ? (planData.rundown as unknown as RundownItem[])
+          : []
+      );
+      setBudgetCategories(
+        Array.isArray(planData.budgetCategories)
+          ? (planData.budgetCategories as unknown as BudgetCategory[])
+          : []
+      );
+      setVendors(
+        Array.isArray(planData.vendors)
+          ? (planData.vendors as unknown as VendorMilestone[])
+          : []
+      );
+      setAlignmentTopics(
+        Array.isArray(planData.alignmentTopics)
+          ? (planData.alignmentTopics as unknown as AlignmentTopic[])
+          : []
+      );
+      setAdminSteps(
+        Array.isArray(planData.adminSteps) && planData.adminSteps.length > 0
+          ? (planData.adminSteps as unknown as AdminStep[])
+          : officialAdminSteps
+      );
+      setActivityLogs(
+        Array.isArray(planData.activityLogs)
+          ? (planData.activityLogs as unknown as ActivityLog[])
+          : []
+      );
+      setLifeGoals(
+        Array.isArray(planData.lifeGoals)
+          ? (planData.lifeGoals as unknown as LifeSavingsGoal[])
+          : []
+      );
+      const nextDeleted = Array.isArray(planData.deletedItemIds) ? planData.deletedItemIds : [];
+      deletedItemIdsRef.current = new Set(nextDeleted);
+      setDeletedItemIds(nextDeleted);
+      setResetAt(typeof planData.resetAt === "number" ? planData.resetAt : undefined);
     },
     []
   );
@@ -341,9 +395,9 @@ function WeddingProviderInner({
     isInitialized,
     isLoggedIn,
     currentUser,
-    setCurrentUser,
     snapshotRef,
     localRevisionRef,
+    profileDirtyRef,
     applyRemoteState,
     resetLocalState,
     setIsAuthModalOpen: modals.setIsAuthModalOpen,
@@ -427,6 +481,7 @@ function WeddingProviderInner({
 
   const updateUserProfile = useCallback(
     (data: Partial<User>) => {
+      profileDirtyRef.current = true;
       setCurrentUser((prev) => (prev ? { ...prev, ...data } : prev));
       markDirty();
       addActivity(data.name || actorName, data.role || actorRole, "Memperbarui profil akun", {
@@ -480,11 +535,14 @@ function WeddingProviderInner({
       logout: sync.logout,
       updateUserProfile,
       requireAuth,
+      previewPairWithPartner: sync.previewPairWithPartner,
       pairWithPartner: sync.pairWithPartner,
       unpairPartner: sync.unpairPartner,
       generateNewInviteCode: sync.generateNewInviteCode,
       syncNow: sync.syncNow,
       refreshWorkspace: sync.refreshWorkspace,
+      lastSyncedAt: sync.lastSyncedAt,
+      syncStatus: sync.syncStatus,
       ...planning,
       ...savings,
       ...guestActions,

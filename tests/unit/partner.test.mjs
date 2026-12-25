@@ -195,7 +195,7 @@ test("Unit Suite: Partner Helper & Reciprocal Identity Resolution", async (t) =>
     assert.equal(singleDisplay.coupleTitle, "Hajat Farhan");
   });
 
-  await t.test("Complementary role assignment: Owner as GROOM gives partner BRIDE role with duck-bride avatar fallback", () => {
+  await t.test("Complementary role assignment: Owner as GROOM gives partner BRIDE role with champagne-melati avatar fallback", () => {
     const wedding = {
       id: "w-10",
       title: "Pernikahan Kita",
@@ -218,10 +218,10 @@ test("Unit Suite: Partner Helper & Reciprocal Identity Resolution", async (t) =>
     assert.equal(partner.role, "BRIDE");
     assert.equal(partner.name, "Fatimah");
     assert.equal(partner.email, "bride-partner@example.test");
-    assert.equal(partner.avatarCardId, "duck-bride");
+    assert.equal(partner.avatarCardId, "champagne-melati");
   });
 
-  await t.test("Complementary role assignment: Owner as BRIDE gives partner GROOM role with penguin-groom avatar fallback", () => {
+  await t.test("Complementary role assignment: Owner as BRIDE gives partner GROOM role with soga-kawung avatar fallback", () => {
     const wedding = {
       id: "w-11",
       title: "Pernikahan Kita",
@@ -244,7 +244,7 @@ test("Unit Suite: Partner Helper & Reciprocal Identity Resolution", async (t) =>
     assert.equal(partner.role, "GROOM");
     assert.equal(partner.name, "Zaid");
     assert.equal(partner.email, "groom-partner@example.test");
-    assert.equal(partner.avatarCardId, "penguin-groom");
+    assert.equal(partner.avatarCardId, "soga-kawung");
   });
 
   await t.test("getCoupleDisplayName handles blank names and generic placeholders gracefully", () => {

@@ -37,6 +37,7 @@ test.describe("E2E: Multi-Device Responsive Matrix", () => {
       for (const route of WORKSPACE_ROUTES) {
         await page.goto(route);
         await page.waitForLoadState("domcontentloaded");
+        await page.locator("h1").first().waitFor({ state: "visible", timeout: 5000 });
 
         const metrics = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import { Gem, Utensils, Heart, Edit2, Check } from "lucide-react";
@@ -47,7 +47,7 @@ export default function CeremonyPage() {
       saksiNikah: saksi,
     });
     await syncNow();
-    showToastSuccess("Detail sakral akad nikah berhasil disimpan! ðŸ’");
+    showToastSuccess("Detail sakral akad nikah berhasil disimpan! 💍");
     setIsEditingCeremony(false);
   };
 
