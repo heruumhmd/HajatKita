@@ -1,43 +1,63 @@
 "use client";
 
-import React, { useState } from "react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
-import { Wallet, Plus, TrendingUp, Sparkles, CheckCircle2, Trash2, Edit2 } from "lucide-react";
+import React, { useId, useState } from "react";
+import { Wallet, Plus, TrendingUp, CheckCircle2, Trash2, Edit2 } from "lucide-react";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 import { useWedding } from "@/context/wedding-context";
 import { showToastSuccess, showConfirmDialog } from "@/lib/swal";
-import confetti from "canvas-confetti";
+import { Modal } from "@/components/ui/modal";
+
+const EDITORIAL_DONUT_PALETTE = [
+  "#8C3B2B",
+  "#1E3A5F",
+  "#855F22",
+  "#166534",
+  "#57534E",
+];
 
 export function SavingDonutCard() {
-  const { wedding, savingContributions, addSavingContribution, editSavingContribution, deleteSavingContribution, requireAuth } = useWedding();
+  const {
+    wedding,
+    savingContributions,
+    addSavingContribution,
+    editSavingContribution,
+    deleteSavingContribution,
+    requireAuth,
+  } = useWedding();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | number | null>(null);
   const [depositAmount, setDepositAmount] = useState("");
   const [contributor, setContributor] = useState("Calon Suami");
   const [customLabel, setCustomLabel] = useState("");
-  const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  const target = wedding.targetBudget || 100000000;
+  const contributorId = useId();
+  const labelId = useId();
+  const amountId = useId();
+
+  const target = wedding.targetBudget && wedding.targetBudget > 0 ? wedding.targetBudget : 0;
   const totalCollected = savingContributions.reduce((acc, curr) => acc + curr.amount, 0);
-  const remaining = Math.max(0, target - totalCollected);
-  const percentage = target > 0 ? ((totalCollected / target) * 100).toFixed(1) : "0";
+  const remaining = target > 0 ? Math.max(0, target - totalCollected) : 0;
+  const rawPct = target > 0 ? Math.min(100, (totalCollected / target) * 100) : 0;
+  const percentage = target > 0 ? ((totalCollected / target) * 100).toFixed(1) : "0.0";
 
-  // Palette colors for contributors
-  const palette = ["#1D50A2", "#5D92DC", "#C59B3C", "#E11D48", "#10B981"];
+  const radius = 58;
+  const circumference = 2 * Math.PI * radius;
+  const totalForChart = target > 0 ? Math.max(target, totalCollected) : Math.max(totalCollected, 1);
 
-  // Data for Donut Chart
-  const chartData = [
-    ...savingContributions.map((c, idx) => ({
-      name: c.label,
-      value: c.amount,
-      color: c.color || palette[idx % palette.length],
-    })),
-    {
-      name: "Kekurangan Menuju Target",
-      value: remaining,
-      color: "#E2E8F0",
-    },
-  ];
+  let cumulativeOffset = 0;
+  const segments = savingContributions.map((item, idx) => {
+    const fraction = Math.max(0, item.amount) / totalForChart;
+    const dashLength = fraction * circumference;
+    const offset = -cumulativeOffset;
+    cumulativeOffset += dashLength;
+    return {
+      key: item.id || `${item.label}-${idx}`,
+      label: item.label,
+      color: EDITORIAL_DONUT_PALETTE[idx % EDITORIAL_DONUT_PALETTE.length],
+      dashLength,
+      offset,
+    };
+  });
 
   const handleOpenAdd = () => {
     if (!requireAuth()) return;
@@ -50,7 +70,9 @@ export function SavingDonutCard() {
 
   const handleOpenEdit = (idOrIdx: string | number) => {
     if (!requireAuth()) return;
-    const item = savingContributions.find((c, i) => (typeof idOrIdx === "string" ? c.id === idOrIdx : i === idOrIdx));
+    const item = savingContributions.find((c, i) =>
+      typeof idOrIdx === "string" ? c.id === idOrIdx : i === idOrIdx
+    );
     if (!item) return;
     setEditingId(item.id || idOrIdx);
     setDepositAmount(item.amount.toString());
@@ -67,24 +89,25 @@ export function SavingDonutCard() {
     setIsModalOpen(true);
   };
 
-  const handleSaveDeposit = (e: React.FormEvent) => {
+  const handleSaveDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amountNum = parseFloat(depositAmount);
-    if (!amountNum || amountNum <= 0) return;
+    const amountNum = Number(depositAmount);
+    if (!Number.isFinite(amountNum) || amountNum < 1) return;
 
     const label = customLabel.trim() || `Tabungan ${contributor}`;
 
     if (editingId !== null) {
-      const existing = savingContributions.find((c, i) => (typeof editingId === "string" ? c.id === editingId : i === editingId));
+      const existing = savingContributions.find((c, i) =>
+        typeof editingId === "string" ? c.id === editingId : i === editingId
+      );
       editSavingContribution(editingId, {
         label,
         amount: amountNum,
-        color: existing?.color || palette[0],
+        color: existing?.color || EDITORIAL_DONUT_PALETTE[0],
       });
-      setSuccessToast(`Berhasil memperbarui setoran ${formatRupiah(amountNum)}!`);
-      showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil diperbarui! 💰`);
+      showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil diperbarui`);
     } else {
-      const color = palette[savingContributions.length % palette.length];
+      const color = EDITORIAL_DONUT_PALETTE[savingContributions.length % EDITORIAL_DONUT_PALETTE.length];
       addSavingContribution({
         label,
         amount: amountNum,
@@ -92,272 +115,264 @@ export function SavingDonutCard() {
         color,
       });
 
-      // Confetti
       try {
-        confetti({
-          particleCount: 60,
-          spread: 70,
+        const confettiModule = await import("canvas-confetti");
+        confettiModule.default({
+          particleCount: 45,
+          spread: 60,
           origin: { y: 0.7 },
-          colors: ["#1D50A2", "#C59B3C", "#5D92DC", "#F43F5E"],
+          colors: ["#8C3B2B", "#1E3A5F", "#C29B52"],
         });
       } catch {
-        // safe
+        // Confetti is purely decorative
       }
 
-      setSuccessToast(`Berhasil menambah setoran ${formatRupiah(amountNum)}!`);
-      showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil dicatat! 🎉`);
+      showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil dicatat`);
     }
 
     setIsModalOpen(false);
     setEditingId(null);
     setDepositAmount("");
     setCustomLabel("");
-    setTimeout(() => setSuccessToast(null), 4000);
   };
 
   const handleDeleteDeposit = async (idOrIdx: string | number) => {
     if (!requireAuth()) return;
-    const item = savingContributions.find((c, i) => (typeof idOrIdx === "string" ? c.id === idOrIdx : i === idOrIdx));
-    const isConfirmed = await showConfirmDialog({
+    const item = savingContributions.find((c, i) =>
+      typeof idOrIdx === "string" ? c.id === idOrIdx : i === idOrIdx
+    );
+    if (!item) return;
+
+    const confirmed = await showConfirmDialog({
       title: "Hapus Setoran Tabungan?",
-      text: `Apakah Anda yakin ingin menghapus data setoran "${item?.label || 'Setoran'}" senilai ${formatRupiah(item?.amount || 0)}?`,
+      text: `Hapus catatan "${item.label}" sebesar ${formatRupiah(item.amount)}?`,
       confirmButtonText: "Ya, Hapus",
+      isDestructive: true,
     });
-    if (!isConfirmed) return;
-    deleteSavingContribution(idOrIdx);
-    showToastSuccess("Setoran tabungan berhasil dihapus");
+
+    if (confirmed) {
+      deleteSavingContribution(idOrIdx);
+      showToastSuccess("Catatan setoran dihapus");
+    }
   };
 
   return (
-    <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-subtle-sm relative overflow-hidden">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs">
-            <Wallet className="w-5 h-5 text-pastel-700" />
+    <div className="bg-white rounded-2xl border border-[#E6DFD3] p-5 sm:p-6 shadow-editorial-sm flex flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-[#1C1917]">
+            <Wallet className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />
+            <h2 className="font-semibold text-base">Tabungan Bersama</h2>
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 font-serif">
-              Target Tabungan Nikah Bersama
-            </h2>
-            <p className="text-xs text-slate-500">
-              Visualisasi progres tabungan bersama &amp; porsi calon suami/istri
-            </p>
-          </div>
+          <p className="text-xs text-[#57534E] mt-1">
+            {target > 0
+              ? `Target anggaran ${formatRupiah(target)}`
+              : "Atur target anggaran pernikahan di halaman Akun"}
+          </p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs transition-all shadow-xs w-full sm:w-auto"
+          className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white text-xs font-semibold transition-colors"
         >
-          <Plus className="w-4 h-4" />
-          Setor Tabungan
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          Catat Setoran
         </button>
       </div>
 
-      {/* Success Banner */}
-      {successToast && (
-        <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>{successToast}</span>
+      <div className="grid grid-cols-1 sm:grid-cols-[152px_1fr] gap-5 items-center">
+        <div
+          className="relative w-[152px] h-[152px] mx-auto sm:mx-0 flex items-center justify-center"
+          role="img"
+          aria-label={
+            target > 0
+              ? `Progres tabungan ${percentage} persen, terkumpul ${formatRupiah(totalCollected)} dari ${formatRupiah(target)}`
+              : `Total tabungan terkumpul ${formatRupiah(totalCollected)}`
+          }
+        >
+          <svg viewBox="0 0 144 144" className="w-full h-full -rotate-90" aria-hidden="true">
+            <circle
+              cx="72"
+              cy="72"
+              r={radius}
+              fill="none"
+              stroke="#F3EFE8"
+              strokeWidth="14"
+            />
+            {segments.map((seg) => (
+              <circle
+                key={seg.key}
+                cx="72"
+                cy="72"
+                r={radius}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth="14"
+                strokeDasharray={`${seg.dashLength} ${circumference}`}
+                strokeDashoffset={seg.offset}
+                strokeLinecap="butt"
+              />
+            ))}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+            <span className="font-mono text-xl font-bold text-[#1C1917] tabular-nums">
+              {target > 0 ? `${Math.round(rawPct)}%` : "—"}
+            </span>
+            <span className="text-[11px] font-medium text-[#57534E]">
+              {target > 0 ? "Terkumpul" : "Belum diset"}
+            </span>
+          </div>
         </div>
-      )}
 
-      {/* Main Content Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        {/* Left Side: Donut Chart */}
-        <div className="lg:col-span-5 flex flex-col items-center justify-center relative">
-          <div className="w-48 h-48 sm:w-56 sm:h-56 relative flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius="65%"
-                  outerRadius="90%"
-                  paddingAngle={savingContributions.length > 0 ? 3 : 0}
-                  dataKey="value"
-                  strokeWidth={0}
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value: any) => [formatRupiah(Number(value) || 0), "Jumlah"]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-
-            {/* Inner Center Content */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                Terkumpul
-              </span>
-              <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono tracking-tight">
-                {percentage}%
-              </span>
-              <span className="text-[10px] text-slate-500 font-medium">
+        <div className="space-y-3 min-w-0">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-[#FAF8F5] border border-[#E6DFD3] p-3">
+              <p className="text-[11px] font-medium text-[#57534E]">Terkumpul</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-[#1C1917] tabular-nums mt-0.5 truncate">
                 {formatShortRupiah(totalCollected)}
-              </span>
+              </p>
             </div>
-          </div>
-        </div>
-
-        {/* Right Side: Legend & Statistics */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80">
-            <div>
-              <span className="text-[11px] text-slate-500 font-semibold block">Target Anggaran</span>
-              <span className="text-base sm:text-lg font-black text-slate-900 font-mono">
-                {formatRupiah(target)}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] text-slate-500 font-semibold block">Sisa Perlu Ditabung</span>
-              <span className="text-base sm:text-lg font-black text-amber-700 font-mono">
-                {formatRupiah(remaining)}
-              </span>
+            <div className="rounded-xl bg-[#FAF8F5] border border-[#E6DFD3] p-3">
+              <p className="text-[11px] font-medium text-[#57534E]">Kekurangan</p>
+              <p className="font-mono text-sm sm:text-base font-bold text-[#8C3B2B] tabular-nums mt-0.5 truncate">
+                {target > 0 ? formatShortRupiah(remaining) : "—"}
+              </p>
             </div>
           </div>
 
-          {/* Breakdown List */}
-          <div className="space-y-2">
-            <span className="text-xs font-bold text-slate-700 block">Rincian Kontribusi:</span>
-
-            {savingContributions.length === 0 ? (
-              <div className="p-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                Belum ada data setoran tabungan. Klik tombol <strong>&quot;Setor Tabungan&quot;</strong> di atas untuk mencatat tabungan pertama Anda.
-              </div>
-            ) : (
-              savingContributions.map((c, idx) => (
-                <div
-                  key={c.id || idx}
-                  className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors text-xs gap-2"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-3 h-3 rounded-full shrink-0"
-                      style={{ backgroundColor: c.color || palette[idx % palette.length] }}
-                    />
-                    <div className="min-w-0">
-                      <span className="font-bold text-slate-800 truncate block">{c.label}</span>
-                      <span className="text-[11px] text-slate-400 block font-mono">
-                        {c.percentage}% dari total tabungan
-                      </span>
+          {savingContributions.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#D5CBB8] bg-[#FAF8F5] px-3.5 py-3 text-xs text-[#57534E] flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[#855F22] shrink-0" aria-hidden="true" />
+              <span>Belum ada setoran tercatat. Mulai catat kontribusi pertama Anda.</span>
+            </div>
+          ) : (
+            <ul className="space-y-2 max-h-[180px] overflow-y-auto pr-1">
+              {savingContributions.map((item, idx) => {
+                const key = item.id || `${item.label}-${idx}`;
+                const dotColor = EDITORIAL_DONUT_PALETTE[idx % EDITORIAL_DONUT_PALETTE.length];
+                return (
+                  <li
+                    key={key}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: dotColor }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium text-[#1C1917] truncate">{item.label}</span>
                     </div>
-                  </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="font-mono font-semibold text-[#1C1917] tabular-nums mr-1">
+                        {formatShortRupiah(item.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(item.id || idx)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-white hover:text-[#1C1917]"
+                        aria-label={`Ubah setoran ${item.label}`}
+                      >
+                        <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDeposit(item.id || idx)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-red-50 hover:text-red-700"
+                        aria-label={`Hapus setoran ${item.label}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span className="font-bold font-mono text-slate-800 text-xs sm:text-sm mr-1">
-                      {formatRupiah(c.amount)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEdit(c.id || idx)}
-                      className="text-slate-400 hover:text-pastel-600 transition-colors p-1"
-                      title="Edit setoran"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteDeposit(c.id || idx)}
-                      className="text-slate-300 hover:text-rose-500 transition-colors p-1"
-                      title="Hapus setoran"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          {target > 0 && totalCollected >= target ? (
+            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-medium text-emerald-800">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Target tabungan pernikahan sudah tercapai.</span>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      {/* Modal Setor Tabungan */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-base font-serif">
-                {editingId !== null ? "Edit Setoran Tabungan" : "Catat Setoran Tabungan Bersama"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 text-sm font-bold"
-              >
-                Tutup
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDeposit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Pihak Penyetor
-                </label>
-                <select
-                  value={contributor}
-                  onChange={(e) => setContributor(e.target.value)}
-                  className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                >
-                  <option value="Calon Suami">Calon Suami {wedding.groomName ? `(${wedding.groomName.split(" ")[0]})` : ""}</option>
-                  <option value="Calon Istri">Calon Istri {wedding.brideName ? `(${wedding.brideName.split(" ")[0]})` : ""}</option>
-                  <option value="Bantuan Keluarga">Bantuan / Hibah Keluarga</option>
-                  <option value="Tabungan Bersama">Rekening Bersama</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Nama Label (Opsional)
-                </label>
-                <input
-                  type="text"
-                  placeholder={`Contoh: Tabungan ${contributor}`}
-                  value={customLabel}
-                  onChange={(e) => setCustomLabel(e.target.value)}
-                  className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Nominal Setoran (Rp) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  placeholder="Contoh: 5000000"
-                  value={depositAmount}
-                  onChange={(e) => setDepositAmount(e.target.value)}
-                  className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-xs"
-                >
-                  {editingId !== null ? "Simpan Perubahan" : "Simpan Setoran"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingId !== null ? "Ubah Catatan Setoran" : "Catat Setoran Tabungan"}
+        description="Nominal yang disimpan langsung memperbarui progres tabungan bersama."
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSaveDeposit} className="space-y-4">
+          <div>
+            <label htmlFor={contributorId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Sumber Kontribusi
+            </label>
+            <select
+              id={contributorId}
+              value={contributor}
+              onChange={(e) => setContributor(e.target.value)}
+              className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+            >
+              <option value="Calon Suami">Calon Suami</option>
+              <option value="Calon Istri">Calon Istri</option>
+              <option value="Tabungan Bersama">Tabungan Bersama</option>
+              <option value="Bantuan Keluarga">Bantuan Keluarga</option>
+            </select>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label htmlFor={labelId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Label Setoran (opsional)
+            </label>
+            <input
+              id={labelId}
+              type="text"
+              value={customLabel}
+              onChange={(e) => setCustomLabel(e.target.value)}
+              placeholder={`Contoh: Tabungan ${contributor}`}
+              className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#8C3B2B] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor={amountId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Nominal (Rp)
+            </label>
+            <input
+              id={amountId}
+              type="number"
+              min={1}
+              step={1}
+              required
+              value={depositAmount}
+              onChange={(e) => setDepositAmount(e.target.value)}
+              placeholder="Contoh: 2500000"
+              className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 font-mono text-base sm:text-sm text-[#1C1917] tabular-nums placeholder:text-[#78716C] focus:border-[#8C3B2B] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#D5CBB8] bg-white px-4 py-2 text-sm font-medium text-[#1C1917] transition-colors hover:bg-[#F3EFE8]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8C3B2B] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#732F22]"
+            >
+              Simpan Setoran
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

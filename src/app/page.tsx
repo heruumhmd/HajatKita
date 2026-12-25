@@ -29,10 +29,7 @@ export default function DashboardPage() {
   // If user is a guest (not logged in) and hasn't clicked "Lihat Fitur / Workspace", show full landing page
   if (!isLoggedIn && !guestEnteredWorkspace) {
     return (
-      <FullLandingPage
-        onEnterWorkspace={() => setGuestEnteredWorkspace(true)}
-        onOpenAuthModal={() => setIsAuthModalOpen(true)}
-      />
+      <FullLandingPage />
     );
   }
 

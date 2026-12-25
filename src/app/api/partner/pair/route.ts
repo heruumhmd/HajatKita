@@ -1,85 +1,63 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/db";
-import { auth } from "@/auth";
+import { getSql, type DbRow } from "@/db";
 import { findWeddingForEmail } from "@/db/find-wedding";
-import { verifyWorkspaceToken, createWorkspaceToken } from "@/lib/auth-token";
+import { createWorkspaceToken, generateSecureInviteCode } from "@/lib/auth-token";
+import { isHttpsRuntime } from "@/lib/env";
+import { pairSchema } from "@/lib/validation";
+import { resolveActor } from "@/server/auth/resolve-actor";
+import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
+import { buildWeddingDto, formatUserRow } from "@/server/wedding/couple-mapper";
 
-// In-memory rate limiting against invite code brute-forcing (5 attempts per minute per IP)
-const pairRateLimitMap = new Map<string, { count: number; resetTime: number }>();
-
-function checkPairRateLimit(ip: string, limit = 5, windowMs = 60 * 1000): boolean {
-  const now = Date.now();
-  const entry = pairRateLimitMap.get(ip);
-  if (!entry || now > entry.resetTime) {
-    pairRateLimitMap.set(ip, { count: 1, resetTime: now + windowMs });
-    return true;
+function parsePlanJson(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
   }
-  if (entry.count >= limit) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
-}
-
-function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
-  }
-  return req.headers.get("x-real-ip") || "unknown";
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const clientIp = getClientIp(req);
-    if (!checkPairRateLimit(clientIp)) {
+    const clientIp = getSafeClientIp(req);
+    const rl = await checkRateLimit(`partner-pair:${clientIp}`, 5, 60 * 1000);
+    if (!rl.allowed) {
       return NextResponse.json(
-        { success: false, message: "Terlalu banyak percobaan memasangkan kode. Silakan tunggu 1 menit untuk mencoba kembali." },
-        { status: 429 }
+        {
+          success: false,
+          message: "Terlalu banyak percobaan memasangkan kode. Silakan tunggu 1 menit untuk mencoba kembali.",
+        },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
       );
     }
 
-    let session = null;
-    try {
-      session = await auth();
-    } catch {}
-
-    const rawToken =
-      req.headers.get("x-hajat-token") ||
-      req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
-      req.cookies.get("hajat_workspace_token")?.value;
-
-    let tokenEmail: string | undefined;
-    if (rawToken) {
-      const verified = verifyWorkspaceToken(rawToken);
-      if (verified.valid && verified.email) {
-        tokenEmail = verified.email;
-      }
-    }
-
-    const cleanUserEmail = session?.user?.email?.toLowerCase().trim() || tokenEmail;
-    if (!cleanUserEmail) {
+    const actor = await resolveActor(req);
+    if (!actor) {
       return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
+    const cleanUserEmail = actor.email;
 
-    const body = await req.json().catch(() => ({}));
-    const { inviteCode, userName, userRole, userAvatarCardId } = body;
-
-    if (!inviteCode || !inviteCode.trim()) {
-      return NextResponse.json({ success: false, message: "Kode pasangan wajib diisi" }, { status: 400 });
+    const rawBody = await req.json().catch(() => ({}));
+    const parsed = pairSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const msg = parsed.error.issues.map((i) => i.message).join(", ");
+      return NextResponse.json(
+        { success: false, message: msg || "Kode pasangan wajib diisi" },
+        { status: 400 }
+      );
     }
 
-    if (!sql) {
+    const { inviteCode, userName, userAvatarCardId } = parsed.data;
+    const db = getSql();
+    if (!db) {
       return NextResponse.json({ success: false, message: "Database not configured" }, { status: 503 });
     }
 
     const cleanCode = inviteCode.trim().toUpperCase();
-
-    // 1. Find wedding matching the invite code
-    const targetWeddings = await sql`
+    const targetWeddings = await db`
       SELECT * FROM weddings WHERE UPPER(invite_code) = ${cleanCode} LIMIT 1
     `;
-
     if (!targetWeddings || targetWeddings.length === 0) {
       return NextResponse.json(
         { success: false, message: "Kode pasangan tidak ditemukan. Pastikan kode yang dimasukkan sudah tepat." },
@@ -88,149 +66,129 @@ export async function POST(req: NextRequest) {
     }
 
     let targetWedding = targetWeddings[0];
-    const targetOwnerEmail = (targetWedding.primary_user_email || "").toLowerCase().trim();
+    const targetOwnerEmail = String(targetWedding.primary_user_email || "").toLowerCase().trim();
 
-    // Prevent pairing with self
-    if (cleanUserEmail && targetOwnerEmail && cleanUserEmail === targetOwnerEmail) {
+    if (cleanUserEmail === targetOwnerEmail) {
       return NextResponse.json(
         { success: false, message: "Ini adalah kode pasangan milik Anda sendiri. Bagikan kode ini ke pasangan Anda." },
         { status: 400 }
       );
     }
 
-    // Resolve target wedding deterministically from target owner's email
     if (targetOwnerEmail) {
       const ownerWedding = await findWeddingForEmail(targetOwnerEmail);
-      if (ownerWedding) {
-        targetWedding = ownerWedding;
-      }
+      if (ownerWedding) targetWedding = ownerWedding;
     }
 
-    // Check if the user is already actively connected to this workspace
-    const existingPartnerEmail = (targetWedding.partner_user_email || targetWedding.partner_email || "").toLowerCase().trim();
-    if (targetWedding.is_partner_connected && existingPartnerEmail && existingPartnerEmail === cleanUserEmail) {
-      const u1Email = (targetWedding.primary_user_email || targetOwnerEmail || "").toLowerCase().trim();
-      let u1Row = null;
-      let u2Row = null;
-      if (u1Email) {
-        const r1 = await sql`SELECT * FROM users WHERE LOWER(email) = ${u1Email} LIMIT 1`;
-        if (r1 && r1.length > 0) u1Row = r1[0];
-      }
-      if (cleanUserEmail) {
-        const r2 = await sql`SELECT * FROM users WHERE LOWER(email) = ${cleanUserEmail} LIMIT 1`;
-        if (r2 && r2.length > 0) u2Row = r2[0];
-      }
-      const ownerRole = u1Row?.role || "GROOM";
-      const partnerDisplayName = u1Row?.name || targetWedding.groom_name || targetWedding.bride_name || "Pasangan Anda";
-      const user1Info = {
-        name: u1Row?.name || (ownerRole === "GROOM" ? targetWedding.groom_name : targetWedding.bride_name) || "Pasangan",
-        role: ownerRole as "GROOM" | "BRIDE",
-        email: u1Email,
-        avatarCardId: u1Row?.avatar_card_id || (ownerRole === "GROOM" ? "penguin-groom" : "duck-bride"),
-      };
-      const user2Info = {
-        name: u2Row?.name || targetWedding.partner_name || "Saya",
-        role: (u2Row?.role || targetWedding.partner_role || "BRIDE") as "GROOM" | "BRIDE",
-        email: cleanUserEmail,
-        avatarCardId: u2Row?.avatar_card_id || targetWedding.partner_avatar_card_id || "cat-princess",
-      };
+    const existingPartnerEmail = String(
+      targetWedding.partner_user_email || targetWedding.partner_email || ""
+    ).toLowerCase().trim();
 
-      let parsedPlanData = null;
-      if (targetWedding.plan_data) {
-        try { parsedPlanData = JSON.parse(targetWedding.plan_data); } catch {}
-      }
+    // Already paired with this exact user
+    if (targetWedding.is_partner_connected && existingPartnerEmail === cleanUserEmail) {
+      const r1 = targetOwnerEmail
+        ? await db`SELECT * FROM users WHERE LOWER(email) = ${targetOwnerEmail} LIMIT 1`
+        : [];
+      const r2 = await db`SELECT * FROM users WHERE LOWER(email) = ${cleanUserEmail} LIMIT 1`;
+      const weddingDto = buildWeddingDto(targetWedding, cleanUserEmail, r1[0] || null, r2[0] || null, true);
+      const tokenVersion = Number(r2[0]?.token_version ?? actor.tokenVersion ?? 0);
+      const pairToken = createWorkspaceToken(cleanUserEmail, weddingDto.id, 30, tokenVersion);
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         success: true,
-        message: `Anda sudah terhubung dengan ${partnerDisplayName} di workspace pernikahan ini.`,
+        message: "Anda sudah terhubung di workspace pernikahan ini.",
         isRestoredFromSamePartner: false,
-        wedding: {
-          id: targetWedding.id,
-          title: targetWedding.title || "Pernikahan Kita",
-          groomName: targetWedding.groom_name || "",
-          brideName: targetWedding.bride_name || "",
-          weddingDate: targetWedding.wedding_date || "",
-          city: targetWedding.city || "",
-          targetBudget: parseFloat(targetWedding.target_budget || "0"),
-          currentSavings: parseFloat(targetWedding.current_savings || "0"),
-          inviteCode: targetWedding.invite_code,
-          slug: targetWedding.slug || "",
-          venueName: targetWedding.venue_name || "",
-          venueAddress: targetWedding.venue_address || "",
-          maharDetails: targetWedding.mahar_details || "",
-          waliNikah: targetWedding.wali_nikah || "",
-          penghulu: targetWedding.penghulu || "",
-          saksiNikah: targetWedding.saksi_nikah || "",
-          isPartnerConnected: true,
-          primaryUserEmail: u1Email,
-          partnerUserEmail: cleanUserEmail,
-          version: typeof targetWedding.version === "number" ? targetWedding.version : 0,
-          partnerInfo: user1Info,
-          couple: {
-            user1: user1Info,
-            user2: user2Info,
-          },
-        },
-        planData: parsedPlanData,
-        token: createWorkspaceToken(cleanUserEmail, targetWedding.id),
+        version: weddingDto.version,
+        wedding: weddingDto,
+        user: r2[0] ? formatUserRow(r2[0]) : null,
+        planData: parsePlanJson(targetWedding.plan_data),
       });
+      response.cookies.set("hajat_workspace_token", pairToken, {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isHttpsRuntime(),
+        maxAge: 30 * 24 * 60 * 60,
+      });
+      return response;
     }
 
-    // Check if the current user is already actively paired with another workspace
+    // Prevent joining user from abandoning another active wedding
     const userActiveWedding = await findWeddingForEmail(cleanUserEmail);
-    if (userActiveWedding && userActiveWedding.is_partner_connected && userActiveWedding.id !== targetWedding.id) {
+    if (
+      userActiveWedding &&
+      userActiveWedding.is_partner_connected &&
+      userActiveWedding.id !== targetWedding.id
+    ) {
       return NextResponse.json(
-        { success: false, message: "Anda sudah terhubung dengan pasangan lain. Harap batalkan hubungan sebelumnya terlebih dahulu." },
+        {
+          success: false,
+          message: "Anda sudah terhubung dengan pasangan lain. Harap batalkan hubungan sebelumnya terlebih dahulu.",
+        },
         { status: 400 }
       );
     }
 
-    // Prevent partner hijacking: check if the target workspace already has another active partner
-    if (targetWedding.is_partner_connected && existingPartnerEmail && existingPartnerEmail !== cleanUserEmail) {
+    // Prevent hijacking an already-paired workspace
+    if (
+      targetWedding.is_partner_connected &&
+      existingPartnerEmail &&
+      existingPartnerEmail !== cleanUserEmail
+    ) {
       return NextResponse.json(
-        { success: false, message: "Workspace pernikahan ini sudah terhubung dengan pasangan lain. Harap minta pemilik membatalkan pasangan sebelumnya terlebih dahulu." },
+        {
+          success: false,
+          message: "Workspace pernikahan ini sudah terhubung dengan pasangan lain.",
+        },
         { status: 400 }
       );
     }
 
-    // 2. Check couple history between cleanUserEmail and targetOwnerEmail
-    let historicalWedding = null;
-    let coupleRecord = null;
+    // Check couple_history between the two users
+    const historyRows = targetOwnerEmail
+      ? await db`
+          SELECT * FROM couple_history
+          WHERE (LOWER(user1_email) = ${cleanUserEmail} AND LOWER(user2_email) = ${targetOwnerEmail})
+             OR (LOWER(user1_email) = ${targetOwnerEmail} AND LOWER(user2_email) = ${cleanUserEmail})
+          ORDER BY updated_at DESC, id ASC LIMIT 1
+        `
+      : [];
 
-    if (cleanUserEmail && targetOwnerEmail) {
-      const historyRows = await sql`
-        SELECT * FROM couple_history
-        WHERE (LOWER(user1_email) = ${cleanUserEmail} AND LOWER(user2_email) = ${targetOwnerEmail})
-           OR (LOWER(user1_email) = ${targetOwnerEmail} AND LOWER(user2_email) = ${cleanUserEmail})
-        ORDER BY updated_at DESC LIMIT 1
+    let coupleRecord: DbRow | null = null;
+    let historicalWedding: DbRow | null = null;
+    if (historyRows.length > 0) {
+      coupleRecord = historyRows[0];
+      const preservedRows = await db`
+        SELECT * FROM weddings WHERE id = ${coupleRecord.wedding_id}::uuid LIMIT 1
       `;
-
-      if (historyRows && historyRows.length > 0) {
-        coupleRecord = historyRows[0];
-        // Re-connecting with the SAME person: retrieve preserved shared wedding!
-        const preservedWeddings = await sql`
-          SELECT * FROM weddings WHERE id = ${coupleRecord.wedding_id}::uuid LIMIT 1
-        `;
-        if (preservedWeddings && preservedWeddings.length > 0) {
-          historicalWedding = preservedWeddings[0];
+      if (preservedRows.length > 0) {
+        const hw = preservedRows[0];
+        const hwPartner = String(hw.partner_user_email || hw.partner_email || "").toLowerCase().trim();
+        const hwPrimary = String(hw.primary_user_email || "").toLowerCase().trim();
+        if (hw.is_partner_connected && hwPartner && hwPartner !== cleanUserEmail && hwPrimary !== cleanUserEmail) {
+          return NextResponse.json(
+            { success: false, message: "Workspace lama sedang aktif dengan pasangan lain." },
+            { status: 409 }
+          );
         }
+        historicalWedding = hw;
       }
     }
 
-    // Fetch target workspace owner from users table
-    let targetOwnerRow = null;
-    if (targetOwnerEmail) {
-      const rOwner = await sql`SELECT * FROM users WHERE LOWER(email) = ${targetOwnerEmail} LIMIT 1`;
-      if (rOwner && rOwner.length > 0) targetOwnerRow = rOwner[0];
-    }
+    const rOwner = targetOwnerEmail
+      ? await db`SELECT * FROM users WHERE LOWER(email) = ${targetOwnerEmail} LIMIT 1`
+      : [];
+    const targetOwnerRow = rOwner[0] || null;
 
-    const resolvedOwnerRole = (targetOwnerRow?.role || (targetWedding.groom_name ? "GROOM" : (targetWedding.bride_name ? "BRIDE" : "GROOM"))) as "GROOM" | "BRIDE";
-    // Joining user role MUST be complementary to the owner role so wedding has 1 GROOM and 1 BRIDE
+    const resolvedOwnerRole: "GROOM" | "BRIDE" =
+      targetOwnerRow?.role === "BRIDE" ? "BRIDE" : "GROOM";
     const effectiveUser2Role: "GROOM" | "BRIDE" = resolvedOwnerRole === "GROOM" ? "BRIDE" : "GROOM";
-    const effectiveUser2Avatar = userAvatarCardId || (effectiveUser2Role === "GROOM" ? "cat-prince" : "cat-princess");
-    const effectiveUser2Name = userName || (effectiveUser2Role === "GROOM" ? "Calon Suami" : "Calon Istri");
+    const effectiveUser2Avatar =
+      userAvatarCardId || (effectiveUser2Role === "GROOM" ? "soga-kawung" : "champagne-melati");
+    const effectiveUser2Name =
+      userName || (effectiveUser2Role === "GROOM" ? "Calon Suami" : "Calon Istri");
 
-    await sql`
+    const upsertedJoiner = await db`
       INSERT INTO users (name, nickname, email, avatar_card_id, role, updated_at)
       VALUES (
         ${effectiveUser2Name},
@@ -241,196 +199,158 @@ export async function POST(req: NextRequest) {
         NOW()
       )
       ON CONFLICT (email) DO UPDATE SET
-        name = CASE 
-          WHEN EXCLUDED.name IN ('Calon Suami', 'Calon Istri', 'Calon Pengantin', 'Saya') AND users.name IS NOT NULL AND users.name != '' AND users.name NOT IN ('Calon Suami', 'Calon Istri', 'Calon Pengantin', 'Saya')
+        name = CASE
+          WHEN EXCLUDED.name IN ('Calon Suami', 'Calon Istri', 'Calon Pengantin', 'Saya')
+            AND users.name IS NOT NULL AND users.name != ''
           THEN users.name
           ELSE COALESCE(NULLIF(EXCLUDED.name, ''), users.name)
         END,
-        avatar_card_id = COALESCE(${userAvatarCardId || null}, users.avatar_card_id),
+        avatar_card_id = COALESCE(NULLIF(${userAvatarCardId || null}, ''), users.avatar_card_id),
         role = ${effectiveUser2Role},
-        updated_at = NOW();
+        updated_at = NOW()
+      RETURNING *
     `;
+    const joinerRow = upsertedJoiner[0] || null;
+    const tokenVersion = Number(joinerRow?.token_version ?? actor.tokenVersion ?? 0);
 
-    let activeWeddingId: string;
-    let chosenWeddingRow = null;
-
+    let activeWeddingId = String(targetWedding.id);
     if (historicalWedding) {
-      // SCENARIO 1: Same person re-connecting -> RESTORE ALL PRESERVED DATA!
-      activeWeddingId = historicalWedding.id;
-      chosenWeddingRow = historicalWedding;
+      // Scenario 1: Same couple reconnecting -> restore preserved shared wedding atomically
+      activeWeddingId = String(historicalWedding.id);
+      const safePrimary = String(historicalWedding.primary_user_email || targetOwnerEmail || "").toLowerCase().trim();
+      const safePartner = safePrimary === cleanUserEmail
+        ? String(targetOwnerEmail || "").toLowerCase().trim()
+        : cleanUserEmail;
+      const partnerRow = safePartner === cleanUserEmail ? joinerRow : targetOwnerRow;
+      const partnerName = String(partnerRow?.name || effectiveUser2Name);
+      const partnerRole = String(partnerRow?.role || effectiveUser2Role);
+      const partnerAvatar = String(partnerRow?.avatar_card_id || effectiveUser2Avatar);
 
-      // Reactivate couple history record
-      if (coupleRecord) {
-        await sql`
-          UPDATE couple_history 
-          SET status = 'ACTIVE', unpaired_at = NULL, updated_at = NOW()
-          WHERE id = ${coupleRecord.id}::uuid
-        `;
-      }
-
-      // Reactivate workspace
-      await sql`
-        UPDATE weddings SET
-          is_partner_connected = TRUE,
-          partner_name = COALESCE(${effectiveUser2Name}, partner_name),
-          partner_email = ${cleanUserEmail},
-          partner_user_email = ${cleanUserEmail},
-          partner_role = ${effectiveUser2Role},
-          partner_avatar_card_id = ${effectiveUser2Avatar},
-          groom_name = CASE WHEN ${effectiveUser2Role === "GROOM"} THEN ${effectiveUser2Name} ELSE groom_name END,
-          bride_name = CASE WHEN ${effectiveUser2Role === "BRIDE"} THEN ${effectiveUser2Name} ELSE bride_name END,
-          updated_at = NOW()
-        WHERE id = ${activeWeddingId}::uuid
-      `;
+      await db.transaction((txn) => [
+        coupleRecord
+          ? txn`
+              UPDATE couple_history
+              SET status = 'ACTIVE', unpaired_at = NULL, updated_at = NOW()
+              WHERE id = ${coupleRecord.id}::uuid
+            `
+          : txn`SELECT 1`,
+        txn`
+          UPDATE weddings SET
+            is_partner_connected = TRUE,
+            primary_user_email = ${safePrimary || null},
+            partner_name = ${partnerName},
+            partner_email = ${safePartner},
+            partner_user_email = ${safePartner},
+            partner_role = ${partnerRole},
+            partner_avatar_card_id = ${partnerAvatar},
+            version = version + 1,
+            updated_at = NOW()
+          WHERE id = ${activeWeddingId}::uuid
+        `,
+      ]);
     } else {
-      // SCENARIO 2: New / Different person -> Isolate data from any ex-partner!
-      activeWeddingId = targetWedding.id;
-      chosenWeddingRow = targetWedding;
-
-      // Ensure no stale ACTIVE couple records remain on this workspace before pairing a new partner
-      await sql`
-        UPDATE couple_history
-        SET status = 'UNPAIRED', unpaired_at = NOW(), updated_at = NOW()
-        WHERE wedding_id = ${activeWeddingId}::uuid AND status = 'ACTIVE'
+      // Check if targetWedding previously belonged to a DIFFERENT ex-partner
+      const exPartnerHistory = await db`
+        SELECT id FROM couple_history
+        WHERE wedding_id = ${targetWedding.id}::uuid
+          AND LOWER(user1_email) != ${cleanUserEmail}
+          AND LOWER(user2_email) != ${cleanUserEmail}
+        LIMIT 1
       `;
 
-      // Record in couple_history
-      if (cleanUserEmail && targetOwnerEmail) {
-        await sql`
-          INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
-          VALUES (${targetOwnerEmail}, ${cleanUserEmail}, ${activeWeddingId}::uuid, 'ACTIVE', NOW())
-        `;
+      if (exPartnerHistory.length > 0) {
+        // Scenario 2b: Isolate ex-partner data by creating a brand-new clean wedding workspace atomically!
+        const newWeddingId = crypto.randomUUID();
+        const newInviteCode = generateSecureInviteCode();
+        await db.transaction((txn) => [
+          txn`
+            INSERT INTO weddings (
+              id, title, invite_code, groom_name, bride_name,
+              is_partner_connected, primary_user_email,
+              partner_name, partner_email, partner_user_email, partner_role, partner_avatar_card_id,
+              plan_data, version, updated_at
+            ) VALUES (
+              ${newWeddingId}::uuid,
+              'Pernikahan Kita',
+              ${newInviteCode},
+              ${effectiveUser2Role === "GROOM" ? effectiveUser2Name : String(targetOwnerRow?.name || "")},
+              ${effectiveUser2Role === "BRIDE" ? effectiveUser2Name : String(targetOwnerRow?.name || "")},
+              TRUE,
+              ${targetOwnerEmail || null},
+              ${effectiveUser2Name},
+              ${cleanUserEmail},
+              ${cleanUserEmail},
+              ${effectiveUser2Role},
+              ${effectiveUser2Avatar},
+              '{}',
+              0,
+              NOW()
+            )
+          `,
+          txn`
+            INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
+            VALUES (${targetOwnerEmail}, ${cleanUserEmail}, ${newWeddingId}::uuid, 'ACTIVE', NOW())
+          `,
+        ]);
+        activeWeddingId = newWeddingId;
+      } else {
+        // Scenario 2a: First-time pairing for targetWedding (atomic transaction)
+        await db.transaction((txn) => [
+          txn`
+            UPDATE couple_history
+            SET status = 'UNPAIRED', unpaired_at = NOW(), updated_at = NOW()
+            WHERE wedding_id = ${activeWeddingId}::uuid AND status = 'ACTIVE'
+          `,
+          txn`
+            INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
+            VALUES (${targetOwnerEmail}, ${cleanUserEmail}, ${activeWeddingId}::uuid, 'ACTIVE', NOW())
+          `,
+          txn`
+            UPDATE weddings SET
+              is_partner_connected = TRUE,
+              partner_name = ${effectiveUser2Name},
+              partner_email = ${cleanUserEmail},
+              partner_user_email = ${cleanUserEmail},
+              partner_role = ${effectiveUser2Role},
+              partner_avatar_card_id = ${effectiveUser2Avatar},
+              primary_user_email = COALESCE(primary_user_email, ${targetOwnerEmail || null}),
+              groom_name = CASE WHEN ${effectiveUser2Role === "GROOM"} THEN ${effectiveUser2Name} ELSE groom_name END,
+              bride_name = CASE WHEN ${effectiveUser2Role === "BRIDE"} THEN ${effectiveUser2Name} ELSE bride_name END,
+              version = version + 1,
+              updated_at = NOW()
+            WHERE id = ${activeWeddingId}::uuid
+          `,
+        ]);
       }
-
-      // Connect partner in target workspace
-      await sql`
-        UPDATE weddings SET
-          is_partner_connected = TRUE,
-          partner_name = ${effectiveUser2Name},
-          partner_email = ${cleanUserEmail},
-          partner_user_email = ${cleanUserEmail},
-          partner_role = ${effectiveUser2Role},
-          partner_avatar_card_id = ${effectiveUser2Avatar},
-          primary_user_email = COALESCE(primary_user_email, ${targetOwnerEmail || null}),
-          groom_name = CASE WHEN ${effectiveUser2Role === "GROOM"} THEN ${effectiveUser2Name} ELSE groom_name END,
-          bride_name = CASE WHEN ${effectiveUser2Role === "BRIDE"} THEN ${effectiveUser2Name} ELSE bride_name END,
-          updated_at = NOW()
-        WHERE id = ${activeWeddingId}::uuid
-      `;
     }
 
-    // Fetch the updated wedding row to return to client
-    const updatedRows = await sql`SELECT * FROM weddings WHERE id = ${activeWeddingId}::uuid LIMIT 1`;
+    const updatedRows = await db`SELECT * FROM weddings WHERE id = ${activeWeddingId}::uuid LIMIT 1`;
     const finalWedding = updatedRows[0];
-
-    let parsedPlanData = null;
-    if (finalWedding.plan_data) {
-      try {
-        parsedPlanData = JSON.parse(finalWedding.plan_data);
-      } catch (e) {
-        console.error("Failed to parse plan_data", e);
-      }
-    }
-
-    // Fetch User 1 (owner) and User 2 (joining user) from users table
-    const user1Email = (finalWedding.primary_user_email || targetOwnerEmail || "").toLowerCase().trim();
-    const user2Email = cleanUserEmail;
-
-    let user1Row = null;
-    let user2Row = null;
-    if (user1Email) {
-      const r1 = await sql`SELECT * FROM users WHERE LOWER(email) = ${user1Email} LIMIT 1`;
-      if (r1 && r1.length > 0) user1Row = r1[0];
-    }
-    if (user2Email) {
-      const r2 = await sql`SELECT * FROM users WHERE LOWER(email) = ${user2Email} LIMIT 1`;
-      if (r2 && r2.length > 0) user2Row = r2[0];
-    }
-
-    // Joining user is User 2, so their partner is User 1 (primary owner)
-    const ownerRole = user1Row?.role || (effectiveUser2Role === "BRIDE" ? "GROOM" : "BRIDE");
-    const partnerDisplayName = user1Row?.name || (ownerRole === "GROOM" ? finalWedding.groom_name : finalWedding.bride_name) || "Pasangan Anda";
-    const partnerRoleDisplay = ownerRole;
-    const partnerAvatarDisplay = user1Row?.avatar_card_id || (ownerRole === "GROOM" ? "cat-prince" : "cat-princess");
-    const partnerEmailDisplay = user1Email;
-
-    const user1Info = {
-      name: partnerDisplayName,
-      role: partnerRoleDisplay as "GROOM" | "BRIDE",
-      email: partnerEmailDisplay,
-      avatarCardId: partnerAvatarDisplay,
-    };
-
-    const user2Info = {
-      name: user2Row?.name || effectiveUser2Name,
-      role: effectiveUser2Role as "GROOM" | "BRIDE",
-      email: user2Email,
-      avatarCardId: effectiveUser2Avatar,
-    };
-
-    const effectiveGroom = finalWedding.groom_name ||
-      (user1Row?.role === "GROOM" ? user1Row.name : (effectiveUser2Role === "GROOM" ? effectiveUser2Name : ""));
-    const effectiveBride = finalWedding.bride_name ||
-      (user1Row?.role === "BRIDE" ? user1Row.name : (effectiveUser2Role === "BRIDE" ? effectiveUser2Name : ""));
-
-    // Ensure groom_name and bride_name in DB are populated if they were empty
-    if ((!finalWedding.groom_name && effectiveGroom) || (!finalWedding.bride_name && effectiveBride)) {
-      await sql`
-        UPDATE weddings SET
-          groom_name = COALESCE(NULLIF(groom_name, ''), ${effectiveGroom || null}),
-          bride_name = COALESCE(NULLIF(bride_name, ''), ${effectiveBride || null}),
-          updated_at = NOW()
-        WHERE id = ${activeWeddingId}::uuid
-      `;
-    }
+    const weddingDto = buildWeddingDto(finalWedding, cleanUserEmail, targetOwnerRow, joinerRow, true);
+    const pairToken = createWorkspaceToken(cleanUserEmail, weddingDto.id, 30, tokenVersion);
 
     const response = NextResponse.json({
       success: true,
-      message: `Selamat! Anda berhasil terhubung dengan ${partnerDisplayName}. Workspace pernikahan kini tersinkron!`,
+      message: `Selamat! Anda berhasil terhubung dengan ${weddingDto.partnerInfo?.name || "Pasangan Anda"}. Workspace pernikahan kini tersinkron!`,
       isRestoredFromSamePartner: Boolean(historicalWedding),
-      wedding: {
-        id: finalWedding.id,
-        title: finalWedding.title || "Pernikahan Kita",
-        groomName: effectiveGroom,
-        brideName: effectiveBride,
-        weddingDate: finalWedding.wedding_date || "",
-        city: finalWedding.city || "",
-        targetBudget: parseFloat(finalWedding.target_budget || "0"),
-        currentSavings: parseFloat(finalWedding.current_savings || "0"),
-        inviteCode: finalWedding.invite_code,
-        slug: finalWedding.slug || "",
-        venueName: finalWedding.venue_name || "",
-        venueAddress: finalWedding.venue_address || "",
-        maharDetails: finalWedding.mahar_details || "",
-        waliNikah: finalWedding.wali_nikah || "",
-        penghulu: finalWedding.penghulu || "",
-        saksiNikah: finalWedding.saksi_nikah || "",
-        isPartnerConnected: true,
-        primaryUserEmail: user1Email,
-        partnerUserEmail: user2Email,
-        version: typeof finalWedding.version === "number" ? finalWedding.version : 0,
-        partnerInfo: user1Info,
-        couple: {
-          user1: user1Info,
-          user2: user2Info,
-        },
-      },
-      planData: parsedPlanData,
-      token: createWorkspaceToken(cleanUserEmail, finalWedding.id),
+      version: weddingDto.version,
+      wedding: weddingDto,
+      user: joinerRow ? formatUserRow(joinerRow) : null,
+      planData: parsePlanJson(finalWedding.plan_data),
     });
 
-    const pairToken = createWorkspaceToken(cleanUserEmail, finalWedding.id);
     response.cookies.set("hajat_workspace_token", pairToken, {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttpsRuntime(),
       maxAge: 30 * 24 * 60 * 60,
     });
-
     return response;
-  } catch (error: any) {
-    console.error("Error in POST /api/partner/pair:", error);
-    return NextResponse.json({ success: false, message: "Terjadi kesalahan internal pada server" }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { success: false, message: "Terjadi kesalahan internal pada server" },
+      { status: 500 }
+    );
   }
 }

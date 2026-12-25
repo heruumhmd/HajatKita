@@ -1,39 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
 
-test("Static Suite: Security Headers Configuration", async (t) => {
+test("Static Suite: Security Headers Audit (next.config.ts)", async (t) => {
   const configPath = path.resolve(process.cwd(), "next.config.ts");
-  const content = fs.readFileSync(configPath, "utf8");
+  const configContent = fs.readFileSync(configPath, "utf8");
 
-  await t.test("next.config.ts specifies X-Frame-Options", () => {
-    assert.match(content, /X-Frame-Options/i);
+  await t.test("Verifies essential HTTP security headers are configured", () => {
+    assert.match(configContent, /X-Frame-Options/i, "X-Frame-Options must be set");
+    assert.match(configContent, /SAMEORIGIN|DENY/i, "X-Frame-Options must be SAMEORIGIN or DENY");
+    assert.match(configContent, /X-Content-Type-Options/i, "X-Content-Type-Options must be set");
+    assert.match(configContent, /nosniff/i, "X-Content-Type-Options must be nosniff");
+    assert.match(configContent, /Referrer-Policy/i, "Referrer-Policy must be set");
+    assert.match(configContent, /Permissions-Policy/i, "Permissions-Policy must be set");
+    assert.match(configContent, /Strict-Transport-Security/i, "Strict-Transport-Security must be set");
   });
 
-  await t.test("next.config.ts specifies X-Content-Type-Options: nosniff", () => {
-    assert.match(content, /X-Content-Type-Options/i);
-    assert.match(content, /nosniff/i);
-  });
-
-  await t.test("next.config.ts specifies Referrer-Policy", () => {
-    assert.match(content, /Referrer-Policy/i);
-  });
-
-  await t.test("next.config.ts specifies Strict-Transport-Security (HSTS)", () => {
-    assert.match(content, /Strict-Transport-Security/i);
-  });
-
-  await t.test("next.config.ts specifies Permissions-Policy", () => {
-    assert.match(content, /Permissions-Policy/i);
-  });
-
-  await t.test("AUDIT FINDING: Content-Security-Policy (CSP) presence check", () => {
-    const hasCSP = /Content-Security-Policy/i.test(content);
-    if (!hasCSP) {
-      console.warn("   [AUDIT FINDING] CSP is not yet configured in next.config.ts. Recommended policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;");
-    }
-    // We document whether CSP is present or needs to be proposed
-    assert.equal(hasCSP, false, "CSP is currently missing in next.config.ts and flagged for security report");
+  await t.test("Content-Security-Policy (CSP) is enabled and forbids unsafe-eval", () => {
+    const hasCSP = /Content-Security-Policy/i.test(configContent);
+    assert.equal(hasCSP, true, "Content-Security-Policy header must be configured in next.config.ts");
+    assert.doesNotMatch(configContent, /unsafe-eval/i, "CSP must NEVER allow 'unsafe-eval'");
   });
 });

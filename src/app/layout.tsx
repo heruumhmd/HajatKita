@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Playfair_Display, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { FeedbackProvider } from "@/components/ui/feedback-provider";
 import { AuthSessionProvider } from "@/components/auth/session-provider";
 import { WeddingProvider } from "@/context/wedding-context";
 import { AppShell } from "@/components/layout/app-shell";
@@ -21,12 +22,13 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
-  title: "Hajat Kita - Biar Nikah Lebih Terarah",
+  title: "Hajat Kita - Perencana Pernikahan Kolaboratif",
   description:
-    "Platform Wedding Planner kolaboratif Indonesia. Kelola target tabungan, checklist KUA, seserahan, barang pasca-nikah, dan sinkronisasi dengan pasangan Anda.",
+    "Platform perencana pernikahan kolaboratif Indonesia. Kelola target tabungan, anggaran, checklist KUA, seserahan, tamu, dan sinkronisasi dengan pasangan Anda.",
 };
 
 export default function RootLayout({
@@ -39,12 +41,14 @@ export default function RootLayout({
       lang="id"
       className={`${plusJakartaSans.variable} ${playfairDisplay.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#FBFBFA] text-slate-900 antialiased font-sans">
-        <AuthSessionProvider>
-          <WeddingProvider>
-            <AppShell>{children}</AppShell>
-          </WeddingProvider>
-        </AuthSessionProvider>
+      <body className="min-h-screen bg-[#FAF8F5] text-[#1C1917] antialiased font-sans">
+        <FeedbackProvider>
+          <AuthSessionProvider>
+            <WeddingProvider>
+              <AppShell>{children}</AppShell>
+            </WeddingProvider>
+          </AuthSessionProvider>
+        </FeedbackProvider>
       </body>
     </html>
   );

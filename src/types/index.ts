@@ -80,6 +80,7 @@ export interface SavingContribution {
   amount: number;
   percentage: number;
   color: string;
+  _updatedAt?: number;
 }
 
 export type LifeSavingsCategory =
@@ -99,6 +100,7 @@ export interface LifeSavingsDeposit {
   contributor: "GROOM" | "BRIDE" | "BOTH";
   notes?: string;
   receiptNumber?: string;
+  _updatedAt?: number;
 }
 
 export interface LifeSavingsGoal {
@@ -113,6 +115,7 @@ export interface LifeSavingsGoal {
   priority: "HIGH" | "MEDIUM" | "LOW";
   notes?: string;
   deposits: LifeSavingsDeposit[];
+  _updatedAt?: number;
   kprDetails?: {
     propertyPrice?: number;
     downPaymentPercent?: number;
@@ -151,6 +154,7 @@ export interface ChecklistItem {
   dueDate?: string;
   attachmentUrl?: string;
   isOfficialKUA?: boolean;
+  _updatedAt?: number;
 }
 
 export interface SeserahanItem {
@@ -165,6 +169,7 @@ export interface SeserahanItem {
   purchaseUrl: string;
   isPurchased: boolean;
   notes?: string;
+  _updatedAt?: number;
 }
 
 export interface PostWeddingItem {
@@ -178,6 +183,7 @@ export interface PostWeddingItem {
   isAcquired: boolean;
   isGiftClaimable: boolean;
   claimedBy?: string; // Nama teman/keluarga yang menghadiahkan
+  _updatedAt?: number;
 }
 
 export interface GuestItem {
@@ -191,6 +197,7 @@ export interface GuestItem {
   envelopeAmount?: number;
   giftDescription?: string;
   notes?: string;
+  _updatedAt?: number;
 }
 
 export type ActivityActionType =
@@ -243,6 +250,7 @@ export interface RundownItem {
   picPhone: string;
   location: string;
   phase: "Akad Nikah" | "Adat & Sungkeman" | "Resepsi Siang" | "Resepsi Malam";
+  _updatedAt?: number;
 }
 
 export interface FamilyQuota {
@@ -261,6 +269,7 @@ export interface BudgetCategory {
   spent: number;
   status: "LUNAS" | "DP_TERBAYAR" | "BELUM_BAYAR";
   vendor?: string;
+  _updatedAt?: number;
 }
 
 export interface VendorStage {
@@ -279,6 +288,7 @@ export interface VendorMilestone {
   contactPerson?: string;
   contactPhone?: string;
   stages: VendorStage[];
+  _updatedAt?: number;
 }
 
 export interface AlignmentTopic {
@@ -288,6 +298,9 @@ export interface AlignmentTopic {
   groomAnswer: string;
   brideAnswer: string;
   isAgreed: boolean;
+  _updatedAt?: number;
+  groomUpdatedAt?: number;
+  brideUpdatedAt?: number;
 }
 
 export interface AdminRequirement {

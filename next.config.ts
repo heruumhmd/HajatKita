@@ -1,7 +1,21 @@
 import type { NextConfig } from "next";
 
+const CSP_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://lh3.googleusercontent.com https://images.unsplash.com",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self' https://accounts.google.com",
+  "object-src 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
   images: {
     remotePatterns: [
       {
@@ -19,6 +33,10 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
+          {
+            key: "Content-Security-Policy",
+            value: CSP_POLICY,
+          },
           {
             key: "X-Frame-Options",
             value: "SAMEORIGIN",

@@ -750,7 +750,7 @@ function GuestsContent() {
                   </label>
                   <select
                     value={side}
-                    onChange={(e) => setSide(e.target.value as any)}
+                    onChange={(e) => setSide(e.target.value as "GROOM" | "BRIDE" | "BOTH")}
                     className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
                   >
                     <option value="BOTH">Rekan Bersama</option>
@@ -784,7 +784,7 @@ function GuestsContent() {
                 </label>
                 <select
                   value={rsvpStatus}
-                  onChange={(e) => setRsvpStatus(e.target.value as any)}
+                  onChange={(e) => setRsvpStatus(e.target.value as "PENDING" | "CONFIRMED_ATTENDING" | "DECLINED")}
                   className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
                 >
                   <option value="PENDING">Menunggu Konfirmasi</option>

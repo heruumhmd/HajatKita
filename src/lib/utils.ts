@@ -1,55 +1,88 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+const RUPIAH_FORMATTER = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+const DATE_INDO_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+const DATE_TIME_INDO_FORMATTER = new Intl.DateTimeFormat("id-ID", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
 export function formatRupiah(amount: number): string {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return RUPIAH_FORMATTER.format(safe);
 }
 
 export function formatShortRupiah(amount: number): string {
-  if (amount >= 1000000000) {
-    return `Rp ${(amount / 1000000000).toFixed(1)} M`;
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const sign = safe < 0 ? "-" : "";
+  const abs = Math.abs(safe);
+  if (abs >= 1_000_000_000) {
+    return `${sign}Rp ${(abs / 1_000_000_000).toFixed(1).replace(/\.0$/, "")} M`;
   }
-  if (amount >= 1000000) {
-    return `Rp ${(amount / 1000000).toFixed(1)} Jt`;
+  if (abs >= 1_000_000) {
+    return `${sign}Rp ${(abs / 1_000_000).toFixed(1).replace(/\.0$/, "")} Jt`;
   }
-  if (amount >= 1000) {
-    return `Rp ${(amount / 1000).toFixed(0)} Rb`;
+  if (abs >= 1_000) {
+    return `${sign}Rp ${(abs / 1_000).toFixed(0)} Rb`;
   }
-  return `Rp ${amount}`;
+  return `${sign}Rp ${Math.round(abs)}`;
 }
 
-export function calculateDaysRemaining(targetDate: string): number {
-  if (!targetDate) return 0;
-  const dateStr = targetDate.trim();
-  const target = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`);
-  if (isNaN(target.getTime())) return 0;
-  const now = new Date();
-  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const diffTime = target.getTime() - todayMidnight.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays > 0 ? diffDays : 0;
+export function formatWhatsAppPhone(phone: string): string {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("62")) return digits;
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  if (digits.startsWith("8")) return `62${digits}`;
+  return digits;
 }
 
-export function safeUrl(input?: string | null): string {
-  if (!input) return "";
-  const trimmed = input.trim();
+export function calculateDaysLeft(targetDateStr: string): number {
+  if (!targetDateStr) return 0;
+  const target = new Date(targetDateStr);
+  if (Number.isNaN(target.getTime())) return 0;
+  const today = new Date();
+  target.setHours(0, 0, 0, 0);
+  today.setHours(0, 0, 0, 0);
+  const diffTime = target.getTime() - today.getTime();
+  return Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+}
+
+export function formatDateIndo(dateStr: string): string {
+  if (!dateStr) return "-";
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  return DATE_INDO_FORMATTER.format(date);
+}
+
+/**
+ * Validates external URLs and returns "" (falsy) for empty or unsafe protocols.
+ */
+export function safeUrl(url: string | undefined | null): string {
+  if (!url) return "";
+  const trimmed = url.trim();
   if (!trimmed) return "";
-
-  // If no scheme present, prepend https://
-  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
-    ? trimmed
-    : `https://${trimmed}`;
-
   try {
-    const parsed = new URL(withScheme);
+    const parsed = new URL(trimmed);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
       return parsed.toString();
     }
@@ -59,63 +92,48 @@ export function safeUrl(input?: string | null): string {
   }
 }
 
-export function parseActivityDate(timestamp?: number | string | Date | null): Date | null {
-  if (!timestamp) return null;
-  if (timestamp instanceof Date) {
-    return isNaN(timestamp.getTime()) ? null : timestamp;
+export function parseActivityDate(
+  log: { timestamp?: number; createdAt?: string } | string | number | null | undefined
+): Date | null {
+  if (!log) return null;
+  if (typeof log === "number") {
+    return Number.isFinite(log) && log > 0 ? new Date(log) : null;
   }
-  if (typeof timestamp === "number") {
-    const d = new Date(timestamp);
-    return isNaN(d.getTime()) ? null : d;
+  if (typeof log === "string") {
+    const d = new Date(log);
+    return Number.isNaN(d.getTime()) ? null : d;
   }
-  const str = String(timestamp).trim();
-  const d = new Date(str);
-  return isNaN(d.getTime()) ? null : d;
+  if (typeof log.timestamp === "number" && Number.isFinite(log.timestamp) && log.timestamp > 0) {
+    return new Date(log.timestamp);
+  }
+  if (log.createdAt) {
+    const d = new Date(log.createdAt);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  return null;
 }
 
-export function formatExactDateTime(timestamp?: number | string | Date | null): string {
-  const d = parseActivityDate(timestamp);
-  if (!d) return "";
-  
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Jakarta",
-  }).format(d) + " WIB";
+export function formatExactDateTime(dateInput: Date | string | number | null | undefined): string {
+  if (!dateInput) return "-";
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return "-";
+  return DATE_TIME_INDO_FORMATTER.format(d);
 }
 
 export function formatRelativeTime(
-  timestamp?: number | string | Date | null,
-  fallbackText = "Baru saja"
+  dateInput: Date | string | number | null | undefined,
+  fallback = "Baru saja"
 ): string {
-  const d = parseActivityDate(timestamp);
-  if (!d) return fallbackText;
-
-  const now = Date.now();
-  const diffMs = now - d.getTime();
-
-  if (diffMs < 0 || diffMs < 60000) return "Baru saja";
-  const diffMin = Math.floor(diffMs / 60000);
+  if (!dateInput) return fallback;
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return fallback;
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 60) return "Baru saja";
+  const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `${diffMin} menit lalu`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours} jam lalu`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) {
-    const timeStr = d.toLocaleTimeString("id-ID", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      timeZone: "Asia/Jakarta",
-    });
-    return `Kemarin, ${timeStr} WIB`;
-  }
-  if (diffDays < 7) return `${diffDays} hari lalu`;
-
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} jam lalu`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay} hari lalu`;
   return formatExactDateTime(d);
 }
-
-

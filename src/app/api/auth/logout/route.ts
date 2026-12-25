@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { signOut } from "@/auth";
+import { getSql } from "@/db";
+import { isHttpsRuntime } from "@/lib/env";
+import { resolveActor } from "@/server/auth/resolve-actor";
 
 const AUTH_COOKIE_NAMES = [
   "authjs.session-token",
@@ -20,24 +23,37 @@ const AUTH_COOKIE_NAMES = [
 
 export async function POST(req: NextRequest) {
   try {
-    const cookieNames = AUTH_COOKIE_NAMES;
-    // 1. Attempt server-side signOut from NextAuth
+    // 1. Revoke all previously issued workspace tokens by incrementing token_version in DB
+    const actor = await resolveActor(req);
+    const db = getSql();
+    if (actor?.email && db) {
+      await db`
+        UPDATE users
+        SET token_version = COALESCE(token_version, 0) + 1,
+            updated_at = NOW()
+        WHERE LOWER(email) = ${actor.email}
+      `;
+    }
+
+    // 2. Attempt server-side signOut from NextAuth
     try {
       await signOut({ redirect: false });
     } catch {
-      // Non-fatal if session already invalidated
+      // Non-fatal when session already invalidated or invoked in unit tests
     }
 
-    // 2. Explicitly delete all known auth cookie variants in cookie store
+    // 3. Delete all known auth cookie variants in cookie store
     try {
       const cookieStore = await cookies();
-      for (const name of cookieNames) {
+      for (const name of AUTH_COOKIE_NAMES) {
         try {
           cookieStore.delete(name);
-        } catch {}
+        } catch {
+          // Non-fatal in test contexts
+        }
       }
     } catch {
-      // Non-fatal if invoked outside Next.js request context (e.g. unit testing)
+      // Non-fatal outside Next.js request context
     }
 
     const response = NextResponse.json({
@@ -45,22 +61,24 @@ export async function POST(req: NextRequest) {
       message: "Sesi akun berhasil dihapus sepenuhnya.",
     });
 
-    for (const name of cookieNames) {
-      // Explicit expired Set-Cookie header for absolute certainty across all browsers/proxies
+    const secure = isHttpsRuntime();
+    for (const name of AUTH_COOKIE_NAMES) {
       response.cookies.set(name, "", {
         path: "/",
         expires: new Date(0),
         maxAge: 0,
         httpOnly: true,
         sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
+        secure,
       });
     }
 
     return response;
-  } catch (error: any) {
-    console.error("Logout API error:", error);
-    return NextResponse.json({ success: false, message: "Terjadi kesalahan pada server saat keluar akun." }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { success: false, message: "Terjadi kesalahan pada server saat keluar akun." },
+      { status: 500 }
+    );
   }
 }
 

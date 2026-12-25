@@ -485,7 +485,7 @@ export default function PostWeddingPage() {
                   </label>
                   <select
                     value={priority}
-                    onChange={(e) => setPriority(e.target.value as any)}
+                    onChange={(e) => setPriority(e.target.value as "MUST_HAVE" | "NICE_TO_HAVE" | "DREAM_ITEM")}
                     className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
                   >
                     <option value="MUST_HAVE">Wajib Ada (Primer)</option>

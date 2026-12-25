@@ -8,11 +8,13 @@ on:
 
 jobs:
   unit-and-static:
-    name: Unit & Static Code Quality
+    name: Unit, Static & Build Quality
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -22,39 +24,40 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run Floor Guard
+        run: node scripts/floor-guard.mjs --base origin/main
 
       - name: Run Unit Tests
         run: npm run test:unit
         env:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET || 'test-ci-auth-secret-key-at-least-32-chars-long' }}
 
-      - name: Run Static Checks & Secret Scanner
+      - name: Run Static Checks, ESLint, Secrets & Audit
         run: npm run test:static
 
-  api-security:
-    name: API Security Specifications
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run API Security Tests
-        run: npm run test:api
+      - name: Production Build & Tailwind Integrity
+        run: npm run build && npx tsx --test tests/static/tailwind-integrity.test.mjs
         env:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET || 'test-ci-auth-secret-key-at-least-32-chars-long' }}
 
-  e2e:
-    name: End-to-End Viewport & Accessibility Tests
+  api-security:
+    name: API Security & Postgres Integration
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hajatkita_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -67,14 +70,59 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run API Security & Real Postgres Integration Tests
+        run: npm run test:api
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hajatkita_test
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET || 'test-ci-auth-secret-key-at-least-32-chars-long' }}
+
+  e2e:
+    name: End-to-End Production, Cross-Device & A11y Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hajatkita_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Production App
+        run: npm run build
+        env:
+          AUTH_SECRET: test-ci-auth-secret-key-at-least-32-chars-long
+          AUTH_URL: http://localhost:3000
 
       - name: Install Playwright Browsers
         run: npx playwright install chromium --with-deps
 
-      - name: Run E2E Tests
+      - name: Run E2E Tests Against Production Server
         run: npm run test:e2e
         env:
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET || 'test-ci-auth-secret-key-at-least-32-chars-long' }}
+          CI: "true"
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hajatkita_test
+          AUTH_SECRET: test-ci-auth-secret-key-at-least-32-chars-long
+          AUTH_URL: http://localhost:3000
 
       - name: Upload Playwright Report on Failure
         if: failure()

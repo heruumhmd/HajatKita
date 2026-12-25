@@ -48,7 +48,7 @@ export function EducationCalculator({ onSetGoal }: EducationCalculatorProps) {
           </label>
           <select
             value={eduTargetStage}
-            onChange={(e) => setEduTargetStage(e.target.value as any)}
+            onChange={(e) => setEduTargetStage(e.target.value as "PERSALINAN" | "SD" | "SMP" | "SMA" | "KULIAH")}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-pastel-500 outline-none bg-white"
           >
             <option value="PERSALINAN">Persalinan &amp; Aqiqah (Tahun 1)</option>

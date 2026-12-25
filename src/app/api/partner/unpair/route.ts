@@ -1,84 +1,76 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/db";
-import { auth } from "@/auth";
+import { getSql } from "@/db";
 import { findWeddingForEmail } from "@/db/find-wedding";
-
-import { createWorkspaceToken, verifyWorkspaceToken } from "@/lib/auth-token";
+import { generateSecureInviteCode } from "@/lib/auth-token";
+import { unpairSchema } from "@/lib/validation";
+import { resolveActor } from "@/server/auth/resolve-actor";
+import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
-    let session = null;
-    try {
-      session = await auth();
-    } catch {}
-
-    const rawToken =
-      req.headers.get("x-hajat-token") ||
-      req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
-      req.cookies.get("hajat_workspace_token")?.value;
-
-    let tokenEmail: string | undefined;
-    if (rawToken) {
-      const verified = verifyWorkspaceToken(rawToken);
-      if (verified.valid && verified.email) {
-        tokenEmail = verified.email;
-      }
+    const clientIp = getSafeClientIp(req);
+    const rl = await checkRateLimit(`partner-unpair:${clientIp}`, 10, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Terlalu banyak permintaan. Silakan tunggu sebentar." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
     }
 
-    const cleanUserEmail = session?.user?.email?.toLowerCase().trim() || tokenEmail;
-    if (!cleanUserEmail) {
+    const actor = await resolveActor(req);
+    if (!actor) {
       return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
+    const cleanUserEmail = actor.email;
 
-    const body = await req.json().catch(() => ({}));
-    const { weddingId } = body;
-
-    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-    if (weddingId) {
-      if (typeof weddingId !== "string" || !UUID_REGEX.test(weddingId.trim())) {
-        return NextResponse.json({ success: false, message: "Format weddingId tidak valid" }, { status: 400 });
-      }
+    const rawBody = await req.json().catch(() => ({}));
+    const parsed = unpairSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const msg = parsed.error.issues.map((i) => i.message).join(", ");
+      return NextResponse.json(
+        { success: false, message: msg || "Format weddingId tidak valid" },
+        { status: 400 }
+      );
     }
 
-    if (!sql) {
+    const { weddingId } = parsed.data;
+    const db = getSql();
+    if (!db) {
       return NextResponse.json({ success: false, message: "Database not configured" }, { status: 503 });
     }
 
     let targetWedding = null;
-
     if (weddingId) {
-      const rows = await sql`SELECT * FROM weddings WHERE id = ${weddingId.trim()}::uuid LIMIT 1`;
+      const rows = await db`
+        SELECT id, invite_code, primary_user_email, partner_user_email, partner_email, is_partner_connected, version
+        FROM weddings WHERE id = ${weddingId}::uuid LIMIT 1
+      `;
       if (rows && rows.length > 0) targetWedding = rows[0];
     }
-
     if (!targetWedding) {
       targetWedding = await findWeddingForEmail(cleanUserEmail);
     }
-
     if (!targetWedding) {
       return NextResponse.json({ success: true, message: "Tidak ada koneksi pasangan aktif yang ditemukan." });
     }
 
-    // If wedding is already not connected, return clean 200 OK
     if (!targetWedding.is_partner_connected) {
       return NextResponse.json({
         success: true,
         message: "Koneksi pasangan pada workspace ini sudah tidak aktif.",
         unpairedWeddingId: targetWedding.id,
+        version: Number(targetWedding.version ?? 0),
+        inviteCode: String(targetWedding.invite_code || ""),
       });
     }
 
-    const u1 = (targetWedding.primary_user_email || "").toLowerCase().trim();
-    const u2 = (targetWedding.partner_user_email || targetWedding.partner_email || "").toLowerCase().trim();
-
-    // Verify user belongs to this wedding (either as primary owner, partner user, or historical couple member)
+    const u1 = String(targetWedding.primary_user_email || "").toLowerCase().trim();
+    const u2 = String(targetWedding.partner_user_email || targetWedding.partner_email || "").toLowerCase().trim();
     const isOwner = cleanUserEmail === u1;
     const isPartner = cleanUserEmail === u2;
 
     if (!isOwner && !isPartner) {
-      // Also check couple_history for active couple relation
-      const historyCheck = await sql`
+      const historyCheck = await db`
         SELECT id FROM couple_history
         WHERE wedding_id = ${targetWedding.id}::uuid
           AND (LOWER(user1_email) = ${cleanUserEmail} OR LOWER(user2_email) = ${cleanUserEmail})
@@ -86,37 +78,51 @@ export async function POST(req: NextRequest) {
         LIMIT 1
       `;
       if (!historyCheck || historyCheck.length === 0) {
-        return NextResponse.json({ success: false, message: "Forbidden: You are not authorized to unpair this wedding" }, { status: 403 });
+        return NextResponse.json(
+          { success: false, message: "Forbidden: You are not authorized to unpair this wedding" },
+          { status: 403 }
+        );
       }
     }
 
-    // 1. Mark all active couple_history for this wedding as UNPAIRED (preserving audit data in DB!)
-    await sql`
-      UPDATE couple_history
-      SET status = 'UNPAIRED', unpaired_at = NOW(), updated_at = NOW()
-      WHERE wedding_id = ${targetWedding.id}::uuid AND status = 'ACTIVE'
-    `;
+    const rotatedInviteCode = generateSecureInviteCode();
 
-    // 2. Mark wedding as disconnected, but keep wedding row & plan_data safe in Neon!
-    await sql`
-      UPDATE weddings SET
-        is_partner_connected = FALSE,
-        partner_name = NULL,
-        partner_email = NULL,
-        partner_user_email = NULL,
-        partner_role = NULL,
-        partner_avatar_card_id = NULL,
-        updated_at = NOW()
-      WHERE id = ${targetWedding.id}::uuid
-    `;
+    // Atomic transaction: mark history UNPAIRED, disconnect partner, rotate invite_code, bump version
+    const txnResults = await db.transaction((txn) => [
+      txn`
+        UPDATE couple_history
+        SET status = 'UNPAIRED', unpaired_at = NOW(), updated_at = NOW()
+        WHERE wedding_id = ${targetWedding.id}::uuid AND status = 'ACTIVE'
+      `,
+      txn`
+        UPDATE weddings SET
+          is_partner_connected = FALSE,
+          partner_name = NULL,
+          partner_email = NULL,
+          partner_user_email = NULL,
+          partner_role = NULL,
+          partner_avatar_card_id = NULL,
+          invite_code = ${rotatedInviteCode},
+          version = version + 1,
+          updated_at = NOW()
+        WHERE id = ${targetWedding.id}::uuid
+        RETURNING id, version, invite_code
+      `,
+    ]);
 
+    const updatedWedding = txnResults[1]?.[0];
     return NextResponse.json({
       success: true,
-      message: "Hubungan pasangan berhasil dibatalkan. Data bersama Anda tetap tersimpan aman di database dan akan dipulihkan otomatis jika terhubung kembali dengan orang yang sama.",
+      message:
+        "Hubungan pasangan berhasil dibatalkan. Data bersama Anda tetap tersimpan aman di database dan kode undangan telah diperbarui.",
       unpairedWeddingId: targetWedding.id,
+      version: Number(updatedWedding?.version ?? Number(targetWedding.version ?? 0) + 1),
+      inviteCode: String(updatedWedding?.invite_code ?? rotatedInviteCode),
     });
-  } catch (error: any) {
-    console.error("Error in POST /api/partner/unpair:", error);
-    return NextResponse.json({ success: false, message: "Terjadi kesalahan internal pada server" }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { success: false, message: "Terjadi kesalahan internal pada server" },
+      { status: 500 }
+    );
   }
 }

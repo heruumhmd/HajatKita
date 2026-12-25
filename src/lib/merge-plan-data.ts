@@ -1,44 +1,63 @@
 /**
  * Smart Reconciliation & Bi-directional Merge Utility for HajatKita
- * 
- * Ensures seamless synchronization across multiple devices (e.g. Tab Nurul, HP Nurul, HP Heru).
- * Guarantees that:
- * 1. Missing items on any device or database are ADDED (union merge).
- * 2. More complete datasets are preserved and never clobbered by empty/partial datasets.
- * 3. Deleted items (tracked by tombstone IDs) are never resurrected.
- * 4. Partner contributions (e.g. alignment answers, gift claims, purchases) are merged non-destructively.
+ *
+ * Guarantees:
+ * 1. Server reset (higher resetAt) authoritatively wins without resurrecting cleared items.
+ * 2. Items missing on one side (without tombstone) are preserved (union merge).
+ * 3. Deleted items tracked in deletedItemIds are never resurrected.
+ * 4. Per-item _updatedAt LWW resolution breaks ties deterministically toward incoming/remote.
+ * 5. AlignmentTopic groomAnswer/brideAnswer merge independently via groomUpdatedAt/brideUpdatedAt.
  */
 
+export type MergeableRecord = {
+  id?: string;
+  _updatedAt?: number;
+  [key: string]: unknown;
+};
+
 export interface PlanData {
-  savingContributions?: any[];
-  checklist?: any[];
-  seserahan?: any[];
-  postWedding?: any[];
-  guests?: any[];
-  familyQuota?: any;
-  rundown?: any[];
-  budgetCategories?: any[];
-  vendors?: any[];
-  alignmentTopics?: any[];
-  adminSteps?: any[];
-  activityLogs?: any[];
-  lifeGoals?: any[];
+  resetAt?: number;
+  savingContributions?: MergeableRecord[];
+  checklist?: MergeableRecord[];
+  seserahan?: MergeableRecord[];
+  postWedding?: MergeableRecord[];
+  guests?: MergeableRecord[];
+  familyQuota?: MergeableRecord;
+  rundown?: MergeableRecord[];
+  budgetCategories?: MergeableRecord[];
+  vendors?: MergeableRecord[];
+  alignmentTopics?: MergeableRecord[];
+  adminSteps?: MergeableRecord[];
+  activityLogs?: MergeableRecord[];
+  lifeGoals?: MergeableRecord[];
   deletedItemIds?: string[];
 }
 
-/**
- * Normalizes text for loose duplicate detection
- */
-function normalizeKey(str: any): string {
+const MAX_TOMBSTONES = 500;
+const MAX_ACTIVITY_LOGS = 200;
+
+function normalizeKey(str: unknown): string {
   if (typeof str !== "string") return "";
   return str.toLowerCase().trim().replace(/\s+/g, " ");
 }
 
+function asNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function asRecordArray(value: unknown): MergeableRecord[] {
+  return Array.isArray(value) ? (value as MergeableRecord[]) : [];
+}
+
+function isPlainRecord(value: unknown): value is MergeableRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
- * Merges two generic entity lists by ID and optional name/title fallback,
- * respecting deletedItemIds tombstones.
+ * Merges two generic entity lists by ID and optional fallback key,
+ * respecting deletedItemIds tombstones and _updatedAt timestamps.
  */
-export function mergeEntityList<T extends { id?: string; [key: string]: any }>(
+export function mergeEntityList<T extends MergeableRecord>(
   existingList: T[] = [],
   incomingList: T[] = [],
   fallbackKeyField?: string,
@@ -53,13 +72,11 @@ export function mergeEntityList<T extends { id?: string; [key: string]: any }>(
     return deletedIdsSet.has(id);
   };
 
-  // Helper to get fallback key
   const getFallbackKey = (item: T): string => {
     if (!fallbackKeyField) return "";
-    return normalizeKey((item as any)[fallbackKeyField]);
+    return normalizeKey(item[fallbackKeyField]);
   };
 
-  // Map of incoming items by ID and by fallback key
   const incomingById = new Map<string, T>();
   const incomingByFallback = new Map<string, T>();
 
@@ -74,13 +91,12 @@ export function mergeEntityList<T extends { id?: string; [key: string]: any }>(
     }
   }
 
-  // 1. Process existing items: update with incoming if matched, otherwise preserve
   for (const ex of existingList) {
     if (!ex) continue;
     if (ex.id && isDeleted(ex.id)) continue;
 
     const fk = getFallbackKey(ex);
-    let matchedIncoming: T | undefined = undefined;
+    let matchedIncoming: T | undefined;
 
     if (ex.id && incomingById.has(ex.id)) {
       matchedIncoming = incomingById.get(ex.id);
@@ -89,278 +105,309 @@ export function mergeEntityList<T extends { id?: string; [key: string]: any }>(
     }
 
     if (matchedIncoming) {
-      // Merge properties: preserve non-empty existing fields if incoming left them blank
-      const merged: any = { ...ex, ...matchedIncoming };
-      // Preserve ID
+      const exUpdatedAt = asNumber(ex._updatedAt);
+      const incUpdatedAt = asNumber(matchedIncoming._updatedAt);
+      const existingIsNewer =
+        exUpdatedAt !== null && incUpdatedAt !== null && exUpdatedAt > incUpdatedAt;
+
+      const merged: MergeableRecord = existingIsNewer
+        ? { ...matchedIncoming, ...ex }
+        : { ...ex, ...matchedIncoming };
+
       merged.id = ex.id || matchedIncoming.id;
 
-      const exAny = ex as any;
-      const incAny = matchedIncoming as any;
-
-      // Special care for boolean status fields (if either is marked true/completed, preserve true)
-      if ("isPurchased" in exAny || "isPurchased" in incAny) {
-        merged.isPurchased = incAny.isPurchased ?? exAny.isPurchased;
-      }
-      if ("isAcquired" in exAny || "isAcquired" in incAny) {
-        merged.isAcquired = incAny.isAcquired ?? exAny.isAcquired;
-      }
-      if ("completed" in exAny || "completed" in incAny) {
-        merged.completed = incAny.completed ?? exAny.completed;
-      }
-      if ("isDone" in exAny || "isDone" in incAny) {
-        merged.isDone = incAny.isDone ?? exAny.isDone;
-      }
-      if ("isPaid" in exAny || "isPaid" in incAny) {
-        merged.isPaid = incAny.isPaid ?? exAny.isPaid;
+      for (const boolKey of ["isPurchased", "isAcquired", "completed", "isDone", "isPaid"] as const) {
+        if (boolKey in ex || boolKey in matchedIncoming) {
+          merged[boolKey] = existingIsNewer
+            ? (ex[boolKey] ?? matchedIncoming[boolKey])
+            : (matchedIncoming[boolKey] ?? ex[boolKey]);
+        }
       }
 
-      // Preserve notes/details only if incoming property is undefined
-      if (exAny.notes !== undefined && incAny.notes === undefined) {
-        merged.notes = exAny.notes;
+      if (!existingIsNewer && ex.notes !== undefined && matchedIncoming.notes === undefined) {
+        merged.notes = ex.notes;
       }
-      if (exAny.note !== undefined && incAny.note === undefined) {
-        merged.note = exAny.note;
+      if (!existingIsNewer && ex.note !== undefined && matchedIncoming.note === undefined) {
+        merged.note = ex.note;
       }
 
-      // Merge deposits array for life goals if present
-      if (Array.isArray(exAny.deposits) || Array.isArray(incAny.deposits)) {
-        const mergedDeposits = mergeEntityList<any>(
-          exAny.deposits || [],
-          incAny.deposits || [],
+      // Per-field merge for alignment topics (supports clearing answers to "" when timestamped)
+      if ("groomAnswer" in ex || "groomAnswer" in matchedIncoming) {
+        const exGroomTs = asNumber(ex.groomUpdatedAt) ?? exUpdatedAt;
+        const incGroomTs = asNumber(matchedIncoming.groomUpdatedAt) ?? incUpdatedAt;
+        if (exGroomTs !== null && incGroomTs !== null) {
+          if (exGroomTs > incGroomTs) {
+            merged.groomAnswer = ex.groomAnswer;
+            merged.groomUpdatedAt = exGroomTs;
+          } else {
+            merged.groomAnswer = matchedIncoming.groomAnswer;
+            merged.groomUpdatedAt = incGroomTs;
+          }
+        } else if (incGroomTs !== null) {
+          merged.groomAnswer = matchedIncoming.groomAnswer;
+          merged.groomUpdatedAt = incGroomTs;
+        } else if (exGroomTs !== null) {
+          merged.groomAnswer = ex.groomAnswer;
+          merged.groomUpdatedAt = exGroomTs;
+        } else {
+          const exVal = typeof ex.groomAnswer === "string" ? ex.groomAnswer : "";
+          const incVal = typeof matchedIncoming.groomAnswer === "string" ? matchedIncoming.groomAnswer : "";
+          merged.groomAnswer = incVal.trim() !== "" ? incVal : exVal;
+        }
+      }
+      if ("brideAnswer" in ex || "brideAnswer" in matchedIncoming) {
+        const exBrideTs = asNumber(ex.brideUpdatedAt) ?? exUpdatedAt;
+        const incBrideTs = asNumber(matchedIncoming.brideUpdatedAt) ?? incUpdatedAt;
+        if (exBrideTs !== null && incBrideTs !== null) {
+          if (exBrideTs > incBrideTs) {
+            merged.brideAnswer = ex.brideAnswer;
+            merged.brideUpdatedAt = exBrideTs;
+          } else {
+            merged.brideAnswer = matchedIncoming.brideAnswer;
+            merged.brideUpdatedAt = incBrideTs;
+          }
+        } else if (incBrideTs !== null) {
+          merged.brideAnswer = matchedIncoming.brideAnswer;
+          merged.brideUpdatedAt = incBrideTs;
+        } else if (exBrideTs !== null) {
+          merged.brideAnswer = ex.brideAnswer;
+          merged.brideUpdatedAt = exBrideTs;
+        } else {
+          const exVal = typeof ex.brideAnswer === "string" ? ex.brideAnswer : "";
+          const incVal = typeof matchedIncoming.brideAnswer === "string" ? matchedIncoming.brideAnswer : "";
+          merged.brideAnswer = incVal.trim() !== "" ? incVal : exVal;
+        }
+        if (
+          typeof merged.groomAnswer === "string" &&
+          typeof merged.brideAnswer === "string" &&
+          merged.groomAnswer.trim() !== "" &&
+          merged.brideAnswer.trim() !== "" &&
+          merged.groomAnswer.trim().toLowerCase() === merged.brideAnswer.trim().toLowerCase()
+        ) {
+          merged.isAgreed = true;
+        }
+      }
+
+      if (Array.isArray(ex.deposits) || Array.isArray(matchedIncoming.deposits)) {
+        const mergedDeposits = mergeEntityList(
+          asRecordArray(ex.deposits),
+          asRecordArray(matchedIncoming.deposits),
           undefined,
           deletedIdsSet
         );
         merged.deposits = mergedDeposits;
-        merged.currentAmount = mergedDeposits.reduce((acc: number, d: any) => acc + (d.amount || 0), 0);
+        merged.currentAmount = mergedDeposits.reduce(
+          (acc, d) => acc + (Number(d.amount) || 0),
+          0
+        );
       }
 
-      // Merge requirements array for adminSteps if present
-      if (Array.isArray(exAny.requirements) || Array.isArray(incAny.requirements)) {
-        const mergedReqs = mergeEntityList<any>(
-          exAny.requirements || [],
-          incAny.requirements || [],
+      if (Array.isArray(ex.requirements) || Array.isArray(matchedIncoming.requirements)) {
+        merged.requirements = mergeEntityList(
+          asRecordArray(ex.requirements),
+          asRecordArray(matchedIncoming.requirements),
           "title",
           deletedIdsSet
         );
-        merged.requirements = mergedReqs;
       }
 
-      // Merge stages array for vendors if present
-      if (Array.isArray(exAny.stages) || Array.isArray(incAny.stages)) {
-        const mergedStages = mergeEntityList<any>(
-          exAny.stages || [],
-          incAny.stages || [],
+      if (Array.isArray(ex.items) || Array.isArray(matchedIncoming.items)) {
+        merged.items = mergeEntityList(
+          asRecordArray(ex.items),
+          asRecordArray(matchedIncoming.items),
           "name",
           deletedIdsSet
         );
-        merged.stages = mergedStages;
       }
 
-      if (merged.id) seenIds.add(merged.id);
-      if (!merged.id && fk) seenFallbackKeys.add(fk);
-      result.push(merged);
+      result.push(merged as T);
+      if (merged.id && typeof merged.id === "string") seenIds.add(merged.id);
+      if (fk) seenFallbackKeys.add(fk);
     } else {
-      // Preserved existing item that incoming didn't have (Union merge!)
-      if (ex.id) seenIds.add(ex.id);
-      if (!ex.id && fk) seenFallbackKeys.add(fk);
       result.push(ex);
+      if (ex.id) seenIds.add(ex.id);
+      if (fk) seenFallbackKeys.add(fk);
     }
   }
 
-  // 2. Add incoming items that were NOT in existing list
   for (const inc of incomingList) {
     if (!inc) continue;
     if (inc.id && isDeleted(inc.id)) continue;
-    if (inc.id) {
-      if (seenIds.has(inc.id)) continue;
-    } else {
-      const fk = getFallbackKey(inc);
-      if (fk && seenFallbackKeys.has(fk)) continue;
-    }
+    if (inc.id && seenIds.has(inc.id)) continue;
+    const fk = getFallbackKey(inc);
+    if (!inc.id && fk && seenFallbackKeys.has(fk)) continue;
 
-    let cleanedItem: any = inc;
-    if (Array.isArray((inc as any).deposits)) {
-      const filteredDeposits = (inc as any).deposits.filter((d: any) => !isDeleted(d?.id));
-      const recalcTotal = filteredDeposits.reduce((acc: number, d: any) => acc + (d.amount || 0), 0);
-      cleanedItem = {
+    if (Array.isArray(inc.deposits) && deletedIdsSet && deletedIdsSet.size > 0) {
+      const filteredDeposits = asRecordArray(inc.deposits).filter(
+        (d) => !d.id || !deletedIdsSet.has(d.id)
+      );
+      const next: MergeableRecord = {
         ...inc,
         deposits: filteredDeposits,
-        currentAmount: recalcTotal,
+        currentAmount: filteredDeposits.reduce((acc, d) => acc + (Number(d.amount) || 0), 0),
       };
+      result.push(next as T);
+    } else {
+      result.push(inc);
     }
-
-    if (cleanedItem.id) seenIds.add(cleanedItem.id);
-    const fk = getFallbackKey(cleanedItem);
-    if (!cleanedItem.id && fk) seenFallbackKeys.add(fk);
-    result.push(cleanedItem);
+    if (inc.id) seenIds.add(inc.id);
+    if (fk) seenFallbackKeys.add(fk);
   }
 
   return result;
 }
 
-/**
- * Merges alignment topics preserving both groom's and bride's distinct answers.
- */
-export function mergeAlignmentTopics(
-  existingTopics: any[] = [],
-  incomingTopics: any[] = [],
+export function mergeActivityLogs(
+  existingLogs: MergeableRecord[] = [],
+  incomingLogs: MergeableRecord[] = [],
   deletedIdsSet?: Set<string>
-): any[] {
-  return mergeEntityList(
-    existingTopics,
-    incomingTopics,
-    "question" as any,
-    deletedIdsSet
-  ).map((item) => {
-    const ex = existingTopics.find((t) => t.id === item.id || normalizeKey(t.question) === normalizeKey(item.question));
-    const inc = incomingTopics.find((t) => t.id === item.id || normalizeKey(t.question) === normalizeKey(item.question));
+): MergeableRecord[] {
+  return mergeEntityList(existingLogs, incomingLogs, undefined, deletedIdsSet)
+    .sort((a, b) => (asNumber(b.timestamp) ?? 0) - (asNumber(a.timestamp) ?? 0))
+    .slice(0, MAX_ACTIVITY_LOGS);
+}
 
-    const groomAnswer = (inc?.groomAnswer?.trim() ? inc.groomAnswer : ex?.groomAnswer) || "";
-    const brideAnswer = (inc?.brideAnswer?.trim() ? inc.brideAnswer : ex?.brideAnswer) || "";
-    const isAgreed = Boolean(inc?.isAgreed ?? ex?.isAgreed ?? (groomAnswer && brideAnswer && groomAnswer === brideAnswer));
-
-    return {
-      ...item,
-      groomAnswer,
-      brideAnswer,
-      isAgreed,
-    };
-  });
+export function mergeAlignmentTopics(
+  existingTopics: MergeableRecord[] = [],
+  incomingTopics: MergeableRecord[] = [],
+  deletedIdsSet?: Set<string>
+): MergeableRecord[] {
+  return mergeEntityList(existingTopics, incomingTopics, "question", deletedIdsSet);
 }
 
 /**
- * Merges activity logs, deduplicates by ID or timestamp+action,
- * and maintains newest 200 logs.
+ * Bi-directional merge between existing DB PlanData and incoming client PlanData.
  */
-export function mergeActivityLogs(existingLogs: any[] = [], incomingLogs: any[] = []): any[] {
-  const combined = [...(incomingLogs || []), ...(existingLogs || [])];
-  const seen = new Set<string>();
-  const result: any[] = [];
+export function mergePlanData(
+  existingPlan: PlanData = {},
+  incomingPlan: PlanData = {}
+): PlanData {
+  const existingResetAt = asNumber(existingPlan.resetAt) ?? 0;
+  const incomingResetAt = asNumber(incomingPlan.resetAt) ?? 0;
 
-  for (const log of combined) {
-    if (!log) continue;
-    const key = log.id || `${log.timestamp || 0}_${normalizeKey(log.action)}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(log);
+  if (incomingResetAt > existingResetAt) {
+    return {
+      ...incomingPlan,
+      resetAt: incomingResetAt,
+      deletedItemIds: Array.isArray(incomingPlan.deletedItemIds)
+        ? incomingPlan.deletedItemIds.slice(-MAX_TOMBSTONES)
+        : [],
+    };
+  }
+  if (existingResetAt > incomingResetAt) {
+    return {
+      ...existingPlan,
+      resetAt: existingResetAt,
+      deletedItemIds: Array.isArray(existingPlan.deletedItemIds)
+        ? existingPlan.deletedItemIds.slice(-MAX_TOMBSTONES)
+        : [],
+    };
   }
 
-  // Sort by timestamp descending
-  result.sort((a, b) => {
-    const tA = a.timestamp || (a.createdAt ? new Date(a.createdAt).getTime() : 0);
-    const tB = b.timestamp || (b.createdAt ? new Date(b.createdAt).getTime() : 0);
-    return tB - tA;
-  });
-
-  return result.slice(0, 500);
-}
-
-/**
- * Full PlanData Reconciliation
- */
-export function mergePlanData(existing: PlanData = {}, incoming: PlanData = {}): PlanData {
-  const deletedSet = new Set<string>([
-    ...(Array.isArray(existing.deletedItemIds) ? existing.deletedItemIds : []),
-    ...(Array.isArray(incoming.deletedItemIds) ? incoming.deletedItemIds : []),
-  ]);
-
-  const mergedSeserahan = mergeEntityList(
-    existing.seserahan || [],
-    incoming.seserahan || [],
-    "name",
-    deletedSet
-  );
-
-  const mergedPostWedding = mergeEntityList(
-    existing.postWedding || [],
-    incoming.postWedding || [],
-    "name",
-    deletedSet
-  );
-
-  const mergedChecklist = mergeEntityList(
-    existing.checklist || [],
-    incoming.checklist || [],
-    "title",
-    deletedSet
-  );
-
-  const mergedGuests = mergeEntityList(
-    existing.guests || [],
-    incoming.guests || [],
-    "name",
-    deletedSet
-  );
-
-  const mergedRundown = mergeEntityList(
-    existing.rundown || [],
-    incoming.rundown || [],
-    "activity",
-    deletedSet
-  );
-
-  const mergedBudgetCategories = mergeEntityList(
-    existing.budgetCategories || [],
-    incoming.budgetCategories || [],
-    "name",
-    deletedSet
-  );
-
-  const mergedVendors = mergeEntityList(
-    existing.vendors || [],
-    incoming.vendors || [],
-    "vendorName",
-    deletedSet
-  );
-
-  const mergedSavingContributions = mergeEntityList(
-    existing.savingContributions || [],
-    incoming.savingContributions || [],
-    "label",
-    deletedSet
-  );
-
-  const mergedAlignmentTopics = mergeAlignmentTopics(
-    existing.alignmentTopics || [],
-    incoming.alignmentTopics || [],
-    deletedSet
-  );
-
-  const mergedAdminSteps = mergeEntityList(
-    existing.adminSteps || [],
-    incoming.adminSteps || [],
-    "stageName",
-    deletedSet
-  );
-
-  const mergedActivityLogs = mergeActivityLogs(existing.activityLogs || [], incoming.activityLogs || []);
-
-  const mergedFamilyQuota = {
-    ...(existing.familyQuota || {}),
-    ...(incoming.familyQuota || {}),
+  const deletedSet = new Set<string>();
+  const addTombstones = (list?: string[]) => {
+    if (!Array.isArray(list)) return;
+    for (const id of list) {
+      if (typeof id === "string" && id.trim()) {
+        deletedSet.add(id.trim());
+      }
+    }
   };
+  addTombstones(existingPlan.deletedItemIds);
+  addTombstones(incomingPlan.deletedItemIds);
 
-  const mergedLifeGoals = mergeEntityList(
-    existing.lifeGoals || [],
-    incoming.lifeGoals || [],
-    "title",
-    deletedSet
-  );
+  const deletedList = Array.from(deletedSet);
+  const cappedDeletedIds =
+    deletedList.length > MAX_TOMBSTONES
+      ? deletedList.slice(deletedList.length - MAX_TOMBSTONES)
+      : deletedList;
+  const effectiveDeletedSet = new Set(cappedDeletedIds);
+
+  const mergedActivity = mergeEntityList(
+    asRecordArray(existingPlan.activityLogs),
+    asRecordArray(incomingPlan.activityLogs),
+    undefined,
+    effectiveDeletedSet
+  )
+    .sort((a, b) => (asNumber(b.timestamp) ?? 0) - (asNumber(a.timestamp) ?? 0))
+    .slice(0, MAX_ACTIVITY_LOGS);
+
+  const familyQuota = isPlainRecord(incomingPlan.familyQuota)
+    ? isPlainRecord(existingPlan.familyQuota)
+      ? { ...existingPlan.familyQuota, ...incomingPlan.familyQuota }
+      : incomingPlan.familyQuota
+    : existingPlan.familyQuota;
 
   return {
-    savingContributions: mergedSavingContributions,
-    checklist: mergedChecklist,
-    seserahan: mergedSeserahan,
-    postWedding: mergedPostWedding,
-    guests: mergedGuests,
-    familyQuota: mergedFamilyQuota,
-    rundown: mergedRundown,
-    budgetCategories: mergedBudgetCategories,
-    vendors: mergedVendors,
-    alignmentTopics: mergedAlignmentTopics,
-    adminSteps: mergedAdminSteps,
-    activityLogs: mergedActivityLogs,
-    lifeGoals: mergedLifeGoals,
-    deletedItemIds: Array.from(deletedSet).slice(-500),
+    ...(existingResetAt > 0 ? { resetAt: existingResetAt } : {}),
+    savingContributions: mergeEntityList(
+      asRecordArray(existingPlan.savingContributions),
+      asRecordArray(incomingPlan.savingContributions),
+      "label",
+      effectiveDeletedSet
+    ),
+    checklist: mergeEntityList(
+      asRecordArray(existingPlan.checklist),
+      asRecordArray(incomingPlan.checklist),
+      "title",
+      effectiveDeletedSet
+    ),
+    seserahan: mergeEntityList(
+      asRecordArray(existingPlan.seserahan),
+      asRecordArray(incomingPlan.seserahan),
+      "name",
+      effectiveDeletedSet
+    ),
+    postWedding: mergeEntityList(
+      asRecordArray(existingPlan.postWedding),
+      asRecordArray(incomingPlan.postWedding),
+      "name",
+      effectiveDeletedSet
+    ),
+    guests: mergeEntityList(
+      asRecordArray(existingPlan.guests),
+      asRecordArray(incomingPlan.guests),
+      "name",
+      effectiveDeletedSet
+    ),
+    familyQuota,
+    rundown: mergeEntityList(
+      asRecordArray(existingPlan.rundown),
+      asRecordArray(incomingPlan.rundown),
+      "activity",
+      effectiveDeletedSet
+    ),
+    budgetCategories: mergeEntityList(
+      asRecordArray(existingPlan.budgetCategories),
+      asRecordArray(incomingPlan.budgetCategories),
+      "name",
+      effectiveDeletedSet
+    ),
+    vendors: mergeEntityList(
+      asRecordArray(existingPlan.vendors),
+      asRecordArray(incomingPlan.vendors),
+      "vendorName",
+      effectiveDeletedSet
+    ),
+    alignmentTopics: mergeEntityList(
+      asRecordArray(existingPlan.alignmentTopics),
+      asRecordArray(incomingPlan.alignmentTopics),
+      "question",
+      effectiveDeletedSet
+    ),
+    adminSteps: mergeEntityList(
+      asRecordArray(existingPlan.adminSteps),
+      asRecordArray(incomingPlan.adminSteps),
+      "stageName",
+      effectiveDeletedSet
+    ),
+    activityLogs: mergedActivity,
+    lifeGoals: mergeEntityList(
+      asRecordArray(existingPlan.lifeGoals),
+      asRecordArray(incomingPlan.lifeGoals),
+      "title",
+      effectiveDeletedSet
+    ),
+    deletedItemIds: cappedDeletedIds,
   };
 }

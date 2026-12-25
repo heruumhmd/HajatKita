@@ -1,24 +1,18 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import {
-  X,
-  User as UserIcon,
-  LogOut,
-  Check,
-  Sparkles,
-  ArrowRight,
-  Smile,
-  FileText,
-} from "lucide-react";
+import React, { useState, useEffect, useId } from "react";
+import { LogOut, Check, ArrowRight, FileText, Shapes } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { CuteCardGallery } from "@/components/profile/cute-card-gallery";
-import { getCuteCard, getDefaultCuteCardForRole } from "@/lib/cute-cards";
+import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
+import { getCuteCard, getDefaultCuteCardForRole, resolveAvatarCardId } from "@/lib/cute-cards";
 import { showToastSuccess, showConfirmDialog } from "@/lib/swal";
+import { Modal } from "@/components/ui/modal";
 
 export function ProfileModal() {
   const {
     currentUser,
+    wedding,
     isProfileModalOpen,
     setIsProfileModalOpen,
     updateUserProfile,
@@ -31,47 +25,78 @@ export function ProfileModal() {
   const [phone, setPhone] = useState("");
   const [bio, setBio] = useState("");
   const [role, setRole] = useState<"GROOM" | "BRIDE">("GROOM");
-  const [avatarCardId, setAvatarCardId] = useState<string>("cat-prince");
+  const [avatarCardId, setAvatarCardId] = useState<string>("soga-kawung");
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
+  const nameId = useId();
+  const nicknameId = useId();
+  const phoneId = useId();
+  const roleId = useId();
+  const bioId = useId();
+
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && isProfileModalOpen) {
       setName(currentUser.name || "");
       setNickname(currentUser.nickname || "");
       setPhone(currentUser.phone || "");
       setBio(currentUser.bio || "");
       setRole(currentUser.role === "BRIDE" ? "BRIDE" : "GROOM");
-      setAvatarCardId(currentUser.avatarCardId || getDefaultCuteCardForRole(currentUser.role).id);
+      setAvatarCardId(
+        resolveAvatarCardId(
+          currentUser.avatarCardId || getDefaultCuteCardForRole(currentUser.role).id
+        )
+      );
+      setActiveTab("BIODATA");
+      setSavedSuccess(false);
     }
   }, [currentUser, isProfileModalOpen]);
 
-  if (!isProfileModalOpen || !currentUser) return null;
+  if (!currentUser) return null;
 
   const currentCard = getCuteCard(avatarCardId);
+  const isPaired = Boolean(wedding.isPartnerConnected);
+  const partnerRole = (() => {
+    if (!wedding.couple) return undefined;
+    const myEmail = currentUser.email.toLowerCase();
+    if (wedding.couple.user1.email.toLowerCase() === myEmail) {
+      return wedding.couple.user2.role;
+    }
+    if (wedding.couple.user2.email.toLowerCase() === myEmail) {
+      return wedding.couple.user1.role;
+    }
+    return undefined;
+  })();
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const safeRole =
+      isPaired && partnerRole && role === partnerRole
+        ? currentUser.role === "BRIDE"
+          ? "BRIDE"
+          : "GROOM"
+        : role;
+
     updateUserProfile({
-      name,
-      nickname,
-      phone,
-      bio,
-      role,
+      name: name.trim(),
+      nickname: nickname.trim(),
+      phone: phone.trim(),
+      bio: bio.trim(),
+      role: safeRole,
       avatarCardId,
     });
     setSavedSuccess(true);
-    showToastSuccess("Profil & karakter avatar berhasil disimpan! ✨");
-    setTimeout(() => {
+    showToastSuccess("Profil dan emblem berhasil disimpan");
+    window.setTimeout(() => {
       setSavedSuccess(false);
       setIsProfileModalOpen(false);
-    }, 1200);
+    }, 600);
   };
 
   const handleLogout = async () => {
     const isConfirmed = await showConfirmDialog({
       title: "Keluar dari Akun?",
-      text: "Apakah Anda yakin ingin keluar? Seluruh rencana Anda tetap tersimpan aman di database.",
+      text: "Seluruh rencana Anda tetap tersimpan aman di server.",
       confirmButtonText: "Ya, Keluar",
       cancelButtonText: "Batal",
       isDestructive: true,
@@ -79,240 +104,199 @@ export function ProfileModal() {
     });
     if (!isConfirmed) return;
     setIsLoggingOut(true);
-    showToastSuccess("Sedang keluar dari akun...");
     await logout();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-stone-50/90 via-white to-pastel-50/60">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-xs shrink-0">
-              <UserIcon className="w-5 h-5 text-pastel-700" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 font-serif leading-tight truncate">
-                Profil &amp; Kartu Avatar
-              </h2>
-              <p className="text-[11px] text-slate-500 truncate">
-                Kelola identitas mempelai dan pilih karakter maskot lucu
-              </p>
-            </div>
-          </div>
+    <Modal
+      isOpen={isProfileModalOpen}
+      onClose={() => setIsProfileModalOpen(false)}
+      title="Profil & Emblem"
+      description="Kelola identitas mempelai dan pilih emblem Nusantara Anda."
+      maxWidthClass="max-w-lg"
+    >
+      <div className="space-y-4">
+        <div
+          className="flex items-center p-1 rounded-xl bg-[#F3EFE8] gap-1"
+          role="tablist"
+          aria-label="Tab profil"
+        >
           <button
             type="button"
-            onClick={() => setIsProfileModalOpen(false)}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
-            aria-label="Tutup"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Tab Toggle Bar */}
-        <div className="flex items-center px-4 pt-3 pb-2 border-b border-slate-100 bg-slate-50/60 gap-2">
-          <button
-            type="button"
+            role="tab"
+            aria-selected={activeTab === "BIODATA"}
             onClick={() => setActiveTab("BIODATA")}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+            className={`flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === "BIODATA"
-                ? "bg-white text-slate-900 shadow-xs border border-slate-200"
-                : "text-slate-500 hover:text-slate-800"
+                ? "bg-white text-[#1C1917] shadow-editorial-sm"
+                : "text-[#57534E] hover:text-[#1C1917]"
             }`}
           >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Biodata Diri</span>
+            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Biodata</span>
           </button>
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "AVATAR"}
             onClick={() => setActiveTab("AVATAR")}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+            className={`flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === "AVATAR"
-                ? "bg-white text-slate-900 shadow-xs border border-slate-200"
-                : "text-slate-500 hover:text-slate-800"
+                ? "bg-white text-[#1C1917] shadow-editorial-sm"
+                : "text-[#57534E] hover:text-[#1C1917]"
             }`}
           >
-            <Smile className="w-3.5 h-3.5" />
-            <span>Pilih Karakter ({currentCard.emoji})</span>
+            <Shapes className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Emblem ({currentCard.monogram})</span>
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSave} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-          {savedSuccess && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-2">
-              <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Profil &amp; kartu avatar berhasil diperbarui!</span>
+        <form onSubmit={handleSave} className="space-y-4">
+          {savedSuccess ? (
+            <div
+              role="status"
+              className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2"
+            >
+              <Check className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+              <span>Profil dan emblem berhasil diperbarui.</span>
             </div>
-          )}
+          ) : null}
 
-          {/* TAB 1: BIODATA FORM */}
-          {activeTab === "BIODATA" && (
-            <div className="space-y-4 animate-in fade-in duration-150">
-              {/* Active Cute Card Showcase Banner */}
-              <div
+          {activeTab === "BIODATA" ? (
+            <div className="space-y-4">
+              <button
+                type="button"
                 onClick={() => setActiveTab("AVATAR")}
-                className={`p-3.5 rounded-2xl border-2 ${currentCard.theme.border} ${currentCard.theme.bgGradient} bg-gradient-to-br flex items-center justify-between gap-3 shadow-xs cursor-pointer hover:opacity-95 transition-all`}
-                title="Klik untuk memilih karakter avatar lainnya"
+                className={`w-full text-left p-3.5 rounded-2xl border ${currentCard.theme.border} ${currentCard.theme.bgClass} flex items-center justify-between gap-3 transition-colors hover:border-[#8C3B2B]`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-3xl filter drop-shadow-xs shrink-0">{currentCard.emoji}</span>
+                  <CuteAvatarBadge cardId={avatarCardId} name={name} size="md" />
                   <div className="min-w-0">
-                    <span
-                      className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${currentCard.theme.badgeBg} ${currentCard.theme.badgeText}`}
-                    >
-                      {currentCard.roleLabel}
-                    </span>
-                    <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm font-serif mt-0.5 truncate">
+                    <p className="text-xs font-semibold text-[#1C1917] truncate">
                       {currentCard.name}
-                    </h4>
-                    <p className="text-[10px] text-slate-600 italic leading-snug line-clamp-1">
-                      &quot;{currentCard.quote}&quot;
+                    </p>
+                    <p className="text-[11px] text-[#57534E] truncate">
+                      {currentCard.personality}
                     </p>
                   </div>
                 </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#8C3B2B] shrink-0">
+                  Ubah
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </button>
 
-                <div className="inline-flex items-center gap-1 text-[11px] font-bold text-pastel-700 bg-white/90 px-2.5 py-1 rounded-xl shadow-2xs shrink-0">
-                  <span>Ganti</span>
-                  <ArrowRight className="w-3 h-3" />
-                </div>
-              </div>
-
-              {/* Name & Nickname */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nama Lengkap *
+                  <label htmlFor={nameId} className="block text-xs font-semibold text-[#1C1917] mb-1">
+                    Nama Lengkap
                   </label>
                   <input
+                    id={nameId}
                     type="text"
                     required
-                    placeholder={role === "GROOM" ? "Nama Lengkap Calon Suami" : "Nama Lengkap Calon Istri"}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
+                    className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nama Panggilan *
+                  <label htmlFor={nicknameId} className="block text-xs font-semibold text-[#1C1917] mb-1">
+                    Nama Panggilan
                   </label>
                   <input
+                    id={nicknameId}
                     type="text"
-                    required
-                    placeholder="Nama Panggilan"
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
+                    className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Peran Mempelai</label>
+                  <label htmlFor={phoneId} className="block text-xs font-semibold text-[#1C1917] mb-1">
+                    No. WhatsApp
+                  </label>
+                  <input
+                    id={phoneId}
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0812..."
+                    className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor={roleId} className="block text-xs font-semibold text-[#1C1917] mb-1">
+                    Peran Mempelai
+                  </label>
                   <select
+                    id={roleId}
                     value={role}
-                    onChange={(e) => {
-                      const newRole = e.target.value as "GROOM" | "BRIDE";
-                      setRole(newRole);
-                      setAvatarCardId(getDefaultCuteCardForRole(newRole).id);
-                    }}
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
+                    disabled={isPaired && Boolean(partnerRole)}
+                    onChange={(e) => setRole(e.target.value === "BRIDE" ? "BRIDE" : "GROOM")}
+                    className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none disabled:bg-[#F3EFE8] disabled:text-[#57534E]"
                   >
                     <option value="GROOM">Calon Suami</option>
                     <option value="BRIDE">Calon Istri</option>
                   </select>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp</label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="08xxxxxxxxxx"
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                  />
-                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Biodata / Catatan Singkat</label>
+                <label htmlFor={bioId} className="block text-xs font-semibold text-[#1C1917] mb-1">
+                  Catatan Singkat
+                </label>
                 <textarea
+                  id={bioId}
                   rows={2}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Ceritakan impian atau visi pernikahan Anda bersama pasangan..."
-                  className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-pastel-300 resize-none"
+                  placeholder="Tulis catatan atau harapan singkat..."
+                  className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#8C3B2B] focus:outline-none"
                 />
               </div>
             </div>
+          ) : (
+            <CuteCardGallery
+              selectedCardId={avatarCardId}
+              onSelectCard={(cardId) => setAvatarCardId(cardId)}
+              userRole={role}
+            />
           )}
 
-          {/* TAB 2: AVATAR CARD GALLERY */}
-          {activeTab === "AVATAR" && (
-            <div className="space-y-3 animate-in fade-in duration-150">
-              <div className="p-3 bg-pastel-50/70 rounded-2xl border border-pastel-200 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{currentCard.emoji}</span>
-                  <div>
-                    <span className="text-xs font-extrabold text-slate-900 block">{currentCard.name}</span>
-                    <span className="text-[10px] text-slate-500">{currentCard.roleLabel}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateUserProfile({ avatarCardId: avatarCardId });
-                    setActiveTab("BIODATA");
-                    showToastSuccess(`Karakter ${currentCard.name} dipilih! ${currentCard.emoji}`);
-                  }}
-                  className="text-xs font-bold px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 shadow-2xs"
-                >
-                  Gunakan Karakter Ini
-                </button>
-              </div>
-
-              <CuteCardGallery
-                selectedCardId={avatarCardId}
-                onSelectCard={(id) => {
-                  setAvatarCardId(id);
-                  // Immediately commit to context so header updates
-                  updateUserProfile({ avatarCardId: id });
-                  const c = getCuteCard(id);
-                  showToastSuccess(`Karakter ${c.name} dipilih! ${c.emoji}`);
-                }}
-                userRole={role}
-              />
-            </div>
-          )}
-
-          {/* Responsive Action Buttons Footer */}
-          <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 border-t border-slate-100">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-3 border-t border-[#E6DFD3]">
             <button
               type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-rose-600 hover:bg-rose-50 disabled:opacity-50 text-xs font-bold transition-colors order-2 sm:order-1"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60"
             >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <LogOut className="w-4 h-4" aria-hidden="true" />
               <span>{isLoggingOut ? "Keluar..." : "Keluar Akun"}</span>
             </button>
 
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-xs transition-colors order-1 sm:order-2 w-full sm:w-auto text-center"
-            >
-              Simpan Profil &amp; Kartu
-            </button>
+            <div className="flex items-center gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => setIsProfileModalOpen(false)}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#D5CBB8] bg-white px-4 py-2 text-xs font-medium text-[#1C1917] transition-colors hover:bg-[#F3EFE8]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8C3B2B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#732F22]"
+              >
+                Simpan Profil
+              </button>
+            </div>
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

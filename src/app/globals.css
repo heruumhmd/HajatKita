@@ -1,249 +1,99 @@
-@import "sweetalert2/dist/sweetalert2.min.css";
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-canvas: #FAF8F5;
+  --bg-surface: #FFFFFF;
+  --bg-tonal: #F3EFE8;
+  --border-subtle: #E6DFD3;
+  --border-strong: #D5CBB8;
+  --accent-primary: #8C3B2B;
+  --accent-primary-hover: #732F22;
+  --accent-primary-soft: #F8ECE9;
+  --accent-secondary: #1E3A5F;
+  --accent-secondary-soft: #EDF2F7;
+  --accent-gold-text: #855F22;
+  --accent-gold-border: #C29B52;
+  --accent-gold-soft: #FBF5E8;
+  --text-primary: #1C1917;
+  --text-secondary: #57534E;
+  --radius: 0.75rem;
+}
+
 @layer base {
-  :root {
-    --background: #FBFBFA;
-    --foreground: #0F172A;
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-    --card: #FFFFFF;
-    --card-foreground: #0F172A;
+  * {
+    border-color: var(--border-subtle);
+  }
 
-    --popover: #FFFFFF;
-    --popover-foreground: #0F172A;
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 
-    --primary: #1D50A2;
-    --primary-foreground: #FFFFFF;
-
-    --secondary: #F4F8FD;
-    --secondary-foreground: #173E80;
-
-    --muted: #F3F4F6;
-    --muted-foreground: #64748B;
-
-    --accent: #FBF5E8;
-    --accent-foreground: #A87E2B;
-
-    --destructive: #EF4444;
-    --destructive-foreground: #FFFFFF;
-
-    --border: #E8ECEF;
-    --input: #E2E8F0;
-    --ring: #2B68C0;
-
-    --radius: 0.875rem;
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 }
 
-html,
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
-  max-width: 100vw;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-h1, h2, h3, .font-serif {
-  font-family: var(--font-serif), Georgia, serif;
-}
-
-.font-display {
-  font-family: var(--font-serif), Georgia, serif;
-}
-
-.font-mono {
-  font-family: var(--font-mono), monospace;
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-
-::-webkit-scrollbar-track {
-  background: #F8FAFC;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
-}
-
-/* Glassmorphism & Refined Cards */
-.glass-card {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(231, 240, 250, 0.85);
-}
-
-.wedding-hero-gradient {
-  background: linear-gradient(135deg, #FAF7F2 0%, #F4F8FD 60%, #EBF3FC 100%);
-}
-
-.subtle-hover {
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.subtle-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.08);
-}
-
-/* SweetAlert2 Elegant Wedding Customizations */
-.swal2-container {
-  z-index: 9999 !important;
-}
-.swal2-popup {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
-  border-radius: 1.5rem !important;
-}
-.swal2-toast {
-  padding: 0.75rem 1.15rem !important;
-  border-radius: 1rem !important;
-  border: 1px solid rgba(226, 232, 240, 0.9) !important;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08) !important;
-}
-.swal2-toast .swal2-title {
-  font-family: 'Plus Jakarta Sans', sans-serif !important;
-  font-size: 0.8125rem !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
-}
-.swal2-title {
-  font-family: 'Playfair Display', Georgia, serif !important;
-  font-size: 1.25rem !important;
-  font-weight: 800 !important;
-  color: #0f172a !important;
-}
-.swal2-html-container {
-  font-size: 0.8125rem !important;
-  color: #475569 !important;
-  line-height: 1.6 !important;
-}
-
-/* iOS Safe Area Utilities */
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 1rem);
-}
-.pt-safe {
-  padding-top: env(safe-area-inset-top, 1rem);
-}
-
-/* Modern Spatial 3D & Elevation */
-.perspective-1000 {
-  perspective: 1000px;
-}
-.perspective-600 {
-  perspective: 600px;
-}
-.preserve-3d {
-  transform-style: preserve-3d;
-}
-.backface-hidden {
-  backface-visibility: hidden;
-}
-
-/* Subtle Modern Glass Surface */
-.surface-modern {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 10px 25px -5px rgba(15, 23, 42, 0.03);
-}
-
-/* 3D Card Hover Effect */
-.card-3d {
-  perspective: 800px;
-}
-
-.card-3d-inner {
-  transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1),
-              box-shadow 0.4s cubic-bezier(0.23, 1, 0.32, 1);
-  transform-style: preserve-3d;
-}
-
-.card-3d-inner:hover {
-  transform: rotateX(-2deg) rotateY(3deg) translateZ(8px);
-  box-shadow: 0 20px 40px -10px rgba(0,0,0,0.08),
-              0 8px 16px -6px rgba(29,80,162,0.12);
-}
-
-/* 3D Acrylic Seserahan Tray */
-.baki-acrylic {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(254, 252, 248, 0.88) 100%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(245, 230, 200, 0.75);
-  box-shadow: 0 4px 16px -2px rgba(217, 119, 6, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
-  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.baki-acrylic:hover {
-  transform: perspective(600px) rotateX(1.5deg) rotateY(-1.5deg) translateY(-2px);
-  box-shadow: 0 16px 32px -4px rgba(217, 119, 6, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
-}
-
-/* 3D Logo Badge */
-.logo-3d {
-  background: linear-gradient(135deg, #e8eeff 0%, #c4d4f7 50%, #a8bfef 100%);
-  box-shadow: inset 1px 1px 2px rgba(255,255,255,0.9),
-              0 4px 12px rgba(29,80,162,0.12);
-  border: 1px solid rgba(255,255,255,0.6);
-  transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.logo-3d:hover {
-  transform: scale(1.05);
-  box-shadow: inset 1px 1px 2px rgba(255,255,255,0.9),
-              0 6px 16px rgba(29,80,162,0.18);
-}
-
-/* 3D Embossed Badge */
-.badge-3d {
-  background: linear-gradient(135deg, #fef3c7, #f59e0b, #d97706);
-  box-shadow: inset 1px 1px 2px rgba(255,255,255,0.6),
-              inset -1px -1px 2px rgba(146,64,14,0.2),
-              2px 2px 6px rgba(146,64,14,0.15);
-  color: #78350f;
-  border: 1px solid rgba(255,255,255,0.4);
-  text-shadow: 0 1px 0 rgba(255,255,255,0.3);
-}
-
-/* Duo Avatar Overlap with 3D depth */
-.duo-avatars {
-  perspective: 600px;
-}
-
-.duo-avatars > *:first-child {
-  z-index: 2;
-  transform: translateZ(4px);
-}
-
-.duo-avatars > *:last-child {
-  z-index: 1;
-  margin-left: -8px;
-  transform: translateZ(0px);
-}
-
-/* Motion Reduction Guard */
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  nav,
+  footer,
+  .no-print,
+  button {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
   }
 }

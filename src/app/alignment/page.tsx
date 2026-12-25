@@ -386,7 +386,7 @@ export default function AlignmentPage() {
                 </label>
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as any)}
+                  onChange={(e) => setCategory(e.target.value as "FINANCIAL" | "LIVING" | "PARENTS" | "CAREER")}
                   className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
                 >
                   <option value="FINANCIAL">Finansial &amp; Pengelolaan Uang</option>

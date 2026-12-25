@@ -188,7 +188,7 @@ export function GoalModal({
               <label className="block font-bold text-slate-700 mb-1">Tingkat Prioritas</label>
               <select
                 value={goalPriority}
-                onChange={(e) => setGoalPriority(e.target.value as any)}
+                onChange={(e) => setGoalPriority(e.target.value as "HIGH" | "MEDIUM" | "LOW")}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900 focus:ring-2 focus:ring-pastel-500 outline-none"
               >
                 <option value="HIGH">Tinggi (Wajib / Utama)</option>

@@ -46,7 +46,7 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
           </label>
           <select
             value={hajjType}
-            onChange={(e) => setHajjType(e.target.value as any)}
+            onChange={(e) => setHajjType(e.target.value as "HAJI_REGULER" | "HAJI_PLUS" | "UMROH_DUO")}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-pastel-500 outline-none bg-white"
           >
             <option value="HAJI_REGULER">Haji Reguler Kemenag (Setoran Awal Rp 25 Jt)</option>

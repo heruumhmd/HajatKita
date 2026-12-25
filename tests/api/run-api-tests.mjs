@@ -58,13 +58,15 @@ const pairResult = runApiSuite(
 );
 if (!pairResult.ok) console.log(pairResult.output);
 
-// Database Integration Status
-if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.toLowerCase().includes("test")) {
-  console.log("\n[INFO] Live DB Integration Tests against external Neon PostgreSQL:");
-  console.log("⚠️  SKIPPED: Live database test branch is not currently provisioned.");
-  console.log("   Per Security Rule #2, testing against production database is strictly blocked.");
-  console.log("   Documented in TEST-REPORT.md under 'Tidak Teruji'.");
+// 5. Real PostgreSQL Integration Suite (defaults to in-process PGlite locally, Postgres in CI)
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = "pglite://memory";
 }
+const dbResult = runApiSuite(
+  "Real PostgreSQL Integration Suite (Cross-Device, OCC, Pair/Unpair, Revocation)",
+  "npx tsx --test tests/api/db-integration.test.mjs"
+);
+if (!dbResult.ok) console.log(dbResult.output);
 
 console.log("\n=======================================================");
 if (failures === 0) {

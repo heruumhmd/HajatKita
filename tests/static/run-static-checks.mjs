@@ -1,4 +1,4 @@
-import { execSync } from "child_process";
+import { execSync } from "node:child_process";
 
 console.log("=======================================================");
 console.log("🔍 STATIC CHECKS & CODE QUALITY SUITE");
@@ -19,44 +19,34 @@ function runStep(name, cmd) {
   }
 }
 
-// 1. TypeScript Type Check
+// 1. Floor Guard (CONSTRAINTS.md diff enforcement)
+const fgResult = runStep("Floor Guard (scripts/floor-guard.mjs)", "node scripts/floor-guard.mjs --base origin/main");
+if (!fgResult.ok) console.log(fgResult.output);
+
+// 2. TypeScript Type Check
 const tsResult = runStep("TypeScript Compilation (tsc --noEmit)", "npx tsc --noEmit");
 if (!tsResult.ok) console.log(tsResult.output);
 
-// 2. Secret Scan
+// 3. ESLint Strict Check (0 errors, 0 warnings)
+const lintResult = runStep("ESLint Strict (eslint src/ --max-warnings=0)", "npx eslint src/ --max-warnings=0");
+if (!lintResult.ok) console.log(lintResult.output);
+
+// 4. Secret Scan
 const secretResult = runStep("Secret Scanner (tests/static/secrets-scan.mjs)", "npx tsx --test tests/static/secrets-scan.mjs");
 if (!secretResult.ok) console.log(secretResult.output);
 
-// 3. Security Headers
+// 5. Security Headers
 const headerResult = runStep("Security Headers Audit (tests/static/security-headers.test.mjs)", "npx tsx --test tests/static/security-headers.test.mjs");
 if (!headerResult.ok) console.log(headerResult.output);
 
-// 4. Internal Route Checker
+// 6. Internal Route Checker
 const routeResult = runStep("Internal Route Integrity (tests/static/route-checker.test.mjs)", "npx tsx --test tests/static/route-checker.test.mjs");
 if (!routeResult.ok) console.log(routeResult.output);
 
-// 5. ESLint Code Linting
-console.log("\n[INFO] Running ESLint check (reporting findings without breaking suite):");
-try {
-  execSync("npx eslint src/", { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
-  console.log("✅ ESLint: 0 errors/warnings");
-} catch (err) {
-  console.log("⚠️ ESLint found issues (reported in TEST-REPORT.md):");
-  const output = (err.stdout || "") + (err.stderr || "");
-  const lines = output.split("\n").filter(l => l.includes("Error:") || l.includes("Warning:"));
-  lines.forEach(l => console.log("   " + l.trim()));
-}
-
-// 6. NPM Audit
-console.log("\n[INFO] Running npm audit --omit=dev:");
-try {
-  execSync("npm audit --omit=dev", { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
-  console.log("✅ npm audit: 0 production vulnerabilities");
-} catch (err) {
-  console.log("⚠️ npm audit found known package vulnerabilities (reported in TEST-REPORT.md):");
-  const output = (err.stdout || "");
-  const lines = output.split("\n").filter(l => l.includes("Severity:") || l.includes("via"));
-  lines.slice(0, 4).forEach(l => console.log("   " + l.trim()));
+// 7. Production NPM Audit (enabled strictly after Phase 1.1 upgrades)
+if (process.env.SKIP_AUDIT !== "1") {
+  const auditResult = runStep("Production Dependency Audit (npm audit)", "npm audit --omit=dev --audit-level=moderate");
+  if (!auditResult.ok) console.log(auditResult.output);
 }
 
 console.log("\n=======================================================");

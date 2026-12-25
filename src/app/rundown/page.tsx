@@ -343,7 +343,7 @@ export default function RundownPage() {
                   </label>
                   <select
                     value={phase}
-                    onChange={(e) => setPhase(e.target.value as any)}
+                    onChange={(e) => setPhase(e.target.value as "Akad Nikah" | "Adat & Sungkeman" | "Resepsi Siang" | "Resepsi Malam")}
                     className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
                   >
                     <option value="Akad Nikah">Akad Nikah</option>

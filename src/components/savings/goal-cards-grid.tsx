@@ -17,9 +17,22 @@ import {
 import { LifeSavingsGoal, LifeSavingsCategory } from "@/types";
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 
+interface CategoryMetaItem {
+  label: string;
+  shortLabel?: string;
+  color: string;
+  bgColor?: string;
+  textColor?: string;
+  borderColor?: string;
+  badgeColor?: string;
+  icon: React.ElementType;
+  defaultInstrument?: string;
+  description?: string;
+}
+
 interface GoalCardsGridProps {
   lifeGoals: LifeSavingsGoal[];
-  categoryMeta: Record<LifeSavingsCategory, any>;
+  categoryMeta: Record<LifeSavingsCategory, CategoryMetaItem>;
   selectedCategory: LifeSavingsCategory | "ALL";
   setSelectedCategory: (cat: LifeSavingsCategory | "ALL") => void;
   searchQuery: string;

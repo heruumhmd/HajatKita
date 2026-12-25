@@ -30,6 +30,7 @@ import {
   Share2,
 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
+import { logger } from "@/lib/logger";
 import { showToastSuccess } from "@/lib/swal";
 
 interface TourStep {
@@ -740,9 +741,9 @@ export function SpotlightTour() {
       localStorage.setItem(`HAJAT_TOUR_SEEN_${pathname}`, "true");
       localStorage.setItem(`HAJAT_SPOTLIGHT_TOUR_${pathname}`, "true");
     } catch (e) {
-      console.error(e);
+      logger.warn("Could not persist tour completion state", e);
     }
-    showToastSuccess("Panduan selesai! Selamat merencanakan pernikahan impian 🎉");
+    showToastSuccess("Panduan selesai. Selamat merencanakan pernikahan.");
   };
 
   const isFirst = currentStepIndex === 0;
