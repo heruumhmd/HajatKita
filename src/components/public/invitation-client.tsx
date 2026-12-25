@@ -378,8 +378,8 @@ export function InvitationClient({
                   key={w.id}
                   className="rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] p-3.5 text-sm"
                 >
-                  <p className="font-semibold text-[#1C1917]">{w.name}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#57534E]">{w.notes}</p>
+                  <p className="font-semibold text-[#1C1917] break-words">{w.name}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#57534E] break-words [overflow-wrap:anywhere]">{w.notes}</p>
                 </li>
               ))}
             </ul>

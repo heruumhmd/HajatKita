@@ -269,7 +269,7 @@ function GuestsContent() {
         title="Tamu, Kuota 4 Pilar & Buku Amplop"
         description="Kelola daftar undangan digital, pembagian kuota keluarga, dan catatan tanda kasih tamu."
         actions={
-          <div className="flex items-center gap-1 p-1 bg-[#F3EFE8] rounded-xl overflow-x-auto scrollbar-none max-w-full">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F3EFE8] rounded-xl max-w-full">
             <button
               type="button"
               onClick={() => switchTab("GUESTS")}

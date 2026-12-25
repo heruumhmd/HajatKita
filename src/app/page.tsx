@@ -55,13 +55,15 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setGuestEnteredWorkspace(false)}
-              className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] border border-[#D5CBB8] text-[#1C1917] font-semibold text-xs transition-colors"
-            >
-              <span>Buka Landing</span>
-            </button>
+            {!isLoggedIn ? (
+              <button
+                type="button"
+                onClick={() => setGuestEnteredWorkspace(false)}
+                className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] border border-[#D5CBB8] text-[#1C1917] font-semibold text-xs transition-colors"
+              >
+                <span>Buka Landing</span>
+              </button>
+            ) : null}
             <Link
               href="/account"
               className="inline-flex min-h-[44px] flex-1 sm:flex-initial items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"

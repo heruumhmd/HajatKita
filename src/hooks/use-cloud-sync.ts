@@ -535,7 +535,7 @@ export function useCloudSync({
               const slugMsg =
                 conflictData.message || "Slug undangan sudah digunakan oleh pasangan lain.";
               lastSyncErrorRef.current = slugMsg;
-              setSyncStatus("offline");
+              setSyncStatus("synced");
               showToastError(slugMsg);
               return false;
             }

@@ -105,7 +105,7 @@ export default function TimelinePage() {
         assignedTo,
         isOfficialKUA,
       });
-      showToastSuccess(`Tugas "${title}" berhasil ditambahkan.`);
+      showToastSuccess(`Tugas "${cleanTitle}" berhasil ditambahkan.`);
     }
 
     setIsModalOpen(false);
@@ -192,7 +192,7 @@ export default function TimelinePage() {
         </div>
 
         <div className="lg:col-span-8 bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-center gap-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5">
             {["ALL", "H-12 Bulan", "H-6 Bulan", "H-3 Bulan", "H-2 Bulan", "H-1 Bulan", "Minggu H"].map(
               (tag) => (
                 <button

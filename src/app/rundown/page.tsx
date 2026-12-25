@@ -167,7 +167,7 @@ export default function RundownPage() {
         }
       />
 
-      <div id="tour-rundown-filter" className="no-print flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+      <div id="tour-rundown-filter" className="no-print flex flex-wrap items-center gap-1.5">
         {["ALL", "Akad Nikah", "Adat & Sungkeman", "Resepsi Siang", "Resepsi Malam"].map((p) => (
           <button
             key={p}
