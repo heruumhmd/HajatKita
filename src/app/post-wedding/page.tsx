@@ -298,8 +298,8 @@ export default function PostWeddingPage() {
         </div>
       </div>
 
-      <div className="bg-white p-4 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none min-w-0">
+      <div className="bg-white p-4 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           {["ALL", "Kamar Tidur", "Dapur", "Ruang Keluarga", "Elektronik", "Lainnya"].map((room) => (
             <button
               key={room}
