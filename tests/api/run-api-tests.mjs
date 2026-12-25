@@ -8,6 +8,14 @@ console.log("=======================================================\n");
 // Security Rule #2: Check database guard
 assertTestDatabase();
 
+// Ensure test PostgreSQL schema is migrated before any API route suite runs
+if (process.env.DATABASE_URL) {
+  const { ensureSchemaMigrations } = await import("../../src/db/migrate.ts");
+  const { resetDbClientForTests } = await import("../../src/db/index.ts");
+  await ensureSchemaMigrations();
+  await resetDbClientForTests();
+}
+
 let failures = 0;
 
 function runApiSuite(name, cmd) {
