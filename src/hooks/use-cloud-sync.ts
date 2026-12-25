@@ -185,6 +185,9 @@ export function useCloudSync({
 
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const lastSyncErrorRef = useRef<string | null>(null);
+
+  const getLastSyncError = useCallback((): string | null => lastSyncErrorRef.current, []);
 
   const baseVersionRef = useRef(0);
   const lastEtagRef = useRef<string | null>(null);
@@ -198,6 +201,7 @@ export function useCloudSync({
   const inFlightSavePromiseRef = useRef<Promise<boolean> | null>(null);
   const pendingSaveAfterFlightRef = useRef(false);
   const pendingExplicitProfileSaveRef = useRef(false);
+  const pendingWeddingPatchRef = useRef<Partial<WeddingProject> | null>(null);
   const authEpochRef = useRef(0);
   const fetchAbortRef = useRef<AbortController | null>(null);
   const saveAbortRef = useRef<AbortController | null>(null);
@@ -256,7 +260,11 @@ export function useCloudSync({
   );
 
   const fetchRemote = useCallback(
-    async (options?: { force?: boolean }) => {
+    async (options?: {
+      force?: boolean;
+      preserveLocalEdits?: boolean;
+      suppressScheduleSave?: boolean;
+    }) => {
       if (!isLoggedIn || !userEmail) return;
 
       const reqEpoch = authEpochRef.current;
@@ -361,8 +369,9 @@ export function useCloudSync({
         const hasUnsavedProfile = profileRevisionRef.current !== syncedProfileRevisionRef.current;
         const hasUnsavedWedding = weddingRevisionRef.current !== syncedWeddingRevisionRef.current;
         const remoteUserToApply = hasUnsavedProfile && !isWorkspaceSwitch ? undefined : (data.user ?? undefined);
+        const preserveDirty = Boolean(options?.preserveLocalEdits && isDirty);
 
-        if (isInitialForEmail || !isDirty || isWorkspaceSwitch) {
+        if ((isInitialForEmail && !preserveDirty) || !isDirty || isWorkspaceSwitch) {
           baseVersionRef.current = remoteVersion;
           applyRemoteState(remoteWedding, remotePlan, remoteUserToApply);
           if (isWorkspaceSwitch) {
@@ -378,7 +387,9 @@ export function useCloudSync({
             : remoteWedding;
           baseVersionRef.current = remoteVersion;
           applyRemoteState(mergedWedding, merged, remoteUserToApply);
-          scheduleSaveRef.current();
+          if (!options?.suppressScheduleSave) {
+            scheduleSaveRef.current();
+          }
         }
 
         prevPartnerStateRef.current = nextSnap;
@@ -409,15 +420,20 @@ export function useCloudSync({
   const executeSave = useCallback(
     async (
       retryCount = 0,
-      options?: { explicitProfileSave?: boolean }
+      options?: { explicitProfileSave?: boolean; weddingPatch?: Partial<WeddingProject> }
     ): Promise<boolean> => {
       cancelScheduledSave();
 
-      if (!isLoggedIn || !userEmail) return false;
+      if (retryCount === 0) lastSyncErrorRef.current = null;
+      if (!isLoggedIn || !userEmail) {
+        lastSyncErrorRef.current = "Silakan masuk dengan Google untuk menyimpan perubahan.";
+        return false;
+      }
       const reqEpoch = authEpochRef.current;
       if (hasLoadedRemoteForEmailRef.current !== userEmail) {
-        await fetchRemote({ force: true });
+        await fetchRemote({ force: true, preserveLocalEdits: true, suppressScheduleSave: true });
         if (authEpochRef.current !== reqEpoch || hasLoadedRemoteForEmailRef.current !== userEmail) {
+          lastSyncErrorRef.current = "Gagal memuat data awal dari server. Periksa koneksi internet Anda.";
           return false;
         }
       }
@@ -426,13 +442,21 @@ export function useCloudSync({
         if (options?.explicitProfileSave) {
           pendingExplicitProfileSaveRef.current = true;
         }
+        if (options?.weddingPatch) {
+          pendingWeddingPatchRef.current = {
+            ...(pendingWeddingPatchRef.current || {}),
+            ...options.weddingPatch,
+          };
+        }
         await inFlightSavePromiseRef.current;
         if (authEpochRef.current !== reqEpoch) return false;
         if (pendingSaveAfterFlightRef.current) {
           const nextExplicit = pendingExplicitProfileSaveRef.current;
+          const nextPatch = pendingWeddingPatchRef.current || undefined;
           pendingSaveAfterFlightRef.current = false;
           pendingExplicitProfileSaveRef.current = false;
-          return executeSave(0, { explicitProfileSave: nextExplicit });
+          pendingWeddingPatchRef.current = null;
+          return executeSave(0, { explicitProfileSave: nextExplicit, weddingPatch: nextPatch });
         }
         return localRevisionRef.current === syncedRevisionRef.current;
       }
@@ -445,9 +469,16 @@ export function useCloudSync({
       if (retryCount === 0) saveAbortRef.current = controller;
       setSyncStatus("syncing");
 
+      const effectiveSnapshot: WorkspaceSnapshot = options?.weddingPatch
+        ? {
+            ...snapshotRef.current,
+            wedding: { ...snapshotRef.current.wedding, ...options.weddingPatch },
+          }
+        : snapshotRef.current;
+
       const runPromise = (async (): Promise<boolean> => {
         try {
-          const body = buildSyncBody(snapshotRef.current, currentUserRef.current, baseVersionRef.current, {
+          const body = buildSyncBody(effectiveSnapshot, currentUserRef.current, baseVersionRef.current, {
             profileExplicit: shouldSendProfile,
             explicitProfileSave: options?.explicitProfileSave,
           });
@@ -476,10 +507,12 @@ export function useCloudSync({
             if (conflictData.code === "SLUG_TAKEN") {
               pendingSaveAfterFlightRef.current = false;
               pendingExplicitProfileSaveRef.current = false;
+              pendingWeddingPatchRef.current = null;
+              const slugMsg =
+                conflictData.message || "Slug undangan sudah digunakan oleh pasangan lain.";
+              lastSyncErrorRef.current = slugMsg;
               setSyncStatus("offline");
-              showToastError(
-                conflictData.message || "Slug undangan sudah digunakan oleh pasangan lain."
-              );
+              showToastError(slugMsg);
               return false;
             }
 
@@ -492,6 +525,9 @@ export function useCloudSync({
             if (switchedWorkspace) {
               pendingSaveAfterFlightRef.current = false;
               pendingExplicitProfileSaveRef.current = false;
+              pendingWeddingPatchRef.current = null;
+              lastSyncErrorRef.current =
+                conflictData.message || "Koneksi pasangan telah diputus dari perangkat lain.";
               lastEtagRef.current = null;
               if (conflictData.wedding) {
                 baseVersionRef.current = Number(conflictData.version ?? conflictData.wedding.version ?? 0);
@@ -544,6 +580,9 @@ export function useCloudSync({
               return await executeSave(retryCount + 1, options);
             }
 
+            lastSyncErrorRef.current =
+              conflictData.message ||
+              "Konflik sinkronisasi terjadi berulang. Muat ulang halaman lalu coba kembali.";
             setSyncStatus("offline");
             logger.warn("Sync save failed after max 409 retries", { retryCount });
             return false;
@@ -551,6 +590,15 @@ export function useCloudSync({
 
           if (!res.ok) {
             if (res.status === 401) lastEtagRef.current = null;
+            const errData = (await res.json().catch(() => null)) as { message?: string } | null;
+            const msg =
+              errData?.message ||
+              (res.status === 401
+                ? "Sesi login Anda berakhir. Silakan masuk kembali."
+                : res.status === 413
+                ? "Ukuran data melebihi batas maksimal server (2MB)."
+                : "Perubahan belum berhasil disimpan ke server.");
+            lastSyncErrorRef.current = msg;
             setSyncStatus("offline");
             logger.warn("Sync save rejected by server", { status: res.status });
             return false;
@@ -600,6 +648,7 @@ export function useCloudSync({
             pendingSaveAfterFlightRef.current = true;
           }
 
+          lastSyncErrorRef.current = null;
           setLastSyncedAt(Date.now());
           setSyncStatus(pendingSaveAfterFlightRef.current ? "syncing" : "synced");
           persistCacheDebounced(userEmail);
@@ -607,6 +656,7 @@ export function useCloudSync({
           return true;
         } catch (err) {
           if (controller.signal.aborted || authEpochRef.current !== reqEpoch) return false;
+          lastSyncErrorRef.current = "Gagal terhubung ke server. Periksa koneksi internet Anda.";
           setSyncStatus("offline");
           logger.warn("Sync save failed", err);
           return false;
@@ -619,10 +669,12 @@ export function useCloudSync({
               !saveTimeoutRef.current
             ) {
               const nextExplicit = pendingExplicitProfileSaveRef.current;
+              const nextPatch = pendingWeddingPatchRef.current || undefined;
               pendingSaveAfterFlightRef.current = false;
               pendingExplicitProfileSaveRef.current = false;
+              pendingWeddingPatchRef.current = null;
               saveTimeoutRef.current = setTimeout(() => {
-                void executeSave(0, { explicitProfileSave: nextExplicit });
+                void executeSave(0, { explicitProfileSave: nextExplicit, weddingPatch: nextPatch });
               }, 50);
             }
           }
@@ -661,8 +713,14 @@ export function useCloudSync({
   scheduleSaveRef.current = scheduleSave;
 
   const syncNow = useCallback(
-    async (options?: { explicitProfileSave?: boolean }): Promise<boolean> => {
-      if (!isLoggedIn) return false;
+    async (options?: {
+      explicitProfileSave?: boolean;
+      weddingPatch?: Partial<WeddingProject>;
+    }): Promise<boolean> => {
+      if (!isLoggedIn) {
+        lastSyncErrorRef.current = "Silakan masuk dengan Google untuk menyimpan perubahan.";
+        return false;
+      }
       return executeSave(0, options);
     },
     [isLoggedIn, executeSave]
@@ -900,6 +958,7 @@ export function useCloudSync({
   return {
     scheduleSave,
     syncNow,
+    getLastSyncError,
     refreshWorkspace,
     login,
     loginWithGoogle,

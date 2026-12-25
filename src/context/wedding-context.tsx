@@ -109,7 +109,11 @@ export interface WeddingContextType {
   pairWithPartner: (inviteCode: string, strategy?: PairMergeStrategy) => Promise<PairActionResult>;
   unpairPartner: () => Promise<{ success: boolean; message: string }>;
   generateNewInviteCode: () => Promise<boolean>;
-  syncNow: (options?: { explicitProfileSave?: boolean }) => Promise<boolean>;
+  syncNow: (options?: {
+    explicitProfileSave?: boolean;
+    weddingPatch?: Partial<WeddingProject>;
+  }) => Promise<boolean>;
+  getLastSyncError: () => string | null;
   refreshWorkspace: () => Promise<void>;
   lastSyncedAt: number | null;
   syncStatus: SyncStatus;
@@ -631,6 +635,7 @@ function WeddingProviderInner({
       unpairPartner: sync.unpairPartner,
       generateNewInviteCode: sync.generateNewInviteCode,
       syncNow: sync.syncNow,
+      getLastSyncError: sync.getLastSyncError,
       refreshWorkspace: sync.refreshWorkspace,
       lastSyncedAt: sync.lastSyncedAt,
       syncStatus: sync.syncStatus,

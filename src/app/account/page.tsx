@@ -55,7 +55,6 @@ function AccountPageContent() {
 
   const {
     wedding,
-    updateWedding,
     clearAllData,
     currentUser,
     previewPairWithPartner,
@@ -64,6 +63,7 @@ function AccountPageContent() {
     generateNewInviteCode,
     requireAuth,
     syncNow,
+    getLastSyncError,
     refreshWorkspace,
     lastSyncedAt,
     syncStatus,
@@ -77,6 +77,7 @@ function AccountPageContent() {
   const [pairingLoading, setPairingLoading] = useState(false);
   const [unpairingLoading, setUnpairingLoading] = useState(false);
   const [rotatingCode, setRotatingCode] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{
     text: string;
@@ -93,7 +94,6 @@ function AccountPageContent() {
   );
   const [city, setCity] = useState(wedding.city || "");
   const [venueName, setVenueName] = useState(wedding.venueName || "");
-  const [venueAddress, setVenueAddress] = useState(wedding.venueAddress || "");
   const [targetBudget, setTargetBudget] = useState(
     wedding.targetBudget ? String(wedding.targetBudget) : ""
   );
@@ -147,7 +147,6 @@ function AccountPageContent() {
     setWeddingDate(wedding.weddingDate ? wedding.weddingDate.slice(0, 10) : "");
     setCity(wedding.city || "");
     setVenueName(wedding.venueName || "");
-    setVenueAddress(wedding.venueAddress || "");
     setTargetBudget(wedding.targetBudget ? String(wedding.targetBudget) : "");
     setSlug(wedding.slug || "");
     lastAppliedProfileKeyRef.current = `${wedding.id}:${wedding.version ?? 0}`;
@@ -265,11 +264,13 @@ function AccountPageContent() {
     }
   };
 
-  const handlePairing = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePairingWithCode = async (rawCode: string) => {
     if (!requireAuth()) return;
-    const code = partnerCodeInput.trim().toUpperCase();
-    if (!code) return;
+    const code = rawCode.trim().toUpperCase();
+    if (!code) {
+      await showErrorAlert("Kode Kosong", "Masukkan kode pasangan terlebih dahulu.");
+      return;
+    }
 
     setPairingLoading(true);
     setFeedbackMessage(null);
@@ -291,6 +292,11 @@ function AccountPageContent() {
     }
 
     await executePairWithStrategy(code, preview.recommendedStrategy || "AUTO");
+  };
+
+  const handlePairing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handlePairingWithCode(partnerCodeInput);
   };
 
   const handleUnpair = async () => {
@@ -323,26 +329,64 @@ function AccountPageContent() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingProfile) return;
     if (!requireAuth()) return;
-    hasUserEditedRef.current = false;
-    setHasRemoteUpdateWhileEditing(false);
-    updateWedding({
-      groomName,
-      brideName,
-      weddingDate: weddingDate
-        ? weddingDate.includes("T")
-          ? weddingDate
-          : `${weddingDate}T00:00:00`
-        : "",
-      city,
-      venueName,
-      venueAddress,
-      targetBudget: parseFloat(targetBudget) || 0,
-      slug: slug ? slug.toLowerCase().replace(/[^a-z0-9-]/g, "-") : "",
-    });
 
-    const ok = await syncNow({ explicitProfileSave: true });
+    const cleanGroom = groomName.trim();
+    const cleanBride = brideName.trim();
+    const cleanCity = city.trim();
+    const cleanVenue = venueName.trim();
+    const cleanDate = weddingDate.trim();
+    const budgetNum = Number(targetBudget);
+    const normalizedSlug = slug
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "");
+
+    if (!cleanGroom || !cleanBride || !cleanCity || !cleanDate) {
+      await showErrorAlert(
+        "Data Belum Lengkap",
+        "Nama calon suami, nama calon istri, tanggal acara, dan kota acara wajib diisi."
+      );
+      return;
+    }
+
+    if (!Number.isFinite(budgetNum) || budgetNum < 0 || budgetNum > 9_999_999_999_999) {
+      await showErrorAlert(
+        "Target Budget Tidak Valid",
+        "Masukkan angka target budget yang valid antara Rp 0 hingga Rp 9,9 triliun."
+      );
+      return;
+    }
+
+    if (!normalizedSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)) {
+      await showErrorAlert(
+        "Slug Tautan Tidak Valid",
+        "Slug publik hanya boleh berisi huruf kecil, angka, dan tanda hubung di tengah (contoh: raka-dina)."
+      );
+      return;
+    }
+
+    setSlug(normalizedSlug);
+    setIsSavingProfile(true);
+    const ok = await syncNow({
+      explicitProfileSave: true,
+      weddingPatch: {
+        groomName: cleanGroom,
+        brideName: cleanBride,
+        weddingDate: cleanDate.includes("T") ? cleanDate : `${cleanDate}T00:00:00`,
+        city: cleanCity,
+        venueName: cleanVenue,
+        targetBudget: budgetNum,
+        slug: normalizedSlug,
+      },
+    });
+    setIsSavingProfile(false);
+
     if (ok) {
+      hasUserEditedRef.current = false;
+      setHasRemoteUpdateWhileEditing(false);
       setSaveSuccess(true);
       showToastSuccess("Profil pernikahan berhasil disimpan & disinkronkan.");
       window.setTimeout(() => setSaveSuccess(false), 3000);
@@ -350,7 +394,8 @@ function AccountPageContent() {
       hasUserEditedRef.current = true;
       await showErrorAlert(
         "Gagal Menyimpan Profil",
-        "Perubahan belum berhasil disinkronkan ke server. Periksa slug atau koneksi internet Anda lalu coba kembali."
+        getLastSyncError() ||
+          "Perubahan belum berhasil disinkronkan ke server. Periksa slug atau koneksi internet Anda lalu coba kembali."
       );
     }
   };
@@ -498,7 +543,7 @@ function AccountPageContent() {
           </div>
           <button
             type="button"
-            onClick={handlePairing}
+            onClick={() => void handlePairingWithCode(joinParam)}
             disabled={pairingLoading}
             className="min-h-[44px] px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] disabled:opacity-60 text-white font-semibold text-xs transition-colors shrink-0"
           >
@@ -648,6 +693,8 @@ function AccountPageContent() {
                 <input
                   id="account-target-budget"
                   type="number"
+                  min="0"
+                  max="9999999999999"
                   required
                   value={targetBudget}
                   onChange={(e) => {
@@ -706,48 +753,57 @@ function AccountPageContent() {
               <p className="text-[11px] font-semibold text-[#57534E] uppercase tracking-wider">
                 Pratinjau Tautan Publik Anda
               </p>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
-                <span className="text-[#57534E] min-w-0 break-all">
-                  Undangan:{" "}
-                  <strong className="font-mono text-[#8C3B2B]">
-                    /invitation/{slug || "undangan-kami"}
-                  </strong>
-                </span>
-                <a
-                  href={`/invitation/${slug || "undangan-kami"}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-[36px] items-center gap-1 text-[#8C3B2B] font-semibold hover:underline shrink-0"
-                >
-                  <span>Buka Undangan</span>
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                </a>
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs pt-2 border-t border-[#E6DFD3]">
-                <span className="text-[#57534E] min-w-0 break-all">
-                  Registry Kado:{" "}
-                  <strong className="font-mono text-[#855F22]">
-                    /registry/{slug || "registry-kami"}
-                  </strong>
-                </span>
-                <a
-                  href={`/registry/${slug || "registry-kami"}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-[36px] items-center gap-1 text-[#855F22] font-semibold hover:underline shrink-0"
-                >
-                  <span>Buka Registry</span>
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                </a>
-              </div>
+              {slug.trim() ? (
+                <>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
+                    <span className="text-[#57534E] min-w-0 break-all">
+                      Undangan:{" "}
+                      <strong className="font-mono text-[#8C3B2B]">
+                        /invitation/{slug.trim()}
+                      </strong>
+                    </span>
+                    <a
+                      href={`/invitation/${slug.trim()}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[36px] items-center gap-1 text-[#8C3B2B] font-semibold hover:underline shrink-0"
+                    >
+                      <span>Buka Undangan</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs pt-2 border-t border-[#E6DFD3]">
+                    <span className="text-[#57534E] min-w-0 break-all">
+                      Registry Kado:{" "}
+                      <strong className="font-mono text-[#855F22]">
+                        /registry/{slug.trim()}
+                      </strong>
+                    </span>
+                    <a
+                      href={`/registry/${slug.trim()}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[36px] items-center gap-1 text-[#855F22] font-semibold hover:underline shrink-0"
+                    >
+                      <span>Buka Registry</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-[#57534E] leading-relaxed">
+                  Isi <strong>Slug Tautan Publik</strong> lalu simpan profil untuk mengaktifkan tautan undangan digital dan registry kado publik Anda.
+                </p>
+              )}
             </div>
 
             <div className="pt-1 flex justify-end">
               <button
                 type="submit"
-                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs sm:text-sm transition-colors"
+                disabled={isSavingProfile}
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] disabled:opacity-60 text-white font-semibold text-xs sm:text-sm transition-colors"
               >
-                Simpan Profil Pernikahan
+                {isSavingProfile ? "Menyimpan..." : "Simpan Profil Pernikahan"}
               </button>
             </div>
           </form>

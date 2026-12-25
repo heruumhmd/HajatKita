@@ -66,9 +66,11 @@ export async function POST(req: NextRequest) {
           });
         }
       } catch (err) {
-        const code = typeof err === "object" && err !== null && "code" in err
-          ? String((err as { code?: unknown }).code || "")
-          : "";
+        const e =
+          typeof err === "object" && err !== null
+            ? (err as { code?: unknown; cause?: { code?: unknown } })
+            : {};
+        const code = String(e.code || e.cause?.code || "");
         if (code === "23505") continue;
         throw err;
       }

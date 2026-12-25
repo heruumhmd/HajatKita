@@ -14,12 +14,29 @@ import {
   toEpoch,
 } from "@/server/wedding/couple-mapper";
 
+function getPgErrorFields(err: unknown): { code: string; constraint: string; message: string } {
+  if (typeof err !== "object" || err === null) {
+    return { code: "", constraint: "", message: "" };
+  }
+  const e = err as { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
+  const cause =
+    typeof e.cause === "object" && e.cause !== null
+      ? (e.cause as { code?: unknown; constraint?: unknown; message?: unknown })
+      : null;
+  return {
+    code: String(e.code || cause?.code || ""),
+    constraint: String(e.constraint || cause?.constraint || ""),
+    message: String(e.message || cause?.message || ""),
+  };
+}
+
 function isSlugUniqueViolation(err: unknown): boolean {
-  if (typeof err !== "object" || err === null) return false;
-  const msg = "message" in err ? String((err as { message?: unknown }).message || "") : "";
-  const constraint = "constraint" in err ? String((err as { constraint?: unknown }).constraint || "") : "";
+  const { code, msg, constraint } = (() => {
+    const info = getPgErrorFields(err);
+    return { code: info.code, msg: info.message, constraint: info.constraint };
+  })();
   return (
-    getPgErrorCode(err) === "23505" &&
+    code === "23505" &&
     (msg.includes("slug") || constraint.includes("slug"))
   );
 }
@@ -72,10 +89,8 @@ function mergeScalarNum(
 }
 
 function getPgErrorCode(err: unknown): string | undefined {
-  if (typeof err === "object" && err !== null && "code" in err) {
-    return String((err as { code?: unknown }).code || "");
-  }
-  return undefined;
+  const code = getPgErrorFields(err).code;
+  return code || undefined;
 }
 
 export async function handleAuthenticatedSyncGet(
@@ -240,10 +255,15 @@ export async function handleAuthenticatedSyncPost(
     (typeof userInput.name === "string" && userInput.name.trim()) ||
     actor.sessionName ||
     "Calon Pengantin";
-  const userNickname =
-    (typeof userInput.nickname === "string" && userInput.nickname.trim()) ||
-    userName.split(" ")[0] ||
-    "Saya";
+  const isProfileExplicit = userInput.profileExplicit === true;
+  const explicitProfileSave = body.explicitProfileSave === true;
+  const hasExplicitNickname = isProfileExplicit && typeof userInput.nickname === "string";
+  const userNicknameExplicit = hasExplicitNickname ? String(userInput.nickname).trim() : null;
+  const userNickname = hasExplicitNickname
+    ? String(userInput.nickname).trim()
+    : (typeof userInput.nickname === "string" && userInput.nickname.trim()) ||
+      userName.split(" ")[0] ||
+      "Saya";
   const userImage =
     (typeof userInput.image === "string" && userInput.image.trim()) ||
     actor.sessionImage ||
@@ -253,8 +273,6 @@ export async function handleAuthenticatedSyncPost(
     : null;
   const userRole = userInput.role === "BRIDE" || userInput.role === "GROOM" ? userInput.role : null;
   const defaultAvatarForRole = userRole === "BRIDE" ? "champagne-melati" : "soga-kawung";
-  const isProfileExplicit = userInput.profileExplicit === true;
-  const explicitProfileSave = body.explicitProfileSave === true;
   const userPhone = typeof userInput.phone === "string" ? userInput.phone.trim() : null;
   const userBio = typeof userInput.bio === "string" ? userInput.bio.trim() : null;
 
@@ -280,7 +298,7 @@ export async function handleAuthenticatedSyncPost(
         ELSE COALESCE(NULLIF(EXCLUDED.name, ''), users.name)
       END,
       nickname = CASE
-        WHEN ${isProfileExplicit} THEN COALESCE(NULLIF(EXCLUDED.nickname, ''), users.nickname)
+        WHEN ${hasExplicitNickname} THEN ${userNicknameExplicit}
         ELSE COALESCE(NULLIF(users.nickname, ''), NULLIF(EXCLUDED.nickname, ''))
       END,
       image = COALESCE(NULLIF(EXCLUDED.image, ''), users.image),

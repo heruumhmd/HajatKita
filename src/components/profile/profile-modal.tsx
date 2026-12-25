@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useId } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { LogOut, Check, ArrowRight, FileText, Shapes } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { CuteCardGallery } from "@/components/profile/cute-card-gallery";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
 import { getCuteCard, getDefaultCuteCardForRole, resolveAvatarCardId } from "@/lib/cute-cards";
-import { showToastSuccess, showConfirmDialog } from "@/lib/swal";
+import { showToastSuccess, showToastWarning, showToastError, showConfirmDialog } from "@/lib/swal";
 import { Modal } from "@/components/ui/modal";
 
 export function ProfileModal() {
@@ -16,6 +16,8 @@ export function ProfileModal() {
     isProfileModalOpen,
     setIsProfileModalOpen,
     updateUserProfile,
+    syncNow,
+    getLastSyncError,
     logout,
   } = useWedding();
 
@@ -27,7 +29,9 @@ export function ProfileModal() {
   const [role, setRole] = useState<"GROOM" | "BRIDE">("GROOM");
   const [avatarCardId, setAvatarCardId] = useState<string>("soga-kawung");
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const wasOpenRef = useRef(false);
 
   const nameId = useId();
   const nicknameId = useId();
@@ -36,7 +40,9 @@ export function ProfileModal() {
   const bioId = useId();
 
   useEffect(() => {
-    if (currentUser && isProfileModalOpen) {
+    const justOpened = isProfileModalOpen && !wasOpenRef.current;
+    wasOpenRef.current = isProfileModalOpen;
+    if (justOpened && currentUser) {
       setName(currentUser.name || "");
       setNickname(currentUser.nickname || "");
       setPhone(currentUser.phone || "");
@@ -68,8 +74,14 @@ export function ProfileModal() {
     return undefined;
   })();
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
+    const cleanName = name.trim();
+    if (!cleanName) {
+      showToastWarning("Nama lengkap wajib diisi.");
+      return;
+    }
     const safeRole =
       isPaired && partnerRole && role === partnerRole
         ? currentUser.role === "BRIDE"
@@ -77,14 +89,21 @@ export function ProfileModal() {
           : "GROOM"
         : role;
 
+    setIsSaving(true);
     updateUserProfile({
-      name: name.trim(),
+      name: cleanName,
       nickname: nickname.trim(),
       phone: phone.trim(),
       bio: bio.trim(),
       role: safeRole,
       avatarCardId,
     });
+    const ok = await syncNow();
+    setIsSaving(false);
+    if (!ok) {
+      showToastError(getLastSyncError() || "Profil belum berhasil disinkronkan ke server.");
+      return;
+    }
     setSavedSuccess(true);
     showToastSuccess("Profil dan emblem berhasil disimpan");
     window.setTimeout(() => {
@@ -289,9 +308,10 @@ export function ProfileModal() {
               </button>
               <button
                 type="submit"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8C3B2B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#732F22]"
+                disabled={isSaving}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#8C3B2B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#732F22] disabled:opacity-60"
               >
-                Simpan Profil
+                {isSaving ? "Menyimpan..." : "Simpan Profil"}
               </button>
             </div>
           </div>

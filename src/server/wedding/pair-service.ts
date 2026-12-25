@@ -24,11 +24,15 @@ function getPgErrorInfo(err: unknown): { code: string; constraint: string; messa
   if (typeof err !== "object" || err === null) {
     return { code: "", constraint: "", message: "" };
   }
-  const e = err as { code?: unknown; constraint?: unknown; message?: unknown };
+  const e = err as { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
+  const cause =
+    typeof e.cause === "object" && e.cause !== null
+      ? (e.cause as { code?: unknown; constraint?: unknown; message?: unknown })
+      : null;
   return {
-    code: String(e.code || ""),
-    constraint: String(e.constraint || ""),
-    message: String(e.message || ""),
+    code: String(e.code || cause?.code || ""),
+    constraint: String(e.constraint || cause?.constraint || ""),
+    message: String(e.message || cause?.message || ""),
   };
 }
 

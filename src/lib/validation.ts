@@ -90,12 +90,50 @@ export const resetSchema = z.object({
   baseVersion: z.number().int().min(0).optional(),
 });
 
+export const slugSchema = z
+  .string()
+  .trim()
+  .max(100, { error: "Slug maksimal 100 karakter" })
+  .refine(
+    (v) => v === "" || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v.toLowerCase()),
+    { error: "Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung di tengah" }
+  );
+
+export const weddingPayloadSchema = z
+  .object({
+    title: z.string().max(255, { error: "Judul maksimal 255 karakter" }).nullable().optional(),
+    groomName: z.string().max(255, { error: "Nama calon suami maksimal 255 karakter" }).nullable().optional(),
+    brideName: z.string().max(255, { error: "Nama calon istri maksimal 255 karakter" }).nullable().optional(),
+    weddingDate: z.string().max(100, { error: "Tanggal acara maksimal 100 karakter" }).nullable().optional(),
+    city: z.string().max(100, { error: "Kota acara maksimal 100 karakter" }).nullable().optional(),
+    venueName: z.string().max(255, { error: "Nama tempat maksimal 255 karakter" }).nullable().optional(),
+    waliNikah: z.string().max(255, { error: "Wali nikah maksimal 255 karakter" }).nullable().optional(),
+    penghulu: z.string().max(255, { error: "Penghulu maksimal 255 karakter" }).nullable().optional(),
+    saksiNikah: z.string().max(255, { error: "Saksi nikah maksimal 255 karakter" }).nullable().optional(),
+    slug: slugSchema.nullable().optional(),
+    targetBudget: z
+      .number()
+      .finite({ error: "Target budget harus berupa angka valid" })
+      .min(0, { error: "Target budget tidak boleh negatif" })
+      .max(9_999_999_999_999, { error: "Target budget melebihi batas maksimal" })
+      .nullable()
+      .optional(),
+    currentSavings: z
+      .number()
+      .finite({ error: "Tabungan saat ini harus berupa angka valid" })
+      .min(0, { error: "Tabungan saat ini tidak boleh negatif" })
+      .max(9_999_999_999_999, { error: "Tabungan saat ini melebihi batas maksimal" })
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
 export const syncPayloadSchema = z
   .object({
     baseVersion: z.number().int().min(0).optional(),
     resetAt: z.number().nonnegative().optional(),
     explicitProfileSave: z.boolean().optional(),
-    wedding: z.record(z.string(), z.unknown()).optional(),
+    wedding: weddingPayloadSchema.optional(),
     user: z.record(z.string(), z.unknown()).nullable().optional(),
     savingContributions: z.array(z.record(z.string(), z.unknown())).optional(),
     checklist: z.array(z.record(z.string(), z.unknown())).optional(),
