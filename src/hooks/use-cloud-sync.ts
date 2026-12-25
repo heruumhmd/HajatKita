@@ -202,6 +202,7 @@ export function useCloudSync({
   const pendingSaveAfterFlightRef = useRef(false);
   const pendingExplicitProfileSaveRef = useRef(false);
   const pendingWeddingPatchRef = useRef<Partial<WeddingProject> | null>(null);
+  const pendingUserPatchRef = useRef<Partial<User> | null>(null);
   const authEpochRef = useRef(0);
   const fetchAbortRef = useRef<AbortController | null>(null);
   const saveAbortRef = useRef<AbortController | null>(null);
@@ -420,7 +421,11 @@ export function useCloudSync({
   const executeSave = useCallback(
     async (
       retryCount = 0,
-      options?: { explicitProfileSave?: boolean; weddingPatch?: Partial<WeddingProject> }
+      options?: {
+        explicitProfileSave?: boolean;
+        weddingPatch?: Partial<WeddingProject>;
+        userPatch?: Partial<User>;
+      }
     ): Promise<boolean> => {
       cancelScheduledSave();
 
@@ -448,15 +453,27 @@ export function useCloudSync({
             ...options.weddingPatch,
           };
         }
+        if (options?.userPatch) {
+          pendingUserPatchRef.current = {
+            ...(pendingUserPatchRef.current || {}),
+            ...options.userPatch,
+          };
+        }
         await inFlightSavePromiseRef.current;
         if (authEpochRef.current !== reqEpoch) return false;
         if (pendingSaveAfterFlightRef.current) {
           const nextExplicit = pendingExplicitProfileSaveRef.current;
           const nextPatch = pendingWeddingPatchRef.current || undefined;
+          const nextUserPatch = pendingUserPatchRef.current || undefined;
           pendingSaveAfterFlightRef.current = false;
           pendingExplicitProfileSaveRef.current = false;
           pendingWeddingPatchRef.current = null;
-          return executeSave(0, { explicitProfileSave: nextExplicit, weddingPatch: nextPatch });
+          pendingUserPatchRef.current = null;
+          return executeSave(0, {
+            explicitProfileSave: nextExplicit,
+            weddingPatch: nextPatch,
+            userPatch: nextUserPatch,
+          });
         }
         return localRevisionRef.current === syncedRevisionRef.current;
       }
@@ -464,7 +481,8 @@ export function useCloudSync({
       const revisionBeingSaved = localRevisionRef.current;
       const profileRevBeingSaved = profileRevisionRef.current;
       const weddingRevBeingSaved = weddingRevisionRef.current;
-      const shouldSendProfile = profileRevBeingSaved !== syncedProfileRevisionRef.current;
+      const shouldSendProfile =
+        profileRevBeingSaved !== syncedProfileRevisionRef.current || Boolean(options?.userPatch);
       const controller = new AbortController();
       if (retryCount === 0) saveAbortRef.current = controller;
       setSyncStatus("syncing");
@@ -476,9 +494,14 @@ export function useCloudSync({
           }
         : snapshotRef.current;
 
+      const effectiveUser: User | null =
+        options?.userPatch && currentUserRef.current
+          ? { ...currentUserRef.current, ...options.userPatch }
+          : currentUserRef.current;
+
       const runPromise = (async (): Promise<boolean> => {
         try {
-          const body = buildSyncBody(effectiveSnapshot, currentUserRef.current, baseVersionRef.current, {
+          const body = buildSyncBody(effectiveSnapshot, effectiveUser, baseVersionRef.current, {
             profileExplicit: shouldSendProfile,
             explicitProfileSave: options?.explicitProfileSave,
           });
@@ -508,6 +531,7 @@ export function useCloudSync({
               pendingSaveAfterFlightRef.current = false;
               pendingExplicitProfileSaveRef.current = false;
               pendingWeddingPatchRef.current = null;
+              pendingUserPatchRef.current = null;
               const slugMsg =
                 conflictData.message || "Slug undangan sudah digunakan oleh pasangan lain.";
               lastSyncErrorRef.current = slugMsg;
@@ -526,6 +550,7 @@ export function useCloudSync({
               pendingSaveAfterFlightRef.current = false;
               pendingExplicitProfileSaveRef.current = false;
               pendingWeddingPatchRef.current = null;
+              pendingUserPatchRef.current = null;
               lastSyncErrorRef.current =
                 conflictData.message || "Koneksi pasangan telah diputus dari perangkat lain.";
               lastEtagRef.current = null;
@@ -670,11 +695,17 @@ export function useCloudSync({
             ) {
               const nextExplicit = pendingExplicitProfileSaveRef.current;
               const nextPatch = pendingWeddingPatchRef.current || undefined;
+              const nextUserPatch = pendingUserPatchRef.current || undefined;
               pendingSaveAfterFlightRef.current = false;
               pendingExplicitProfileSaveRef.current = false;
               pendingWeddingPatchRef.current = null;
+              pendingUserPatchRef.current = null;
               saveTimeoutRef.current = setTimeout(() => {
-                void executeSave(0, { explicitProfileSave: nextExplicit, weddingPatch: nextPatch });
+                void executeSave(0, {
+                  explicitProfileSave: nextExplicit,
+                  weddingPatch: nextPatch,
+                  userPatch: nextUserPatch,
+                });
               }, 50);
             }
           }
@@ -716,6 +747,7 @@ export function useCloudSync({
     async (options?: {
       explicitProfileSave?: boolean;
       weddingPatch?: Partial<WeddingProject>;
+      userPatch?: Partial<User>;
     }): Promise<boolean> => {
       if (!isLoggedIn) {
         lastSyncErrorRef.current = "Silakan masuk dengan Google untuk menyimpan perubahan.";

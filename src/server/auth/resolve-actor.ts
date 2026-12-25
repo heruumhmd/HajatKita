@@ -52,20 +52,16 @@ export async function resolveActor(req: NextRequest): Promise<ResolvedActor | nu
   const db = getSql();
   let userRow: DbRow | undefined;
   if (db) {
-    try {
-      const rows = await db`
-        SELECT id, name, nickname, email, image, avatar_card_id, role, phone, bio, token_version, updated_at
-        FROM users WHERE LOWER(email) = ${verified.email} LIMIT 1
-      `;
-      if (rows && rows.length > 0) {
-        userRow = rows[0];
-        const dbVersion = Number(userRow.token_version ?? 0);
-        if (dbVersion !== (verified.tokenVersion ?? 0)) {
-          return null;
-        }
+    const rows = await db`
+      SELECT id, name, nickname, email, image, avatar_card_id, role, phone, bio, token_version, updated_at
+      FROM users WHERE LOWER(email) = ${verified.email} LIMIT 1
+    `;
+    if (rows && rows.length > 0) {
+      userRow = rows[0];
+      const dbVersion = Number(userRow.token_version ?? 0);
+      if (dbVersion !== (verified.tokenVersion ?? 0)) {
+        return null;
       }
-    } catch {
-      return null;
     }
   }
 

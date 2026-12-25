@@ -265,7 +265,7 @@ export function useGuestActions({
 
   const updateFamilyQuota = useCallback(
     (quota: Partial<FamilyQuota>, options?: { silent?: boolean }) => {
-      setFamilyQuota((prev) => ({ ...prev, ...quota }));
+      setFamilyQuota((prev) => ({ ...prev, ...quota, _updatedAt: Date.now() }));
       markDirty();
       if (!options?.silent) {
         addActivity(actorName, actorRole, "Memperbarui kuota tamu keluarga", {

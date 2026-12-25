@@ -90,15 +90,16 @@ export function ProfileModal() {
         : role;
 
     setIsSaving(true);
-    updateUserProfile({
+    const userPatch = {
       name: cleanName,
       nickname: nickname.trim(),
       phone: phone.trim(),
       bio: bio.trim(),
       role: safeRole,
       avatarCardId,
-    });
-    const ok = await syncNow();
+    };
+    updateUserProfile(userPatch);
+    const ok = await syncNow({ userPatch });
     setIsSaving(false);
     if (!ok) {
       showToastError(getLastSyncError() || "Profil belum berhasil disinkronkan ke server.");

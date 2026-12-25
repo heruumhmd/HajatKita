@@ -16,6 +16,8 @@ interface UseSavingsActionsParams {
   setWedding: React.Dispatch<React.SetStateAction<WeddingProject>>;
   setSavingContributions: React.Dispatch<React.SetStateAction<SavingContribution[]>>;
   setLifeGoals: React.Dispatch<React.SetStateAction<LifeSavingsGoal[]>>;
+  getSavingContributions: () => SavingContribution[];
+  getLifeGoals: () => LifeSavingsGoal[];
   trackDeletedId: (id: string) => void;
   markDirty: () => void;
   addActivity: AddActivityFn;
@@ -56,6 +58,8 @@ export function useSavingsActions({
   setWedding,
   setSavingContributions,
   setLifeGoals,
+  getSavingContributions,
+  getLifeGoals,
   trackDeletedId,
   markDirty,
   addActivity,
@@ -123,15 +127,18 @@ export function useSavingsActions({
 
   const deleteSavingContribution = useCallback(
     (idOrIdx: string | number) => {
+      const current = getSavingContributions();
+      const target =
+        typeof idOrIdx === "string"
+          ? current.find((c) => c.id === idOrIdx)
+          : current[idOrIdx];
       if (typeof idOrIdx === "string") {
         trackDeletedId(idOrIdx);
       }
+      if (target?.id && target.id !== idOrIdx) {
+        trackDeletedId(target.id);
+      }
       setSavingContributions((prev) => {
-        const target =
-          typeof idOrIdx === "string"
-            ? prev.find((c) => c.id === idOrIdx)
-            : prev[idOrIdx];
-        if (target?.id) trackDeletedId(target.id);
         const next = prev.filter((c, idx) =>
           typeof idOrIdx === "string" ? c.id !== idOrIdx : idx !== idOrIdx
         );
@@ -144,7 +151,16 @@ export function useSavingsActions({
         module: "SAVINGS",
       });
     },
-    [actorName, actorRole, setSavingContributions, syncTotalSavings, trackDeletedId, markDirty, addActivity]
+    [
+      actorName,
+      actorRole,
+      getSavingContributions,
+      setSavingContributions,
+      syncTotalSavings,
+      trackDeletedId,
+      markDirty,
+      addActivity,
+    ]
   );
 
   const addLifeGoal = useCallback(
@@ -207,22 +223,20 @@ export function useSavingsActions({
   const deleteLifeGoal = useCallback(
     (id: string) => {
       trackDeletedId(id);
-      setLifeGoals((prev) => {
-        const target = prev.find((g) => g.id === id);
-        if (target && Array.isArray(target.deposits)) {
-          for (const dep of target.deposits) {
-            if (dep.id) trackDeletedId(dep.id);
-          }
+      const target = getLifeGoals().find((g) => g.id === id);
+      if (target && Array.isArray(target.deposits)) {
+        for (const dep of target.deposits) {
+          if (dep.id) trackDeletedId(dep.id);
         }
-        return prev.filter((g) => g.id !== id);
-      });
+      }
+      setLifeGoals((prev) => prev.filter((g) => g.id !== id));
       markDirty();
       addActivity(actorName, actorRole, "Menghapus target tabungan masa depan", {
         actionType: "DELETE",
         module: "LIFE_SAVINGS",
       });
     },
-    [actorName, actorRole, setLifeGoals, trackDeletedId, markDirty, addActivity]
+    [actorName, actorRole, getLifeGoals, setLifeGoals, trackDeletedId, markDirty, addActivity]
   );
 
   const addLifeGoalDeposit = useCallback(

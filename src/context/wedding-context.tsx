@@ -112,6 +112,7 @@ export interface WeddingContextType {
   syncNow: (options?: {
     explicitProfileSave?: boolean;
     weddingPatch?: Partial<WeddingProject>;
+    userPatch?: Partial<User>;
   }) => Promise<boolean>;
   getLastSyncError: () => string | null;
   refreshWorkspace: () => Promise<void>;
@@ -498,7 +499,9 @@ function WeddingProviderInner({
   const trackDeletedId = useCallback((id: string) => {
     if (!id) return;
     deletedItemIdsRef.current.add(id);
-    setDeletedItemIds(Array.from(deletedItemIdsRef.current).slice(-500));
+    const nextDeleted = Array.from(deletedItemIdsRef.current).slice(-500);
+    snapshotRef.current = { ...snapshotRef.current, deletedItemIds: nextDeleted };
+    setDeletedItemIds(nextDeleted);
   }, []);
 
   const addActivity = useCallback(
@@ -521,6 +524,10 @@ function WeddingProviderInner({
         timeAgo: "Baru saja",
         timestamp: now,
         createdAt: new Date(now).toISOString(),
+      };
+      snapshotRef.current = {
+        ...snapshotRef.current,
+        activityLogs: [entry, ...snapshotRef.current.activityLogs].slice(0, 200),
       };
       setActivityLogs((prev) => [entry, ...prev].slice(0, 200));
     },
@@ -549,12 +556,20 @@ function WeddingProviderInner({
     addActivity,
   });
 
+  const getSavingContributions = useCallback(
+    () => snapshotRef.current.savingContributions,
+    []
+  );
+  const getLifeGoals = useCallback(() => snapshotRef.current.lifeGoals, []);
+
   const savings = useSavingsActions({
     actorName,
     actorRole,
     setWedding,
     setSavingContributions,
     setLifeGoals,
+    getSavingContributions,
+    getLifeGoals,
     trackDeletedId,
     markDirty,
     addActivity,

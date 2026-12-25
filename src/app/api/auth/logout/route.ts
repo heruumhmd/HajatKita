@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { signOut } from "@/auth";
 import { getSql } from "@/db";
 import { isHttpsRuntime } from "@/lib/env";
+import { logger } from "@/lib/logger";
 import { resolveActor } from "@/server/auth/resolve-actor";
 
 const AUTH_COOKIE_NAMES = [
@@ -24,15 +25,19 @@ const AUTH_COOKIE_NAMES = [
 export async function POST(req: NextRequest) {
   try {
     // 1. Revoke all previously issued workspace tokens by incrementing token_version in DB
-    const actor = await resolveActor(req);
-    const db = getSql();
-    if (actor?.email && db) {
-      await db`
-        UPDATE users
-        SET token_version = COALESCE(token_version, 0) + 1,
-            updated_at = NOW()
-        WHERE LOWER(email) = ${actor.email}
-      `;
+    try {
+      const actor = await resolveActor(req);
+      const db = getSql();
+      if (actor?.email && db) {
+        await db`
+          UPDATE users
+          SET token_version = COALESCE(token_version, 0) + 1,
+              updated_at = NOW()
+          WHERE LOWER(email) = ${actor.email}
+        `;
+      }
+    } catch (err) {
+      logger.warn("Could not revoke token_version in DB during logout", err);
     }
 
     // 2. Attempt server-side signOut from NextAuth

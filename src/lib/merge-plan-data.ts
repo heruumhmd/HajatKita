@@ -335,7 +335,13 @@ export function mergePlanData(
 
   const familyQuota = isPlainRecord(incomingPlan.familyQuota)
     ? isPlainRecord(existingPlan.familyQuota)
-      ? { ...existingPlan.familyQuota, ...incomingPlan.familyQuota }
+      ? (() => {
+          const exTs = asNumber(existingPlan.familyQuota._updatedAt);
+          const incTs = asNumber(incomingPlan.familyQuota._updatedAt);
+          return exTs !== null && (incTs === null || exTs > incTs)
+            ? { ...incomingPlan.familyQuota, ...existingPlan.familyQuota }
+            : { ...existingPlan.familyQuota, ...incomingPlan.familyQuota };
+        })()
       : incomingPlan.familyQuota
     : existingPlan.familyQuota;
 

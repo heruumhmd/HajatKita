@@ -1,6 +1,9 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { neon } from "@neondatabase/serverless";
 import type { Pool as PgPool, PoolClient } from "pg";
 import type { PGlite as PGliteInstance } from "@electric-sql/pglite";
+
+const migrationContext = new AsyncLocalStorage<boolean>();
 
 export type DbRow = Record<string, unknown>;
 
@@ -16,8 +19,8 @@ export interface SqlExecutor {
 const globalForDb = globalThis as typeof globalThis & {
   __hajatPglite?: PGliteInstance;
   __hajatPgliteUrl?: string;
+  __hajatPgliteInitPromise?: Promise<PGliteInstance>;
   __hajatPgliteMigrated?: Promise<void>;
-  __hajatPgliteInMigration?: boolean;
   __hajatPgPool?: PgPool;
   __hajatPgUrl?: string;
   __hajatNeonClient?: ReturnType<typeof neon<false, false>>;
@@ -61,28 +64,37 @@ function isLocalTcpPostgres(url: string): boolean {
 }
 
 async function getPgliteClient(connectionString: string): Promise<PGliteInstance> {
-  if (globalForDb.__hajatPglite && globalForDb.__hajatPgliteUrl === connectionString) {
-    if (globalForDb.__hajatPgliteMigrated && !globalForDb.__hajatPgliteInMigration) {
-      await globalForDb.__hajatPgliteMigrated;
-    }
-    return globalForDb.__hajatPglite;
+  if (
+    !globalForDb.__hajatPgliteInitPromise ||
+    globalForDb.__hajatPgliteUrl !== connectionString
+  ) {
+    globalForDb.__hajatPgliteUrl = connectionString;
+    globalForDb.__hajatPgliteMigrated = undefined;
+    globalForDb.__hajatPgliteInitPromise = (async () => {
+      const { PGlite } = await import("@electric-sql/pglite");
+      const rawTarget = connectionString.slice("pglite://".length);
+      const dataDir =
+        !rawTarget || rawTarget === "memory" || rawTarget === ":memory:"
+          ? undefined
+          : rawTarget;
+      const instance = dataDir ? new PGlite(dataDir) : new PGlite();
+      await instance.waitReady;
+      globalForDb.__hajatPglite = instance;
+      return instance;
+    })();
   }
-  const { PGlite } = await import("@electric-sql/pglite");
-  const rawTarget = connectionString.slice("pglite://".length);
-  const dataDir =
-    !rawTarget || rawTarget === "memory" || rawTarget === ":memory:"
-      ? undefined
-      : rawTarget;
-  const instance = dataDir ? new PGlite(dataDir) : new PGlite();
-  await instance.waitReady;
-  globalForDb.__hajatPglite = instance;
-  globalForDb.__hajatPgliteUrl = connectionString;
+
+  const instance = await globalForDb.__hajatPgliteInitPromise;
+  if (migrationContext.getStore() === true) {
+    return instance;
+  }
+
   if (!globalForDb.__hajatPgliteMigrated) {
-    globalForDb.__hajatPgliteInMigration = true;
-    globalForDb.__hajatPgliteMigrated = import("./migrate")
-      .then((m) => m.ensureSchemaMigrations())
-      .finally(() => {
-        globalForDb.__hajatPgliteInMigration = false;
+    globalForDb.__hajatPgliteMigrated = migrationContext
+      .run(true, () => import("./migrate").then((m) => m.ensureSchemaMigrations()))
+      .catch((err) => {
+        globalForDb.__hajatPgliteMigrated = undefined;
+        throw err;
       });
   }
   await globalForDb.__hajatPgliteMigrated;
@@ -265,8 +277,8 @@ export async function resetDbClientForTests(): Promise<void> {
     }
     globalForDb.__hajatPglite = undefined;
     globalForDb.__hajatPgliteUrl = undefined;
+    globalForDb.__hajatPgliteInitPromise = undefined;
     globalForDb.__hajatPgliteMigrated = undefined;
-    globalForDb.__hajatPgliteInMigration = false;
   }
   globalForDb.__hajatNeonClient = undefined;
   globalForDb.__hajatNeonUrl = undefined;

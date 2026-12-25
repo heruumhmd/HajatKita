@@ -260,6 +260,7 @@ export interface FamilyQuota {
   groomParentsQuota: number;
   brideParentsQuota: number;
   costPerPax: number;
+  _updatedAt?: number;
 }
 
 export interface BudgetCategory {
