@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { FileCheck2, CheckCircle2, ExternalLink, ChevronDown } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { showToastSuccess, showToastInfo } from "@/lib/swal";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function AdministrationPage() {
   const { adminSteps, toggleAdminRequirement, requireAuth } = useWedding();
@@ -26,174 +27,182 @@ export default function AdministrationPage() {
   const doneReqs = totalReqs.filter((r) => r.isDone).length;
   const percentDone = totalReqs.length > 0 ? Math.round((doneReqs / totalReqs.length) * 100) : 0;
 
-  const handleToggleReq = (stepId: string, req: { id: string; title: string; isDone: boolean }) => {
+  const handleToggleReq = (
+    stepId: string,
+    req: { id: string; title: string; isDone: boolean }
+  ) => {
     if (!requireAuth()) return;
     toggleAdminRequirement(stepId, req.id);
-    const willBeDone = !req.isDone;
-    if (willBeDone) {
-      showToastSuccess(`Syarat KUA terpenuhi: "${req.title}"! ✅`);
+    if (!req.isDone) {
+      showToastSuccess(`Syarat KUA terpenuhi: "${req.title}".`);
     } else {
-      showToastInfo(`Status berkas: "${req.title}" dikembalikan`);
+      showToastInfo(`Status berkas "${req.title}" dikembalikan.`);
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-emerald-50/60 via-stone-50/50 to-emerald-100/40 rounded-2xl p-6 border border-emerald-200/70 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
-            <FileCheck2 className="w-6 h-6 text-pastel-700" />
+    <div className="space-y-6 min-w-0">
+      <PageHeader
+        accent="success"
+        icon={<FileCheck2 className="w-4 h-4" />}
+        eyebrow="Legalitas Resmi"
+        title="Administrasi & Berkas KUA"
+        description="Panduan berurutan dari surat pengantar RT/RW, Puskesmas/Elsimil, hingga pendaftaran Kemenag."
+        meta={
+          <div className="w-full sm:w-56 bg-white px-4 py-2.5 rounded-xl border border-[#E6DFD3] shadow-editorial-sm">
+            <div className="flex items-center justify-between text-xs font-semibold mb-1">
+              <span className="text-[#57534E]">Kelengkapan</span>
+              <span className="text-[#166534] font-bold font-mono tabular-nums">
+                {percentDone}%
+              </span>
+            </div>
+            <div className="w-full bg-[#F3EFE8] h-1.5 rounded-full overflow-hidden">
+              <div
+                className="bg-[#166534] h-full rounded-full transition-[width] duration-300"
+                style={{ width: `${percentDone}%` }}
+              />
+            </div>
+            <span className="text-[11px] text-[#57534E] mt-1 block tabular-nums">
+              {doneReqs} dari {totalReqs.length} berkas siap
+            </span>
           </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-serif tracking-tight">
-              Birokrasi &amp; Administrasi Resmi KUA
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Panduan legalitas pernikahan dari tingkat RT/RW, Puskesmas/Elsimil, hingga pendaftaran Kemenag
-            </p>
-          </div>
-        </div>
+        }
+      />
 
-        {/* Overall Progress Badge */}
-        <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-editorial-sm min-w-0 sm:min-w-[200px] w-full sm:w-auto self-stretch sm:self-auto">
-          <div className="flex items-center justify-between text-xs font-bold mb-1">
-            <span className="text-slate-600">Kelengkapan Berkas:</span>
-            <span className="text-pastel-700 font-black font-mono">{percentDone}%</span>
-          </div>
-          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-            <div
-              className="bg-pastel-600 h-full rounded-full transition-colors duration-500"
-              style={{ width: `${percentDone}%` }}
-            />
-          </div>
-          <span className="text-[10px] text-slate-400 mt-1 block">
-            {doneReqs} dari {totalReqs.length} persyaratan sah
-          </span>
-        </div>
-      </div>
-
-      {/* Official Government Portals Quick Links */}
-      <div id="tour-admin-portals" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div id="tour-admin-portals" className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <a
           href="https://simkah4.kemenag.go.id"
           target="_blank"
           rel="noreferrer"
-          className="p-4 bg-white rounded-2xl border border-slate-200/90 hover:border-pastel-400 transition-colors shadow-subtle-sm flex items-center justify-between group"
+          className="p-5 bg-white rounded-2xl border border-[#E6DFD3] hover:border-[#8C3B2B] transition-colors shadow-editorial-sm flex items-center justify-between gap-3 group min-w-0"
         >
-          <div className="space-y-0.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+          <div className="space-y-1 min-w-0">
+            <span className="inline-block text-[11px] font-semibold text-[#166534] bg-[#ECFDF5] px-2.5 py-0.5 rounded-md">
               Kementerian Agama RI
             </span>
-            <h4 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-pastel-700 transition-colors">
+            <h2 className="text-sm sm:text-base font-bold text-[#1C1917] group-hover:text-[#8C3B2B] transition-colors">
               Portal SIMKAH 4.0 (Daftar Nikah Online)
-            </h4>
-            <p className="text-[11px] text-slate-500">simkah4.kemenag.go.id</p>
+            </h2>
+            <p className="text-xs text-[#57534E] font-mono truncate">simkah4.kemenag.go.id</p>
           </div>
-          <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-pastel-600 transition-colors shrink-0" />
+          <ExternalLink
+            className="w-4 h-4 text-[#78716C] group-hover:text-[#8C3B2B] transition-colors shrink-0"
+            aria-hidden="true"
+          />
         </a>
 
         <a
           href="https://elsimil.bkkbn.go.id"
           target="_blank"
           rel="noreferrer"
-          className="p-4 bg-white rounded-2xl border border-slate-200/90 hover:border-pastel-400 transition-colors shadow-subtle-sm flex items-center justify-between group"
+          className="p-5 bg-white rounded-2xl border border-[#E6DFD3] hover:border-[#8C3B2B] transition-colors shadow-editorial-sm flex items-center justify-between gap-3 group min-w-0"
         >
-          <div className="space-y-0.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+          <div className="space-y-1 min-w-0">
+            <span className="inline-block text-[11px] font-semibold text-[#8C3B2B] bg-[#F8ECE9] px-2.5 py-0.5 rounded-md">
               BKKBN Official
             </span>
-            <h4 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-pastel-700 transition-colors">
+            <h2 className="text-sm sm:text-base font-bold text-[#1C1917] group-hover:text-[#8C3B2B] transition-colors">
               Aplikasi Elsimil (Elektronik Siap Nikah)
-            </h4>
-            <p className="text-[11px] text-slate-500">elsimil.bkkbn.go.id</p>
+            </h2>
+            <p className="text-xs text-[#57534E] font-mono truncate">elsimil.bkkbn.go.id</p>
           </div>
-          <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-pastel-600 transition-colors shrink-0" />
+          <ExternalLink
+            className="w-4 h-4 text-[#78716C] group-hover:text-[#8C3B2B] transition-colors shrink-0"
+            aria-hidden="true"
+          />
         </a>
       </div>
 
-      {/* 4 Government Administrative Steps */}
       <div id="tour-admin-steps" className="space-y-4">
         {adminSteps.map((step) => {
           const stepDone = step.requirements.every((r) => r.isDone);
           const isOpen = openSteps[step.id] ?? true;
 
           return (
-            <div
+            <section
               key={step.id}
-              className={`bg-white rounded-2xl p-5 sm:p-6 border transition-colors shadow-subtle-sm space-y-4 ${
-                stepDone ? "border-emerald-200 bg-emerald-50/10" : "border-slate-200/90"
+              className={`bg-white rounded-2xl p-5 sm:p-6 border shadow-editorial-sm space-y-4 ${
+                stepDone ? "border-[#A7F3D0] bg-[#ECFDF5]/20" : "border-[#E6DFD3]"
               }`}
             >
               <button
                 type="button"
                 onClick={() => toggleStep(step.id)}
                 aria-expanded={isOpen}
-                className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 group cursor-pointer"
+                className="w-full min-h-[44px] text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E6DFD3] group"
               >
-                <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-xl bg-pastel-50 border border-pastel-200 font-bold font-mono text-pastel-700 flex items-center justify-center text-sm shadow-editorial-sm shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-[#F8ECE9] font-bold font-mono text-[#8C3B2B] flex items-center justify-center text-sm shrink-0">
                     {step.stepNumber}
                   </span>
-                  <div>
-                    <h3 className="font-extrabold text-slate-900 text-sm sm:text-base font-serif group-hover:text-pastel-700 transition-colors">
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-[#1C1917] text-sm sm:text-base font-serif group-hover:text-[#8C3B2B] transition-colors break-words">
                       {step.stageName}
-                    </h3>
-                    <p className="text-xs text-slate-500">Instansi: {step.agency}</p>
+                    </h2>
+                    <p className="text-xs text-[#57534E]">Instansi: {step.agency}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-2 text-xs w-full sm:w-auto">
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">
-                    Estimasi: {step.estimatedDays}
+                <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#FAF8F5] text-[#57534E] font-medium">
+                    {step.estimatedDays}
                   </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-pastel-50 text-pastel-800 font-bold border border-pastel-200">
-                    Biaya: {step.cost}
+                  <span className="px-2.5 py-1 rounded-lg bg-[#FBF5E8] text-[#855F22] font-semibold">
+                    {step.cost}
                   </span>
-                  <div className="p-1 rounded-lg text-slate-400 group-hover:text-slate-600 ml-1">
-                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
-                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#78716C] transition-transform duration-200 ${
+                      isOpen ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
                 </div>
               </button>
 
-              {/* Requirement Checkboxes */}
-              {isOpen && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+              {isOpen ? (
+                <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
                   {step.requirements.map((req) => (
-                    <div
-                      key={req.id}
-                      onClick={() => handleToggleReq(step.id, req)}
-                      className={`flex items-start gap-3 p-3 rounded-2xl border transition-colors cursor-pointer ${
-                        req.isDone
-                          ? "bg-emerald-50/40 border-emerald-200 text-slate-800"
-                          : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-                      }`}
-                    >
+                    <li key={req.id}>
                       <button
                         type="button"
-                        className={`w-5 h-5 rounded-lg flex items-center justify-center border transition-colors shrink-0 mt-0.5 ${
+                        onClick={() => handleToggleReq(step.id, req)}
+                        aria-pressed={req.isDone}
+                        className={`w-full min-h-[44px] text-left flex items-start gap-3 p-3.5 rounded-xl transition-colors ${
                           req.isDone
-                            ? "bg-emerald-600 border-emerald-600 text-white"
-                            : "border-slate-300 bg-white"
+                            ? "bg-[#ECFDF5] text-[#166534]"
+                            : "bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917]"
                         }`}
-                        aria-label={req.title}
                       >
-                        {req.isDone && <CheckCircle2 className="w-3.5 h-3.5" />}
-                      </button>
-
-                      <div className="flex-1 min-w-0">
-                        <span className={`text-xs font-semibold block ${req.isDone ? "line-through text-slate-400" : ""}`}>
-                          {req.title}
+                        <span
+                          className={`w-5 h-5 rounded-md flex items-center justify-center border shrink-0 mt-0.5 ${
+                            req.isDone
+                              ? "bg-[#166534] border-[#166534] text-white"
+                              : "border-[#D5CBB8] bg-white"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {req.isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : null}
                         </span>
-                        {req.note && (
-                          <span className="text-[10px] text-slate-400 block mt-0.5">{req.note}</span>
-                        )}
-                      </div>
-                    </div>
+                        <div className="flex-1 min-w-0">
+                          <span
+                            className={`text-xs font-semibold block break-words ${
+                              req.isDone ? "line-through text-[#57534E]" : ""
+                            }`}
+                          >
+                            {req.title}
+                          </span>
+                          {req.note ? (
+                            <span className="text-[11px] text-[#57534E] block mt-0.5">
+                              {req.note}
+                            </span>
+                          ) : null}
+                        </div>
+                      </button>
+                    </li>
                   ))}
-                </div>
-              )}
-            </div>
+                </ul>
+              ) : null}
+            </section>
           );
         })}
       </div>

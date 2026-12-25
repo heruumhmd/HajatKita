@@ -1,10 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { HeartHandshake, CheckCircle2, Plus, Edit2, Trash2, BookOpen } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { AlignmentTopic } from "@/types";
 import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { PageHeader } from "@/components/ui/page-header";
+import { Modal } from "@/components/ui/modal";
+
+const CATEGORY_LABELS: Record<AlignmentTopic["category"], string> = {
+  FINANCIAL: "Finansial",
+  LIVING: "Tempat Tinggal",
+  PARENTS: "Orang Tua & Mertua",
+  CAREER: "Karir & Peran",
+};
 
 export default function AlignmentPage() {
   const {
@@ -21,9 +30,8 @@ export default function AlignmentPage() {
     refreshWorkspace,
   } = useWedding();
 
-  // Muat data terbaru dari database saat halaman dibuka
   React.useEffect(() => {
-    refreshWorkspace();
+    void refreshWorkspace();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -31,13 +39,16 @@ export default function AlignmentPage() {
   const [editingTopic, setEditingTopic] = useState<AlignmentTopic | null>(null);
   const [answeringTopicId, setAnsweringTopicId] = useState<string | null>(null);
 
-  // Answering state
   const [activeAnswerRole, setActiveAnswerRole] = useState<"GROOM" | "BRIDE">("GROOM");
   const [answerInput, setAnswerInput] = useState("");
-
-  // Topic form state
   const [question, setQuestion] = useState("");
   const [category, setCategory] = useState<AlignmentTopic["category"]>("FINANCIAL");
+
+  const answerFormId = useId();
+  const answerInputId = useId();
+  const topicFormId = useId();
+  const topicCatId = useId();
+  const topicQuestionId = useId();
 
   const groomNameShort = wedding.groomName ? wedding.groomName.split(" ")[0] : "Pria";
   const brideNameShort = wedding.brideName ? wedding.brideName.split(" ")[0] : "Wanita";
@@ -49,7 +60,11 @@ export default function AlignmentPage() {
   const handleOpenAnswer = (topicId: string, role: "GROOM" | "BRIDE", currentVal: string) => {
     if (!requireAuth()) return;
     if (currentUser?.role && currentUser.role !== role) {
-      showToastInfo(`Anda masuk sebagai ${currentUser.role === "GROOM" ? "Calon Suami" : "Calon Istri"}. Hanya dapat mengisi kolom jawaban Anda sendiri.`);
+      showToastInfo(
+        `Anda masuk sebagai ${
+          currentUser.role === "GROOM" ? "Calon Suami" : "Calon Istri"
+        }. Hanya dapat mengisi kolom jawaban Anda sendiri.`
+      );
       return;
     }
     setAnsweringTopicId(topicId);
@@ -60,11 +75,10 @@ export default function AlignmentPage() {
   const handleToggleAgreed = (topic: AlignmentTopic) => {
     if (!requireAuth()) return;
     toggleAlignmentAgreed(topic.id);
-    const willBeAgreed = !topic.isAgreed;
-    if (willBeAgreed) {
-      showToastSuccess("Topik disepakati bersama pasangan! 🤝");
+    if (!topic.isAgreed) {
+      showToastSuccess("Topik disepakati bersama pasangan.");
     } else {
-      showToastInfo("Status kesepakatan topik dibatalkan");
+      showToastInfo("Status kesepakatan topik dibatalkan.");
     }
   };
 
@@ -94,7 +108,7 @@ export default function AlignmentPage() {
     });
     if (!isConfirmed) return;
     deleteAlignmentTopic(topic.id);
-    showToastSuccess("Topik pranikah berhasil dihapus");
+    showToastSuccess("Topik pranikah berhasil dihapus.");
   };
 
   const handleLoadRecommended = async () => {
@@ -108,7 +122,7 @@ export default function AlignmentPage() {
     });
     if (!isConfirmed) return;
     loadRecommendedAlignmentTopics();
-    showToastSuccess("Rekomendasi topik pranikah berhasil dimuat! 💡");
+    showToastSuccess("Rekomendasi topik pranikah berhasil dimuat.");
   };
 
   const handleSaveAnswer = (e: React.FormEvent) => {
@@ -121,7 +135,7 @@ export default function AlignmentPage() {
     }
 
     updateAlignmentAnswer(answeringTopicId, activeAnswerRole, answerInput);
-    showToastSuccess("Jawaban Anda berhasil disimpan! 💬");
+    showToastSuccess("Jawaban Anda berhasil disimpan.");
     setAnsweringTopicId(null);
     setAnswerInput("");
   };
@@ -133,10 +147,10 @@ export default function AlignmentPage() {
 
     if (editingTopic) {
       editAlignmentTopic(editingTopic.id, question, category);
-      showToastSuccess("Topik diskusi berhasil diperbarui! 📝");
+      showToastSuccess("Topik diskusi berhasil diperbarui.");
     } else {
       addAlignmentTopic(question, category);
-      showToastSuccess("Topik diskusi baru berhasil ditambahkan! 💡");
+      showToastSuccess("Topik diskusi baru berhasil ditambahkan.");
     }
     setIsTopicModalOpen(false);
     setEditingTopic(null);
@@ -144,291 +158,285 @@ export default function AlignmentPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div id="tour-alignment-summary" className="bg-gradient-to-r from-rose-50/70 via-stone-50/50 to-rose-100/40 rounded-2xl p-6 border border-rose-200/80 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-editorial-sm">
-            <HeartHandshake className="w-6 h-6 text-rose-600" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-serif tracking-tight">
-              Pojok Bicara: Keselarasan Pranikah
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Media komunikasi calon suami &amp; istri membahas finansial, batas mertua, dan tempat tinggal
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-          <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-editorial-sm">
-            <span className="text-[11px] text-slate-500 font-bold block mb-0.5">Tingkat Keselarasan:</span>
-            <span className="text-sm font-black font-mono text-emerald-700">
-              {agreedCount} dari {alignmentTopics.length} Topik Sepakat ({agreementPercent}%)
-            </span>
-          </div>
-
+    <div className="space-y-6 min-w-0">
+      <PageHeader
+        id="tour-alignment-summary"
+        accent="soga"
+        icon={<HeartHandshake className="w-4 h-4" />}
+        eyebrow="Keselarasan Pranikah"
+        title="Pojok Bicara Pasangan"
+        description="Ruang diskusi calon suami dan istri membahas finansial, tempat tinggal, serta batasan keluarga."
+        meta={
+          <span className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-white border border-[#E6DFD3] px-3.5 py-1.5 text-xs font-semibold text-[#166534] tabular-nums whitespace-nowrap">
+            {agreedCount}/{alignmentTopics.length} Sepakat ({agreementPercent}%)
+          </span>
+        }
+        actions={
           <button
             id="tour-alignment-add"
             type="button"
             onClick={handleOpenAddTopic}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm w-full sm:w-auto"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Tambah Topik</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Answer Modal */}
-      {answeringTopicId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <h3 className="font-bold text-slate-900 text-base font-serif">
-              Tulis Jawaban {activeAnswerRole === "GROOM" ? `Calon Suami (${groomNameShort})` : `Calon Istri (${brideNameShort})`}
-            </h3>
-            <form onSubmit={handleSaveAnswer} className="space-y-3">
-              <textarea
-                rows={3}
-                required
-                value={answerInput}
-                onChange={(e) => setAnswerInput(e.target.value)}
-                placeholder="Tulis pandangan atau prinsip Anda mengenai pertanyaan ini..."
-                className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-pastel-300 resize-none"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAnsweringTopicId(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
-                >
-                  Simpan Jawaban
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Topics Cards */}
-      <div id="tour-alignment-cards" className="space-y-4">
+      <div id="tour-alignment-cards">
         {alignmentTopics.length === 0 ? (
-          <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-4">
-            <HeartHandshake className="w-12 h-12 text-rose-300 mx-auto" />
+          <div className="bg-white rounded-2xl p-10 text-center border border-dashed border-[#D5CBB8] space-y-4">
+            <HeartHandshake className="w-10 h-10 text-[#8C3B2B] mx-auto" aria-hidden="true" />
             <div>
-              <h3 className="font-bold text-slate-800 text-base">Belum Ada Topik Diskusi Pranikah</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 leading-relaxed">
-                Mulai obrolan penting seputar finansial bersama, tempat tinggal, batasan keluarga/mertua, dan peran rumah tangga sebelum melangkah ke jenjang pernikahan.
+              <h2 className="font-bold text-[#1C1917] text-base font-serif">
+                Belum Ada Topik Diskusi Pranikah
+              </h2>
+              <p className="text-xs text-[#57534E] max-w-md mx-auto mt-1 leading-relaxed">
+                Mulai obrolan penting seputar finansial bersama, tempat tinggal, batasan keluarga, dan peran rumah tangga.
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={handleOpenAddTopic}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Buat Topik Pertama</span>
               </button>
               <button
                 type="button"
                 onClick={handleLoadRecommended}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs shadow-editorial-sm"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FBF5E8] hover:bg-[#F5E7C8] text-[#855F22] font-semibold text-xs transition-colors"
               >
-                <BookOpen className="w-4 h-4" />
-                <span>Muat Rekomendasi Topik Standar</span>
+                <BookOpen className="w-4 h-4" aria-hidden="true" />
+                <span>Muat Topik Rekomendasi</span>
               </button>
             </div>
           </div>
         ) : (
-          alignmentTopics.map((t, idx) => (
-            <div
-              key={t.id}
-              className={`bg-white rounded-2xl p-6 border transition-colors shadow-subtle-sm space-y-4 ${
-                t.isAgreed ? "border-emerald-200" : "border-slate-200/90"
-              }`}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                    Topik #{idx + 1} • {t.category}
-                  </span>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      t.isAgreed
-                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                        : "bg-amber-50 text-amber-800 border border-amber-200"
-                    }`}
-                  >
-                    {t.isAgreed ? "Telah Disepakati" : "Perlu Dibicarakan"}
-                  </span>
-                </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {alignmentTopics.map((t, idx) => (
+              <article
+                key={t.id}
+                className={`bg-white rounded-2xl p-5 sm:p-6 border shadow-editorial-sm flex flex-col justify-between gap-4 min-w-0 ${
+                  t.isAgreed ? "border-[#A7F3D0]" : "border-[#E6DFD3]"
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6DFD3]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded-md">
+                        #{idx + 1} · {CATEGORY_LABELS[t.category] || t.category}
+                      </span>
+                      <span
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                          t.isAgreed
+                            ? "bg-[#ECFDF5] text-[#166534]"
+                            : "bg-[#FBF5E8] text-[#855F22]"
+                        }`}
+                      >
+                        {t.isAgreed ? "Disepakati" : "Perlu Diskusi"}
+                      </span>
+                    </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleAgreed(t)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition-colors ${
-                      t.isAgreed
-                        ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        : "bg-emerald-600 text-white hover:bg-emerald-700"
-                    }`}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{t.isAgreed ? "Ubah Jadi Belum Sepakat" : "Tandai Sepakat"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEditTopic(t)}
-                    className="p-1.5 text-slate-400 hover:text-pastel-600 rounded-lg transition-colors"
-                    title="Edit Pertanyaan"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTopic(t)}
-                    className="p-1.5 text-slate-300 hover:text-rose-500 rounded-lg transition-colors"
-                    title="Hapus Topik"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <h3 className="font-extrabold text-slate-900 text-base font-serif">
-                {t.question}
-              </h3>
-
-              {/* Partner Perspectives */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
-                {/* Groom's Perspective */}
-                <div className="p-4 sm:p-4 sm:p-5 rounded-2xl rounded-tl-sm bg-gradient-to-br from-slate-50 via-white to-slate-50/80 border border-slate-200/90 shadow-editorial-sm space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-slate-400" />
-                      Jawaban Calon Suami ({groomNameShort})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAnswer(t.id, "GROOM", t.groomAnswer)}
-                      className="p-1.5 text-slate-400 hover:text-pastel-600 rounded-lg hover:bg-slate-100 transition-colors"
-                      title="Ubah Jawaban"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditTopic(t)}
+                        className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] hover:bg-[#F3EFE8] rounded-xl transition-colors"
+                        title="Edit Pertanyaan"
+                        aria-label={`Edit topik ${t.question}`}
+                      >
+                        <Edit2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTopic(t)}
+                        className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#991B1B] hover:bg-[#FEF2F2] rounded-xl transition-colors"
+                        title="Hapus Topik"
+                        aria-label={`Hapus topik ${t.question}`}
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                    {t.groomAnswer || (
-                      <span className="text-slate-400 italic">Belum mengisi jawaban. Klik ikon pensil untuk mengisi.</span>
-                    )}
-                  </p>
+
+                  <h2 className="font-bold text-[#1C1917] text-base font-serif leading-snug break-words">
+                    {t.question}
+                  </h2>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-4 rounded-xl bg-[#EDF2F7]/65 space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1E3A5F] truncate">
+                          Suami ({groomNameShort})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAnswer(t.id, "GROOM", t.groomAnswer)}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center text-[#1E3A5F] hover:bg-white rounded-lg transition-colors"
+                          aria-label={`Ubah jawaban suami untuk topik ${idx + 1}`}
+                        >
+                          <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <p className="text-xs text-[#1C1917] leading-relaxed break-words">
+                        {t.groomAnswer || (
+                          <span className="text-[#57534E] italic">Belum mengisi jawaban.</span>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-[#F8ECE9]/70 space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8C3B2B] truncate">
+                          Istri ({brideNameShort})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAnswer(t.id, "BRIDE", t.brideAnswer)}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center text-[#8C3B2B] hover:bg-white rounded-lg transition-colors"
+                          aria-label={`Ubah jawaban istri untuk topik ${idx + 1}`}
+                        >
+                          <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <p className="text-xs text-[#1C1917] leading-relaxed break-words">
+                        {t.brideAnswer || (
+                          <span className="text-[#57534E] italic">Belum mengisi jawaban.</span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Bride's Perspective */}
-                <div className="p-4 sm:p-4 sm:p-5 rounded-2xl rounded-tr-sm bg-gradient-to-br from-rose-50/60 via-white to-rose-50/30 border border-rose-200/80 shadow-editorial-sm space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-rose-400" />
-                      Jawaban Calon Istri ({brideNameShort})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAnswer(t.id, "BRIDE", t.brideAnswer)}
-                      className="p-1.5 text-rose-400 hover:text-rose-700 rounded-lg hover:bg-rose-50 transition-colors"
-                      title="Ubah Jawaban"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                    {t.brideAnswer || (
-                      <span className="text-slate-400 italic">Belum mengisi jawaban. Klik ikon pensil untuk mengisi.</span>
-                    )}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))
+                <button
+                  type="button"
+                  onClick={() => handleToggleAgreed(t)}
+                  className={`w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    t.isAgreed
+                      ? "bg-[#F3EFE8] text-[#57534E] hover:bg-[#E6DFD3]"
+                      : "bg-[#166534] text-white hover:bg-[#14532D]"
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.isAgreed ? "Ubah Jadi Perlu Diskusi" : "Tandai Disepakati"}</span>
+                </button>
+              </article>
+            ))}
+          </div>
         )}
       </div>
 
-      {/* Add / Edit Topic Modal */}
-      {isTopicModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-base font-serif">
-                {editingTopic ? "Edit Topik Diskusi Pranikah" : "Tambah Topik Diskusi Pranikah"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsTopicModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 text-sm font-bold"
-              >
-                Tutup
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(answeringTopicId)}
+        onClose={() => setAnsweringTopicId(null)}
+        title={`Jawaban ${
+          activeAnswerRole === "GROOM"
+            ? `Calon Suami (${groomNameShort})`
+            : `Calon Istri (${brideNameShort})`
+        }`}
+        description="Tuliskan pandangan atau prinsip Anda secara terbuka."
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setAnsweringTopicId(null)}
+              className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold text-[#57534E] hover:bg-[#F3EFE8] transition-colors"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form={answerFormId}
+              className="min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-[#8C3B2B] hover:bg-[#732F22] text-white transition-colors"
+            >
+              Simpan Jawaban
+            </button>
+          </>
+        }
+      >
+        <form id={answerFormId} onSubmit={handleSaveAnswer} className="space-y-3">
+          <label htmlFor={answerInputId} className="block text-xs font-semibold text-[#1C1917]">
+            Pandangan Anda
+          </label>
+          <textarea
+            id={answerInputId}
+            rows={4}
+            required
+            value={answerInput}
+            onChange={(e) => setAnswerInput(e.target.value)}
+            placeholder="Tulis pandangan atau kesepakatan yang Anda harapkan..."
+            className="w-full text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl p-3 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none resize-none"
+          />
+        </form>
+      </Modal>
 
-            <form onSubmit={handleSaveTopic} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Kategori
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as "FINANCIAL" | "LIVING" | "PARENTS" | "CAREER")}
-                  className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                >
-                  <option value="FINANCIAL">Finansial &amp; Pengelolaan Uang</option>
-                  <option value="LIVING">Tempat Tinggal &amp; Domisili</option>
-                  <option value="PARENTS">Batas Orang Tua &amp; Mertua</option>
-                  <option value="CAREER">Karir &amp; Peran Rumah Tangga</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Pertanyaan Diskusi *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="Contoh: Bagaimana rencana kita jika salah satu kehilangan pekerjaan?"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-pastel-300 resize-none"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsTopicModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 text-white shadow-editorial-sm"
-                >
-                  {editingTopic ? "Simpan Perubahan" : "Simpan Topik"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isTopicModalOpen}
+        onClose={() => setIsTopicModalOpen(false)}
+        title={editingTopic ? "Edit Topik Diskusi" : "Tambah Topik Diskusi Pranikah"}
+        description="Tambahkan pertanyaan penting yang ingin dibahas bersama pasangan."
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsTopicModalOpen(false)}
+              className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold text-[#57534E] hover:bg-[#F3EFE8] transition-colors"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form={topicFormId}
+              className="min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-[#8C3B2B] hover:bg-[#732F22] text-white transition-colors"
+            >
+              {editingTopic ? "Simpan Perubahan" : "Simpan Topik"}
+            </button>
+          </>
+        }
+      >
+        <form id={topicFormId} onSubmit={handleSaveTopic} className="space-y-4">
+          <div>
+            <label htmlFor={topicCatId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+              Kategori
+            </label>
+            <select
+              id={topicCatId}
+              value={category}
+              onChange={(e) => setCategory(e.target.value as AlignmentTopic["category"])}
+              className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+            >
+              <option value="FINANCIAL">Finansial &amp; Pengelolaan Uang</option>
+              <option value="LIVING">Tempat Tinggal &amp; Domisili</option>
+              <option value="PARENTS">Batas Orang Tua &amp; Mertua</option>
+              <option value="CAREER">Karir &amp; Peran Rumah Tangga</option>
+            </select>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label
+              htmlFor={topicQuestionId}
+              className="block text-xs font-semibold text-[#1C1917] mb-1.5"
+            >
+              Pertanyaan Diskusi *
+            </label>
+            <textarea
+              id={topicQuestionId}
+              rows={3}
+              required
+              placeholder="Bagaimana rencana kita jika salah satu kehilangan pekerjaan?"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              className="w-full text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl p-3 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none resize-none"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

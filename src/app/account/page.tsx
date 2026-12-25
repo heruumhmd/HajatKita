@@ -19,7 +19,6 @@ import {
   Link2,
   Compass,
   LogIn,
-  LogOut,
   RotateCcw,
 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
@@ -70,7 +69,6 @@ function AccountPageContent() {
     syncStatus,
     setIsAuthModalOpen,
     setGuestEnteredWorkspace,
-    logout,
   } = useWedding();
 
   const [copiedCode, setCopiedCode] = useState(false);
@@ -80,8 +78,10 @@ function AccountPageContent() {
   const [unpairingLoading, setUnpairingLoading] = useState(false);
   const [rotatingCode, setRotatingCode] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [feedbackMessage, setFeedbackMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<{
+    text: string;
+    type: "success" | "error";
+  } | null>(null);
   const [previewData, setPreviewData] = useState<PairPreviewResponse | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [hasRemoteUpdateWhileEditing, setHasRemoteUpdateWhileEditing] = useState(false);
@@ -178,21 +178,6 @@ function AccountPageContent() {
     syncFormFromWedding();
   }, [wedding.id, wedding.version, syncFormFromWedding]);
 
-  const handleLogout = async () => {
-    const isConfirmed = await showConfirmDialog({
-      title: "Keluar dari Akun?",
-      text: "Apakah Anda yakin ingin keluar? Seluruh rencana Anda tetap tersimpan aman di database cloud.",
-      confirmButtonText: "Ya, Keluar",
-      cancelButtonText: "Batal",
-      isDestructive: true,
-      icon: "warning",
-    });
-    if (!isConfirmed) return;
-    setIsLoggingOut(true);
-    showToastSuccess("Sedang keluar dari akun...");
-    await logout();
-  };
-
   const getOrigin = () => {
     return typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   };
@@ -207,7 +192,7 @@ function AccountPageContent() {
       void navigator.clipboard.writeText(wedding.inviteCode);
       setCopiedCode(true);
       showToastSuccess("Kode pasangan berhasil disalin.");
-      setTimeout(() => setCopiedCode(false), 2000);
+      window.setTimeout(() => setCopiedCode(false), 2000);
     }
   };
 
@@ -217,7 +202,7 @@ function AccountPageContent() {
       void navigator.clipboard.writeText(getJoinUrl());
       setCopiedLink(true);
       showToastSuccess("Tautan bergabung berhasil disalin.");
-      setTimeout(() => setCopiedLink(false), 2000);
+      window.setTimeout(() => setCopiedLink(false), 2000);
     }
   };
 
@@ -312,7 +297,7 @@ function AccountPageContent() {
     if (!requireAuth()) return;
     const isConfirmed = await showConfirmDialog({
       title: "Batalkan Hubungan Pasangan?",
-      text: "Seluruh data rencana bersama Anda TIDAK HILANG dan tetap tersimpan aman di database. Data akan dipulihkan otomatis jika Anda terhubung kembali dengan orang yang sama.",
+      text: "Seluruh data rencana bersama Anda tidak hilang dan tetap tersimpan aman di database. Data akan dipulihkan otomatis jika Anda terhubung kembali dengan orang yang sama.",
       confirmButtonText: "Ya, Batalkan",
       cancelButtonText: "Kembali",
       isDestructive: true,
@@ -360,7 +345,7 @@ function AccountPageContent() {
     if (ok) {
       setSaveSuccess(true);
       showToastSuccess("Profil pernikahan berhasil disimpan & disinkronkan.");
-      setTimeout(() => setSaveSuccess(false), 3000);
+      window.setTimeout(() => setSaveSuccess(false), 3000);
     } else {
       hasUserEditedRef.current = true;
       await showErrorAlert(
@@ -385,7 +370,7 @@ function AccountPageContent() {
     setTargetBudget("");
     await showSuccessAlert(
       "Data Rencana Dikosongkan",
-      "Semua data rencana berhasil dikosongkan. Data profil pernikahan Anda tetap tersimpan!"
+      "Semua data rencana berhasil dikosongkan. Data profil pernikahan Anda tetap tersimpan."
     );
   };
 
@@ -399,18 +384,18 @@ function AccountPageContent() {
       : "Siap tersinkron";
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-6 min-w-0">
       <PageHeader
         accent="soga"
-        icon={<User className="w-5 h-5" />}
+        icon={<User className="w-4 h-4" />}
         eyebrow="Akun & Kolaborasi"
-        title="Profil Pernikahan & Sinkronisasi Pasangan"
-        description="Sinkronisasi real-time antar perangkat, deteksi pasangan otomatis, dan rekonsiliasi data terbanyak."
+        title="Profil Pernikahan & Pasangan"
+        description="Kelola identitas acara, tautan undangan publik, dan sinkronisasi ruang kerja bersama pasangan Anda."
         meta={
           currentUser ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF8F5] border border-[#E6DFD3] px-3 py-1.5 text-[11px] font-semibold text-[#57534E] shrink-0">
+            <span className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-white border border-[#E6DFD3] px-3 py-1.5 text-[11px] font-semibold text-[#57534E] whitespace-nowrap">
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-2 w-2 rounded-full shrink-0 ${
                   syncStatus === "offline"
                     ? "bg-[#991B1B]"
                     : syncStatus === "syncing"
@@ -419,81 +404,56 @@ function AccountPageContent() {
                 }`}
                 aria-hidden="true"
               />
-              <span className="font-mono">{syncLabel}</span>
+              <span className="font-mono tabular-nums">{syncLabel}</span>
             </span>
           ) : null
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setGuestEnteredWorkspace(false);
-                router.push("/");
-              }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] border border-[#D5CBB8] text-[#1C1917] font-semibold text-xs transition-colors"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />
-              <span>Halaman Utama</span>
-            </button>
-
-            {currentUser ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#991B1B] font-semibold text-xs transition-colors disabled:opacity-50"
-                title="Keluar dari sesi akun ini"
-              >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isLoggingOut ? "Keluar..." : "Keluar Akun"}</span>
-              </button>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setGuestEnteredWorkspace(false);
+              router.push("/");
+            }}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] border border-[#D5CBB8] text-[#1C1917] font-semibold text-xs transition-colors whitespace-nowrap"
+          >
+            <Sparkles className="w-4 h-4 text-[#8C3B2B] shrink-0" aria-hidden="true" />
+            <span>Halaman Utama</span>
+          </button>
         }
       />
 
-      {/* Offline Guest Mode Alert Banner */}
       {!currentUser ? (
-        <div className="p-4 sm:p-5 bg-[#FBF5E8] border border-[#E8CF9A] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-white border border-[#E8CF9A] flex items-center justify-center text-[#855F22] shrink-0">
-              <Compass className="w-4 h-4" aria-hidden="true" />
+        <div className="p-4 sm:p-5 bg-[#FBF5E8] border border-[#E8CF9A] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-[#855F22] shrink-0">
+              <Compass className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div>
-              <span className="font-bold text-[#1C1917] block font-serif text-sm">
+            <div className="min-w-0">
+              <p className="font-bold text-[#1C1917] font-serif text-sm">
                 Mode Tamu / Offline Aktif
-              </span>
-              <span className="text-[#6B4B1B] text-[11px] leading-relaxed">
-                Anda sedang mengelola data lokal di peramban ini. Masuk dengan Google untuk mengunci sinkronisasi permanen bersama pasangan.
-              </span>
+              </p>
+              <p className="text-xs text-[#6B4B1B] leading-relaxed">
+                Masuk dengan Google agar rencana Anda tersimpan permanen dan tersinkronisasi bersama pasangan.
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto pt-1 sm:pt-0">
-            <button
-              type="button"
-              onClick={() => {
-                setGuestEnteredWorkspace(false);
-                router.push("/");
-              }}
-              className="px-3 py-2 rounded-xl bg-white border border-[#D5CBB8] text-[#1C1917] hover:bg-[#F3EFE8] font-semibold text-xs transition-colors"
-            >
-              ← Landing Page
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsAuthModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors flex items-center gap-1.5"
-            >
-              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Masuk Akun</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsAuthModalOpen(true)}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors shrink-0"
+          >
+            <LogIn className="w-4 h-4" aria-hidden="true" />
+            <span>Masuk Akun</span>
+          </button>
         </div>
       ) : null}
 
       {saveSuccess ? (
-        <div className="p-4 bg-[#ECFDF5] border border-[#A7F3D0] text-[#166534] rounded-2xl text-xs font-semibold flex items-center gap-2">
+        <div
+          role="status"
+          className="p-3.5 bg-[#ECFDF5] border border-[#A7F3D0] text-[#166534] rounded-xl text-xs font-semibold flex items-center gap-2"
+        >
           <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Profil pernikahan berhasil diperbarui dan tersimpan permanen di database.</span>
         </div>
@@ -501,7 +461,8 @@ function AccountPageContent() {
 
       {feedbackMessage ? (
         <div
-          className={`p-4 rounded-2xl text-xs font-semibold flex items-start gap-2 ${
+          role={feedbackMessage.type === "error" ? "alert" : "status"}
+          className={`p-3.5 rounded-xl text-xs font-semibold flex items-start gap-2 ${
             feedbackMessage.type === "success"
               ? "bg-[#ECFDF5] border border-[#A7F3D0] text-[#166534]"
               : "bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B]"
@@ -512,22 +473,26 @@ function AccountPageContent() {
           ) : (
             <UserX className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           )}
-          <span>{feedbackMessage.text}</span>
+          <span className="min-w-0 break-words">{feedbackMessage.text}</span>
         </div>
       ) : null}
 
       {joinParam && !wedding.isPartnerConnected ? (
-        <div className="p-4 sm:p-5 bg-[#FBF5E8] border-2 border-[#E8CF9A] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 bg-[#FBF5E8] border border-[#C29B52] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white border border-[#E8CF9A] flex items-center justify-center text-[#8C3B2B] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-[#8C3B2B] shrink-0">
               <Heart className="w-4 h-4 fill-[#8C3B2B]" aria-hidden="true" />
             </div>
-            <div>
-              <h4 className="text-xs sm:text-sm font-bold text-[#1C1917] font-serif">
-                Undangan Bergabung ke Duo Workspace Pasangan
-              </h4>
-              <p className="text-xs text-[#6B4B1B] mt-0.5">
-                Kode Undangan: <strong className="font-mono font-bold text-[#8C3B2B]">{joinParam}</strong> sudah terpasang. Klik tombol untuk memeriksa dan menghubungkan.
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-[#1C1917] font-serif">
+                Undangan Bergabung ke Ruang Pasangan
+              </h2>
+              <p className="text-xs text-[#6B4B1B] mt-0.5 break-words">
+                Kode undangan{" "}
+                <strong className="font-mono font-bold text-[#8C3B2B] whitespace-nowrap">
+                  {joinParam}
+                </strong>{" "}
+                siap dihubungkan.
               </p>
             </div>
           </div>
@@ -542,471 +507,462 @@ function AccountPageContent() {
         </div>
       ) : null}
 
-      {/* 1. Duo Workspace & Partner Synchronization Card */}
-      <section
-        id="tour-account-pair"
-        className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm space-y-5"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E6DFD3]">
-          <div className="flex items-center gap-2 text-[#1C1917]">
-            <ShieldCheck className="w-5 h-5 text-[#166534] shrink-0" aria-hidden="true" />
-            <h2 className="text-base sm:text-lg font-bold font-serif">
-              Kolaborasi Pasangan (Duo Workspace)
-            </h2>
-          </div>
-          <span className="text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2.5 py-1 rounded-full self-start sm:self-center">
-            Deteksi Cross-Device Otomatis
-          </span>
-        </div>
-
-        {wedding.isPartnerConnected && effectivePartner ? (
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#ECFDF5]/60 border border-[#A7F3D0] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#A7F3D0]/80">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#166534] font-serif">
-                <Heart className="w-4 h-4 fill-[#8C3B2B] text-[#8C3B2B] shrink-0" aria-hidden="true" />
-                <span>Akun Saling Terhubung (Duo Workspace Aktif)</span>
-              </div>
-              <span className="text-[11px] font-semibold text-[#166534] bg-white border border-[#A7F3D0] px-2.5 py-0.5 rounded-full self-start sm:self-center">
-                Saling Terhubung
-              </span>
+      {/* Wide Desktop 2-Column Balanced Workspace (7 / 5) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* LEFT COLUMN (7/12): Wedding Profile & Public Links */}
+        <section
+          id="tour-account-profile"
+          className="xl:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm space-y-5 min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6DFD3]">
+            <div className="flex items-center gap-2 min-w-0">
+              <Heart className="w-4 h-4 fill-[#8C3B2B] text-[#8C3B2B] shrink-0" aria-hidden="true" />
+              <h2 className="text-base sm:text-lg font-bold text-[#1C1917] font-serif">
+                Identitas Calon Mempelai &amp; Acara
+              </h2>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-7 gap-3 items-center">
-              <div className="md:col-span-3 p-3.5 bg-white rounded-xl border border-[#E6DFD3] flex items-center gap-3">
-                <CuteAvatarBadge cardId={currentUser?.avatarCardId || "soga-kawung"} size="md" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#EDF2F7] text-[#1E3A5F] border border-[#B4C9DE]">
-                      {currentUser?.role === "BRIDE" ? "Calon Istri" : "Calon Suami"}
-                    </span>
-                    <span className="text-[10px] text-[#57534E]">(Anda)</span>
-                  </div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#1C1917] font-serif truncate mt-0.5">
-                    {currentUser?.name || "Saya"}
-                  </h4>
-                  <p className="text-[11px] text-[#57534E] truncate">{currentUser?.email}</p>
-                </div>
-              </div>
-
-              <div className="md:col-span-1 flex flex-col items-center justify-center gap-1 py-1">
-                <div className="w-9 h-9 rounded-xl bg-white border border-[#E2AFA4] flex items-center justify-center text-[#8C3B2B]">
-                  <Heart className="w-4 h-4 fill-[#8C3B2B]" aria-hidden="true" />
-                </div>
-                <span className="text-[10px] font-semibold text-[#8C3B2B]">Terhubung</span>
-              </div>
-
-              <div className="md:col-span-3 p-3.5 bg-white rounded-xl border border-[#E6DFD3] flex items-center gap-3">
-                <CuteAvatarBadge cardId={effectivePartner.avatarCardId || "champagne-melati"} size="md" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#F8ECE9] text-[#8C3B2B] border border-[#E2AFA4]">
-                      {effectivePartner.role === "GROOM" ? "Calon Suami" : "Calon Istri"}
-                    </span>
-                    <span className="text-[10px] text-[#8C3B2B] font-semibold">Pasangan</span>
-                  </div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#1C1917] font-serif truncate mt-0.5">
-                    {effectivePartner.name}
-                  </h4>
-                  <p className="text-[11px] text-[#57534E] truncate">
-                    {effectivePartner.email || "Email tersinkron"}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <p className="text-[11px] text-[#166534]">
-                Ruang kerja Anda dan pasangan telah menyatu. Semua perubahan tersinkron otomatis di setiap perangkat.
-              </p>
-
-              <button
-                type="button"
-                onClick={handleUnpair}
-                disabled={unpairingLoading}
-                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#FEF2F2] text-[#991B1B] font-semibold text-xs border border-[#FECACA] transition-colors shrink-0"
-              >
-                <UserX className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{unpairingLoading ? "Memproses..." : "Batalkan Hubungan"}</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="p-4 rounded-2xl bg-[#FBF5E8] border border-[#E8CF9A] text-xs text-[#6B4B1B] leading-relaxed">
-            <strong>Menunggu Pasangan:</strong> Anda belum terhubung dengan pasangan. Bagikan kode atau tautan undangan di bawah. Saat pasangan bergabung, data terbanyak otomatis diprioritaskan dan langsung tampil di seluruh perangkat Anda.
-          </div>
-        )}
-
-        {/* Unique Invite Code Showcase Box */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF8F5] border border-[#E6DFD3] flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs text-[#57534E] font-medium">Kode Pasangan Unik Anda:</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xl sm:text-2xl font-mono font-bold text-[#8C3B2B] tracking-wider tabular-nums">
-                {wedding.inviteCode || "—"}
-              </p>
-              <button
-                type="button"
-                onClick={copyCode}
-                className="p-2 text-[#57534E] hover:text-[#8C3B2B] bg-white rounded-lg border border-[#D5CBB8] transition-colors"
-                title="Salin Kode Saja"
-                aria-label="Salin Kode Pasangan"
-              >
-                {copiedCode ? <Check className="w-3.5 h-3.5 text-[#166534]" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={handleRotateInviteCode}
-                disabled={rotatingCode || !currentUser}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-[#57534E] hover:text-[#1C1917] bg-white rounded-lg border border-[#D5CBB8] transition-colors disabled:opacity-50"
-                title="Buat kode undangan baru"
-              >
-                <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                <span>{rotatingCode ? "Memperbarui..." : "Buat Kode Baru"}</span>
-              </button>
-            </div>
-            <p className="text-[11px] text-[#57534E] leading-relaxed max-w-md">
-              Kirim tautan via WhatsApp atau salin tautan agar pasangan dapat langsung bergabung.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-2 md:pt-0">
             <button
               type="button"
-              onClick={copyLink}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors shrink-0"
-            >
-              {copiedLink ? <Check className="w-3.5 h-3.5 text-[#166534]" /> : <Link2 className="w-3.5 h-3.5 text-[#8C3B2B]" />}
-              <span>{copiedLink ? "Link Tersalin!" : "Salin Link Gabung"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={shareWhatsApp}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs transition-colors shrink-0"
-            >
-              <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Kirim via WA</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Input Pair with another code */}
-        <form onSubmit={handlePairing} className="pt-2 space-y-2">
-          <label htmlFor="partner-code-input" className="block text-xs font-bold text-[#1C1917]">
-            Punya Kode Undangan dari Pasangan?
-          </label>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              id="partner-code-input"
-              aria-label="Kode Undangan Pasangan"
-              type="text"
-              placeholder="Contoh: HAJAT-89X2KP"
-              value={partnerCodeInput}
-              onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
-              className="flex-1 min-h-[44px] text-xs font-mono font-bold bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30 uppercase"
-            />
-            <button
-              type="submit"
-              disabled={pairingLoading}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1C1917] hover:bg-[#292524] disabled:opacity-60 text-white font-semibold text-xs transition-colors shrink-0 text-center"
-            >
-              {pairingLoading ? "Memeriksa..." : "Sinkronkan Sekarang"}
-            </button>
-          </div>
-          <p className="text-[11px] text-[#57534E] leading-snug">
-            <strong>Prinsip Aman Hajat Kita:</strong> Jika kedua akun sudah berisi data, Anda akan melihat ringkasan perbandingan dan dapat memilih mode penggabungan. Data mantan pasangan selalu terisolasi 100%.
-          </p>
-        </form>
-      </section>
-
-      {/* 2. Form Edit Profil Pernikahan */}
-      <section
-        id="tour-account-profile"
-        className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm space-y-5"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-[#E6DFD3]">
-          <div className="flex items-center gap-2">
-            <Heart className="w-5 h-5 fill-[#8C3B2B] text-[#8C3B2B] shrink-0" aria-hidden="true" />
-            <h2 className="text-base sm:text-lg font-bold text-[#1C1917] font-serif">
-              Identitas Calon Mempelai &amp; Acara
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={async () => {
-              await refreshWorkspace();
-              showToastSuccess("Data berhasil disinkronkan dari database.");
-            }}
-            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917] text-xs font-semibold border border-[#D5CBB8] transition-colors shrink-0"
-            title="Perbarui biodata dari database"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />
-            <span className="hidden sm:inline">Sinkronkan Ulang</span>
-          </button>
-        </div>
-
-        {hasRemoteUpdateWhileEditing ? (
-          <div className="p-3.5 rounded-xl bg-[#FBF5E8] border border-[#E8CF9A] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B4B1B]">
-            <span>Profil pernikahan baru diperbarui dari perangkat lain.</span>
-            <button
-              type="button"
-              onClick={() => {
-                hasUserEditedRef.current = false;
-                setHasRemoteUpdateWhileEditing(false);
-                syncFormFromWedding();
+              onClick={async () => {
+                await refreshWorkspace();
+                showToastSuccess("Data berhasil disinkronkan dari database.");
               }}
-              className="px-3 py-1.5 rounded-lg bg-white border border-[#E8CF9A] font-semibold text-[#855F22] hover:bg-[#FAF8F5] shrink-0 self-start sm:self-auto"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917] text-xs font-semibold transition-colors shrink-0"
+              title="Perbarui biodata dari database"
             >
-              Muat Pembaruan
+              <RefreshCw className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />
+              <span>Muat Ulang</span>
             </button>
           </div>
-        ) : null}
 
-        <form onSubmit={handleSaveProfile} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="account-groom-name" className="text-xs font-bold text-[#1C1917]">
-                  Nama Lengkap Calon Suami *
-                </label>
-                {currentUser?.role === "GROOM" ? (
-                  <span className="text-[10px] font-medium text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded">
-                    (Anda)
-                  </span>
-                ) : null}
-                {wedding.isPartnerConnected && effectivePartner?.role === "GROOM" ? (
-                  <span className="text-[10px] font-medium text-[#8C3B2B] bg-[#F8ECE9] border border-[#E2AFA4] px-2 py-0.5 rounded">
-                    Pasangan: {effectivePartner.name}
-                  </span>
-                ) : null}
-              </div>
-              <input
-                id="account-groom-name"
-                aria-label="Nama Lengkap Calon Suami"
-                type="text"
-                required
-                value={groomName}
-                onChange={(e) => {
-                  hasUserEditedRef.current = true;
-                  setGroomName(e.target.value);
+          {hasRemoteUpdateWhileEditing ? (
+            <div className="p-3.5 rounded-xl bg-[#FBF5E8] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B4B1B]">
+              <span>Profil pernikahan baru diperbarui dari perangkat lain.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  hasUserEditedRef.current = false;
+                  setHasRemoteUpdateWhileEditing(false);
+                  syncFormFromWedding();
                 }}
-                placeholder="Masukkan nama lengkap calon suami"
-                className="w-full min-h-[44px] text-xs font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30"
-              />
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-white border border-[#E8CF9A] font-semibold text-[#855F22] hover:bg-[#FAF8F5] shrink-0 self-start sm:self-auto"
+              >
+                Muat Pembaruan
+              </button>
             </div>
+          ) : null}
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label htmlFor="account-bride-name" className="text-xs font-bold text-[#1C1917]">
-                  Nama Lengkap Calon Istri *
-                </label>
-                {currentUser?.role === "BRIDE" ? (
-                  <span className="text-[10px] font-medium text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded">
-                    (Anda)
-                  </span>
-                ) : null}
-                {wedding.isPartnerConnected && effectivePartner?.role === "BRIDE" ? (
-                  <span className="text-[10px] font-medium text-[#8C3B2B] bg-[#F8ECE9] border border-[#E2AFA4] px-2 py-0.5 rounded">
-                    Pasangan: {effectivePartner.name}
-                  </span>
-                ) : null}
-              </div>
-              <input
-                id="account-bride-name"
-                aria-label="Nama Lengkap Calon Istri"
-                type="text"
-                required
-                value={brideName}
-                onChange={(e) => {
-                  hasUserEditedRef.current = true;
-                  setBrideName(e.target.value);
-                }}
-                placeholder="Masukkan nama lengkap calon istri"
-                className="w-full min-h-[44px] text-xs font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="account-wedding-date" className="block text-xs font-bold text-[#1C1917] mb-1">
-                Tanggal Akad / Resepsi *
-              </label>
-              <input
-                id="account-wedding-date"
-                aria-label="Tanggal Akad atau Resepsi"
-                type="date"
-                required
-                value={weddingDate}
-                onChange={(e) => {
-                  hasUserEditedRef.current = true;
-                  setWeddingDate(e.target.value);
-                }}
-                className="w-full min-h-[44px] text-xs font-mono font-bold bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="account-city" className="block text-xs font-bold text-[#1C1917] mb-1">
-                Kota / Lokasi Acara *
-              </label>
-              <input
-                id="account-city"
-                aria-label="Kota atau Lokasi Acara"
-                type="text"
-                required
-                value={city}
-                onChange={(e) => {
-                  hasUserEditedRef.current = true;
-                  setCity(e.target.value);
-                }}
-                placeholder="Contoh: Bandung, Jawa Barat"
-                className="w-full min-h-[44px] text-xs font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="account-target-budget" className="block text-xs font-bold text-[#1C1917] mb-1">
-                Target Anggaran Total (Rp) *
-              </label>
-              <input
-                id="account-target-budget"
-                aria-label="Target Anggaran Total"
-                type="number"
-                required
-                value={targetBudget}
-                onChange={(e) => {
-                  hasUserEditedRef.current = true;
-                  setTargetBudget(e.target.value);
-                }}
-                placeholder="Contoh: 120000000"
-                className="w-full min-h-[44px] text-xs font-mono font-bold bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30 tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="account-venue-name" className="block text-xs font-bold text-[#1C1917] mb-1">
-                Nama Gedung / Tempat Acara
-              </label>
-              <input
-                id="account-venue-name"
-                aria-label="Nama Gedung atau Tempat Acara"
-                type="text"
-                value={venueName}
-                onChange={(e) => {
-                  hasUserEditedRef.current = true;
-                  setVenueName(e.target.value);
-                }}
-                placeholder="Contoh: Grand Ballroom Bandung"
-                className="w-full min-h-[44px] text-xs font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="account-slug" className="block text-xs font-bold text-[#1C1917] mb-1">
-                Slug Tautan Dinamis Publik *
-              </label>
-              <div className="flex flex-col sm:flex-row items-stretch">
-                <span className="text-xs text-[#57534E] bg-[#F3EFE8] px-3 py-2.5 border sm:border-r-0 border-[#D5CBB8] rounded-t-xl sm:rounded-t-none sm:rounded-l-xl font-mono shrink-0 flex items-center">
-                  /invitation/
-                </span>
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+                  <label htmlFor="account-groom-name" className="text-xs font-semibold text-[#1C1917]">
+                    Nama Lengkap Calon Suami *
+                  </label>
+                  {currentUser?.role === "GROOM" ? (
+                    <span className="text-[11px] font-medium text-[#57534E]">(Anda)</span>
+                  ) : wedding.isPartnerConnected && effectivePartner?.role === "GROOM" ? (
+                    <span className="text-[11px] font-medium text-[#8C3B2B]">Pasangan</span>
+                  ) : null}
+                </div>
                 <input
-                  id="account-slug"
-                  aria-label="Slug Tautan Dinamis Publik"
+                  id="account-groom-name"
                   type="text"
                   required
-                  value={slug}
+                  value={groomName}
                   onChange={(e) => {
                     hasUserEditedRef.current = true;
-                    setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                    setGroomName(e.target.value);
                   }}
-                  placeholder="nama-kamu-dan-pasangan"
-                  className="w-full min-h-[44px] text-xs font-mono font-bold bg-[#FAF8F5] border border-[#D5CBB8] rounded-b-xl sm:rounded-b-none sm:rounded-r-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#8C3B2B]/30 min-w-0"
+                  placeholder="Masukkan nama lengkap calon suami"
+                  className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+                  <label htmlFor="account-bride-name" className="text-xs font-semibold text-[#1C1917]">
+                    Nama Lengkap Calon Istri *
+                  </label>
+                  {currentUser?.role === "BRIDE" ? (
+                    <span className="text-[11px] font-medium text-[#57534E]">(Anda)</span>
+                  ) : wedding.isPartnerConnected && effectivePartner?.role === "BRIDE" ? (
+                    <span className="text-[11px] font-medium text-[#8C3B2B]">Pasangan</span>
+                  ) : null}
+                </div>
+                <input
+                  id="account-bride-name"
+                  type="text"
+                  required
+                  value={brideName}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setBrideName(e.target.value);
+                  }}
+                  placeholder="Masukkan nama lengkap calon istri"
+                  className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
                 />
               </div>
             </div>
-          </div>
 
-          <div className="p-4 bg-[#FAF8F5] rounded-2xl border border-[#E6DFD3] space-y-2">
-            <span className="text-[11px] font-bold text-[#57534E] uppercase tracking-wider block">
-              Pratinjau Tautan Dinamis Anda:
-            </span>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-              <span className="text-[#57534E] truncate max-w-full">
-                Undangan Digital:{" "}
-                <strong className="font-mono text-[#8C3B2B]">
-                  /invitation/{slug || "undangan-kami"}
-                </strong>
-              </span>
-              <a
-                href={`/invitation/${slug || "undangan-kami"}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[#8C3B2B] font-semibold hover:underline shrink-0"
-              >
-                <span>Buka Undangan</span>
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="min-w-0">
+                <label htmlFor="account-wedding-date" className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  Tanggal Acara *
+                </label>
+                <input
+                  id="account-wedding-date"
+                  type="date"
+                  required
+                  value={weddingDate}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setWeddingDate(e.target.value);
+                  }}
+                  className="w-full min-h-[44px] text-base sm:text-sm font-mono font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="account-city" className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  Kota Acara *
+                </label>
+                <input
+                  id="account-city"
+                  type="text"
+                  required
+                  value={city}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setCity(e.target.value);
+                  }}
+                  placeholder="Bandung, Jawa Barat"
+                  className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="account-target-budget" className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  Target Budget (Rp) *
+                </label>
+                <input
+                  id="account-target-budget"
+                  type="number"
+                  required
+                  value={targetBudget}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setTargetBudget(e.target.value);
+                  }}
+                  placeholder="120000000"
+                  className="w-full min-h-[44px] text-base sm:text-sm font-mono font-semibold tabular-nums bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                />
+              </div>
             </div>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-              <span className="text-[#57534E] truncate max-w-full">
-                Registry Wishlist Kado:{" "}
-                <strong className="font-mono text-[#855F22]">
-                  /registry/{slug || "registry-kami"}
-                </strong>
-              </span>
-              <a
-                href={`/registry/${slug || "registry-kami"}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[#855F22] font-semibold hover:underline shrink-0"
-              >
-                <span>Buka Registry</span>
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="min-w-0">
+                <label htmlFor="account-venue-name" className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  Nama Gedung / Tempat
+                </label>
+                <input
+                  id="account-venue-name"
+                  type="text"
+                  value={venueName}
+                  onChange={(e) => {
+                    hasUserEditedRef.current = true;
+                    setVenueName(e.target.value);
+                  }}
+                  placeholder="Grand Ballroom Bandung"
+                  className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="account-slug" className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  Slug Tautan Publik *
+                </label>
+                <div className="flex flex-col sm:flex-row items-stretch">
+                  <span className="text-xs text-[#57534E] bg-[#F3EFE8] px-3 py-2.5 border border-b-0 sm:border-b sm:border-r-0 border-[#D5CBB8] rounded-t-xl sm:rounded-t-none sm:rounded-l-xl font-mono shrink-0 flex items-center whitespace-nowrap">
+                    /invitation/
+                  </span>
+                  <input
+                    id="account-slug"
+                    type="text"
+                    required
+                    value={slug}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                    }}
+                    placeholder="nama-pasangan"
+                    className="w-full min-h-[44px] text-base sm:text-sm font-mono font-semibold bg-[#FAF8F5] border border-[#D5CBB8] rounded-b-xl sm:rounded-b-none sm:rounded-r-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none min-w-0"
+                  />
+                </div>
+              </div>
             </div>
-          </div>
 
-          <div className="pt-2 flex justify-end">
-            <button
-              type="submit"
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors text-center"
-            >
-              Simpan Profil Pernikahan
-            </button>
-          </div>
-        </form>
-      </section>
+            <div className="p-4 bg-[#FAF8F5] rounded-xl space-y-2.5">
+              <p className="text-[11px] font-semibold text-[#57534E] uppercase tracking-wider">
+                Pratinjau Tautan Publik Anda
+              </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
+                <span className="text-[#57534E] min-w-0 break-all">
+                  Undangan:{" "}
+                  <strong className="font-mono text-[#8C3B2B]">
+                    /invitation/{slug || "undangan-kami"}
+                  </strong>
+                </span>
+                <a
+                  href={`/invitation/${slug || "undangan-kami"}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1 text-[#8C3B2B] font-semibold hover:underline shrink-0"
+                >
+                  <span>Buka Undangan</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs pt-2 border-t border-[#E6DFD3]">
+                <span className="text-[#57534E] min-w-0 break-all">
+                  Registry Kado:{" "}
+                  <strong className="font-mono text-[#855F22]">
+                    /registry/{slug || "registry-kami"}
+                  </strong>
+                </span>
+                <a
+                  href={`/registry/${slug || "registry-kami"}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1 text-[#855F22] font-semibold hover:underline shrink-0"
+                >
+                  <span>Buka Registry</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
 
-      {/* 3. Manajemen Data */}
-      <section
-        id="tour-account-data"
-        className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm space-y-4"
-      >
-        <div className="flex items-center gap-2 pb-3 border-b border-[#E6DFD3] text-[#1C1917]">
-          <Database className="w-5 h-5 text-[#855F22] shrink-0" aria-hidden="true" />
-          <h2 className="text-base sm:text-lg font-bold font-serif">
-            Sinkronisasi Database &amp; Manajemen Data
-          </h2>
-        </div>
+            <div className="pt-1 flex justify-end">
+              <button
+                type="submit"
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs sm:text-sm transition-colors"
+              >
+                Simpan Profil Pernikahan
+              </button>
+            </div>
+          </form>
+        </section>
 
-        <p className="text-xs text-[#57534E] leading-relaxed">
-          Seluruh data rencana pernikahan Anda tersimpan otomatis di PostgreSQL cloud. Anda dapat mengakses data yang sama dari perangkat mana pun secara konsisten.
-        </p>
-
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={handleClearAll}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] font-semibold text-xs border border-[#FECACA] transition-colors w-full sm:w-auto text-center"
+        {/* RIGHT COLUMN (5/12): Duo Collaboration & Data Management */}
+        <div className="xl:col-span-5 space-y-6 min-w-0">
+          <section
+            id="tour-account-pair"
+            className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm space-y-5 min-w-0"
           >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-            <span>Kosongkan Semua Data Rencana</span>
-          </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6DFD3]">
+              <div className="flex items-center gap-2 min-w-0 text-[#1C1917]">
+                <ShieldCheck className="w-4 h-4 text-[#166534] shrink-0" aria-hidden="true" />
+                <h2 className="text-base sm:text-lg font-bold font-serif">
+                  Kolaborasi Pasangan
+                </h2>
+              </div>
+              <span
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                  wedding.isPartnerConnected && effectivePartner
+                    ? "bg-[#ECFDF5] text-[#166534]"
+                    : "bg-[#FBF5E8] text-[#855F22]"
+                }`}
+              >
+                {wedding.isPartnerConnected && effectivePartner
+                  ? "Saling Terhubung"
+                  : "Menunggu Pasangan"}
+              </span>
+            </div>
+
+            {wedding.isPartnerConnected && effectivePartner ? (
+              <div className="p-4 rounded-xl bg-[#ECFDF5]/60 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2.5">
+                  <div className="p-3 bg-white/90 rounded-xl flex items-center gap-3 min-w-0">
+                    <CuteAvatarBadge
+                      cardId={currentUser?.avatarCardId || "soga-kawung"}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-[#1E3A5F]">
+                          {currentUser?.role === "BRIDE" ? "Calon Istri" : "Calon Suami"}
+                        </span>
+                        <span className="text-[11px] text-[#57534E]">· Anda</span>
+                      </div>
+                      <p className="text-sm font-bold text-[#1C1917] truncate">
+                        {currentUser?.name || "Saya"}
+                      </p>
+                      <p className="text-[11px] text-[#57534E] truncate">{currentUser?.email}</p>
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-white/90 rounded-xl flex items-center gap-3 min-w-0">
+                    <CuteAvatarBadge
+                      cardId={effectivePartner.avatarCardId || "champagne-melati"}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-[#8C3B2B]">
+                          {effectivePartner.role === "GROOM" ? "Calon Suami" : "Calon Istri"}
+                        </span>
+                        <span className="text-[11px] text-[#57534E]">· Pasangan</span>
+                      </div>
+                      <p className="text-sm font-bold text-[#1C1917] truncate">
+                        {effectivePartner.name}
+                      </p>
+                      <p className="text-[11px] text-[#57534E] truncate">
+                        {effectivePartner.email || "Email tersinkron"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                  <p className="text-xs text-[#166534] leading-snug">
+                    Ruang kerja Anda dan pasangan menyatu otomatis di setiap perangkat.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleUnpair}
+                    disabled={unpairingLoading}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#FEF2F2] text-[#991B1B] font-semibold text-xs border border-[#FECACA] transition-colors shrink-0 whitespace-nowrap"
+                  >
+                    <UserX className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{unpairingLoading ? "Memproses..." : "Putuskan"}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-[#FBF5E8] text-xs text-[#6B4B1B] leading-relaxed">
+                Bagikan kode undangan di bawah kepada pasangan. Saat bergabung, data terbanyak otomatis diprioritaskan dan tersinkron di semua perangkat.
+              </div>
+            )}
+
+            {/* Invite Code Panel (tonal, no nested box border) */}
+            <div className="p-4 rounded-xl bg-[#FAF8F5] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
+                    Kode Undangan Anda
+                  </p>
+                  <p className="text-xl font-mono font-bold text-[#8C3B2B] tracking-wider whitespace-nowrap tabular-nums mt-0.5">
+                    {wedding.inviteCode || "—"}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={copyCode}
+                    className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] bg-white rounded-xl border border-[#D5CBB8] transition-colors"
+                    title="Salin Kode Pasangan"
+                    aria-label="Salin Kode Pasangan"
+                  >
+                    {copiedCode ? (
+                      <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRotateInviteCode}
+                    disabled={rotatingCode || !currentUser}
+                    className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#1C1917] bg-white rounded-xl border border-[#D5CBB8] transition-colors disabled:opacity-50"
+                    title="Buat Kode Baru"
+                    aria-label="Buat Kode Undangan Baru"
+                  >
+                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={copyLink}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors"
+                >
+                  {copiedLink ? (
+                    <Check className="w-3.5 h-3.5 text-[#166534] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5 text-[#8C3B2B] shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{copiedLink ? "Tersalin" : "Salin Link"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={shareWhatsApp}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Kirim WA</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Pair with code form */}
+            <form onSubmit={handlePairing} className="space-y-2.5">
+              <label
+                htmlFor="partner-code-input"
+                className="block text-xs font-semibold text-[#1C1917]"
+              >
+                Punya Kode Undangan dari Pasangan?
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="partner-code-input"
+                  type="text"
+                  placeholder="HAJAT-89X2KP"
+                  value={partnerCodeInput}
+                  onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
+                  className="flex-1 min-w-0 min-h-[44px] text-base sm:text-sm font-mono font-semibold bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none uppercase"
+                />
+                <button
+                  type="submit"
+                  disabled={pairingLoading}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1C1917] hover:bg-[#292524] disabled:opacity-60 text-white font-semibold text-xs transition-colors shrink-0 whitespace-nowrap"
+                >
+                  {pairingLoading ? "Memeriksa..." : "Sinkronkan"}
+                </button>
+              </div>
+              <p className="text-[11px] text-[#57534E] leading-relaxed">
+                Jika kedua akun berisi data, Anda dapat membandingkan dan memilih mode penggabungan sebelum dihubungkan. Data mantan pasangan selalu terisolasi.
+              </p>
+            </form>
+          </section>
+
+          <section
+            id="tour-account-data"
+            className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm space-y-3.5 min-w-0"
+          >
+            <div className="flex items-center gap-2 pb-3 border-b border-[#E6DFD3] text-[#1C1917]">
+              <Database className="w-4 h-4 text-[#855F22] shrink-0" aria-hidden="true" />
+              <h2 className="text-base font-bold font-serif">Manajemen Data</h2>
+            </div>
+
+            <p className="text-xs text-[#57534E] leading-relaxed">
+              Seluruh rencana tersimpan otomatis di PostgreSQL cloud dan konsisten di setiap perangkat. Gunakan tombol di bawah hanya jika ingin memulai ulang daftar rencana.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="w-full inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] font-semibold text-xs border border-[#FECACA] transition-colors"
+            >
+              <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Kosongkan Semua Data Rencana</span>
+            </button>
+          </section>
         </div>
-      </section>
+      </div>
 
       <PairPreviewModal
         isOpen={isPreviewOpen}

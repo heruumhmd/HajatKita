@@ -1,32 +1,34 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  ShieldCheck,
-  ShieldAlert,
-  Plus,
-  Trash2,
-  Check,
-  Edit2,
-} from "lucide-react";
+import React, { useId, useState } from "react";
+import { ShieldCheck, ShieldAlert, Plus, Trash2, Check, Edit2 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { formatRupiah } from "@/lib/utils";
 import { VendorMilestone } from "@/types";
 import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
+import { PageHeader } from "@/components/ui/page-header";
+import { Modal } from "@/components/ui/modal";
 
 export default function VendorsPage() {
-  const { vendors, addVendor, editVendor, toggleVendorStage, deleteVendor, requireAuth } = useWedding();
+  const { vendors, addVendor, editVendor, toggleVendorStage, deleteVendor, requireAuth } =
+    useWedding();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVendor, setEditingVendor] = useState<VendorMilestone | null>(null);
 
-  // Form State
   const [vendorName, setVendorName] = useState("");
   const [serviceType, setServiceType] = useState("Gedung / Venue");
   const [totalContract, setTotalContract] = useState("");
   const [contactPerson, setContactPerson] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const formId = useId();
+  const vendorNameId = useId();
+  const serviceId = useId();
+  const contractId = useId();
+  const cpId = useId();
+  const phoneId = useId();
 
   const handleOpenAddVendor = () => {
     if (!requireAuth()) return;
@@ -55,11 +57,10 @@ export default function VendorsPage() {
     if (!Array.isArray(vendor.stages) || !vendor.stages[stageIndex]) return;
     const stage = vendor.stages[stageIndex];
     toggleVendorStage(vendor.id, stageIndex);
-    const willBePaid = !stage.isPaid;
-    if (willBePaid) {
-      showToastSuccess(`Termin "${stage.name}" ditandai terbayar! 💰`);
+    if (!stage.isPaid) {
+      showToastSuccess(`Termin "${stage.name}" ditandai terbayar.`);
     } else {
-      showToastInfo(`Status termin "${stage.name}" dikembalikan ke belum bayar`);
+      showToastInfo(`Status termin "${stage.name}" dikembalikan.`);
     }
   };
 
@@ -73,7 +74,7 @@ export default function VendorsPage() {
     });
     if (!isConfirmed) return;
     deleteVendor(vendor.id);
-    showToastSuccess(`Kontrak vendor "${vendor.vendorName}" berhasil dihapus`);
+    showToastSuccess(`Kontrak vendor "${vendor.vendorName}" berhasil dihapus.`);
   };
 
   const handleSaveVendor = (e: React.FormEvent) => {
@@ -85,6 +86,29 @@ export default function VendorsPage() {
     setIsSubmitting(true);
     try {
       const contractNum = Math.max(0, parseFloat(totalContract) || 0);
+      const defaultStages = [
+        {
+          name: "DP Booking Tanggal (20%)",
+          percentage: 20,
+          amount: Math.round(contractNum * 0.2),
+          isPaid: false,
+          condition: "Menerima kwitansi & surat lock tanggal resmi",
+        },
+        {
+          name: "Termin 2 / Technical Meeting (40%)",
+          percentage: 40,
+          amount: Math.round(contractNum * 0.4),
+          isPaid: false,
+          condition: "Layout panggung / food testing / fitting disetujui",
+        },
+        {
+          name: "Pelunasan Pasca-Acara H+1 (40%)",
+          percentage: 40,
+          amount: Math.round(contractNum * 0.4),
+          isPaid: false,
+          condition: "Setelah pekerjaan selesai memuaskan di hari H",
+        },
+      ];
 
       if (editingVendor) {
         const updatedStages = editingVendor.stages.map((stage) => ({
@@ -99,57 +123,10 @@ export default function VendorsPage() {
           totalContract: contractNum,
           contactPerson,
           contactPhone,
-          stages: updatedStages.length > 0 ? updatedStages : [
-            {
-              name: "DP Booking Tanggal (20%)",
-              percentage: 20,
-              amount: Math.round(contractNum * 0.2),
-              isPaid: false,
-              condition: "Menerima kwitansi & surat lock tanggal resmi",
-            },
-            {
-              name: "Termin 2 / Technical Meeting (40%)",
-              percentage: 40,
-              amount: Math.round(contractNum * 0.4),
-              isPaid: false,
-              condition: "Layout panggung / food testing / fitting disetujui",
-            },
-            {
-              name: "Pelunasan Pasca-Acara H+1 (40%)",
-              percentage: 40,
-              amount: Math.round(contractNum * 0.4),
-              isPaid: false,
-              condition: "Setelah pekerjaan selesai memuaskan di hari H",
-            },
-          ],
+          stages: updatedStages.length > 0 ? updatedStages : defaultStages,
         });
-        showToastSuccess(`Kontrak vendor "${vendorName}" berhasil diperbarui! 🤝`);
+        showToastSuccess(`Kontrak vendor "${vendorName}" berhasil diperbarui.`);
       } else {
-        // Default safe Indonesian wedding payment milestones
-        const defaultStages = [
-          {
-            name: "DP Booking Tanggal (20%)",
-            percentage: 20,
-            amount: Math.round(contractNum * 0.2),
-            isPaid: false,
-            condition: "Menerima kwitansi & surat lock tanggal resmi",
-          },
-          {
-            name: "Termin 2 / Technical Meeting (40%)",
-            percentage: 40,
-            amount: Math.round(contractNum * 0.4),
-            isPaid: false,
-            condition: "Layout panggung / food testing / fitting disetujui",
-          },
-          {
-            name: "Pelunasan Pasca-Acara H+1 (40%)",
-            percentage: 40,
-            amount: Math.round(contractNum * 0.4),
-            isPaid: false,
-            condition: "Setelah pekerjaan selesai memuaskan di hari H",
-          },
-        ];
-
         addVendor({
           vendorName,
           serviceType,
@@ -158,7 +135,7 @@ export default function VendorsPage() {
           contactPhone,
           stages: defaultStages,
         });
-        showToastSuccess(`Vendor "${vendorName}" berhasil didaftarkan! 📝`);
+        showToastSuccess(`Vendor "${vendorName}" berhasil didaftarkan.`);
       }
 
       setIsModalOpen(false);
@@ -174,320 +151,308 @@ export default function VendorsPage() {
 
   const totalContractAll = vendors.reduce((acc, curr) => acc + curr.totalContract, 0);
   const totalPaidAll = vendors.reduce((acc, curr) => {
-    const paidForVendor = curr.stages
-      .filter((s) => s.isPaid)
-      .reduce((sum, s) => sum + s.amount, 0);
-    return acc + paidForVendor;
+    return (
+      acc +
+      curr.stages.filter((s) => s.isPaid).reduce((sum, s) => sum + s.amount, 0)
+    );
   }, 0);
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-blue-50/60 via-white to-slate-50/80 rounded-2xl p-6 border border-blue-200/60 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
-            <ShieldCheck className="w-6 h-6 text-pastel-700" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-serif tracking-tight">
-              Proteksi Kontrak Vendor &amp; Termin Aman
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Mitigasi risiko penipuan WO dengan aturan termin bertahap berbasis bukti serah terima
-            </p>
-          </div>
-        </div>
-
-        <button
-          id="tour-vendors-add"
-          type="button"
-          onClick={handleOpenAddVendor}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm transition-colors w-full sm:w-auto self-stretch sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tambah Kontrak Vendor</span>
-        </button>
-      </div>
-
-      {/* Anti-Scam Golden Rules Banner */}
-      <div id="tour-vendors-golden" className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl flex items-start gap-3">
-        <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-        <div className="text-xs text-slate-700 leading-relaxed">
-          <strong className="text-amber-900">Prinsip Aman Pembayaran Hajat Kita:</strong> Jangan pernah melunasi 100% biaya vendor (terutama katering, dekorasi, &amp; dokumentasi) jauh sebelum hari H. Sisakan minimal <strong>20% - 30%</strong> yang baru dilunasi pada H+1 setelah pekerjaan selesai secara memuaskan di lapangan.
-        </div>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
-          <span className="text-xs text-slate-500 font-semibold block">Total Komitmen Kontrak Vendor</span>
-          <span className="text-2xl font-black font-mono text-slate-900 mt-1 block">
-            {formatRupiah(totalContractAll)}
-          </span>
-          <span className="text-[11px] text-slate-400">{vendors.length} Rekanan Terdaftar</span>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-subtle-sm">
-          <span className="text-xs text-slate-500 font-semibold block">Realisasi Termin Terbayar</span>
-          <span className="text-2xl font-black font-mono text-emerald-700 mt-1 block">
-            {formatRupiah(totalPaidAll)}
-          </span>
-          <span className="text-[11px] text-slate-400">
-            Sisa kewajiban termin: {formatRupiah(Math.max(0, totalContractAll - totalPaidAll))}
-          </span>
-        </div>
-      </div>
-
-      {/* Vendor List Cards */}
-      <div id="tour-vendors-list">
-      {vendors.length === 0 ? (
-        <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-subtle-sm space-y-3">
-          <ShieldCheck className="w-10 h-10 text-slate-300 mx-auto" />
-          <h3 className="font-bold text-slate-800 text-sm">Belum Ada Rekanan Vendor</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Catat vendor gedung, katering, WO, atau dokumentasi Anda dan kelola termin pembayarannya agar aman.
-          </p>
+    <div className="space-y-6 min-w-0">
+      <PageHeader
+        accent="indigo"
+        icon={<ShieldCheck className="w-4 h-4" />}
+        eyebrow="Manajemen Risiko"
+        title="Proteksi Kontrak & Termin Vendor"
+        description="Atur pembayaran bertahap berbasis bukti serah terima agar aman hingga hari H selesai."
+        actions={
           <button
+            id="tour-vendors-add"
             type="button"
             onClick={handleOpenAddVendor}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pastel-600 hover:bg-pastel-700 text-white font-bold text-xs shadow-editorial-sm"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tambah Vendor Pertama</span>
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Tambah Vendor</span>
           </button>
+        }
+      />
+
+      <div
+        id="tour-vendors-golden"
+        className="p-4 sm:p-5 bg-[#FBF5E8] border border-[#E8CF9A] rounded-2xl flex items-start gap-3"
+      >
+        <ShieldAlert className="w-5 h-5 text-[#855F22] shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="text-xs sm:text-sm text-[#6B4B1B] leading-relaxed">
+          <strong className="text-[#1C1917]">Prinsip Pembayaran Aman:</strong> Hindari melunasi 100% vendor jauh sebelum acara. Sisakan minimal <strong>20%–30%</strong> untuk dilunasi pada H+1 setelah pekerjaan selesai.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm min-w-0">
+          <span className="text-[11px] uppercase tracking-wider text-[#57534E] font-semibold block">
+            Total Nilai Kontrak
+          </span>
+          <span className="text-2xl font-bold font-mono tabular-nums text-[#1C1917] mt-1 block break-words">
+            {formatRupiah(totalContractAll)}
+          </span>
+          <span className="text-xs text-[#57534E] tabular-nums">{vendors.length} rekanan terdaftar</span>
         </div>
-      ) : (
-        <div className="space-y-4">
-          {vendors.map((vm) => {
-            return (
-              <div
+
+        <div className="bg-white p-5 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm min-w-0">
+          <span className="text-[11px] uppercase tracking-wider text-[#57534E] font-semibold block">
+            Termin Terbayar
+          </span>
+          <span className="text-2xl font-bold font-mono tabular-nums text-[#166534] mt-1 block break-words">
+            {formatRupiah(totalPaidAll)}
+          </span>
+          <span className="text-xs text-[#57534E] tabular-nums">
+            Sisa: {formatRupiah(Math.max(0, totalContractAll - totalPaidAll))}
+          </span>
+        </div>
+      </div>
+
+      <div id="tour-vendors-list">
+        {vendors.length === 0 ? (
+          <div className="bg-white rounded-2xl p-10 text-center border border-dashed border-[#D5CBB8] space-y-3">
+            <ShieldCheck className="w-9 h-9 text-[#78716C] mx-auto" aria-hidden="true" />
+            <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Rekanan Vendor</h2>
+            <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+              Catat vendor gedung, katering, WO, atau dokumentasi Anda dan pantau terminnya.
+            </p>
+            <button
+              type="button"
+              onClick={handleOpenAddVendor}
+              className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Tambah Vendor Pertama</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {vendors.map((vm) => (
+              <article
                 key={vm.id}
-                className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm space-y-4"
+                className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm space-y-4 min-w-0"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-pastel-800 bg-pastel-50 px-2 py-0.5 rounded-md border border-pastel-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E6DFD3]">
+                  <div className="min-w-0">
+                    <span className="inline-block text-[11px] font-semibold uppercase tracking-wider text-[#1E3A5F] bg-[#EDF2F7] px-2.5 py-0.5 rounded-md">
                       {vm.serviceType}
                     </span>
-                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1 font-serif">
+                    <h2 className="text-base sm:text-lg font-bold text-[#1C1917] mt-1 font-serif break-words">
                       {vm.vendorName}
-                    </h3>
-                    {vm.contactPerson && (
-                      <p className="text-xs text-slate-500">
-                        Kontak: {vm.contactPerson} {vm.contactPhone ? `(${vm.contactPhone})` : ""}
+                    </h2>
+                    {vm.contactPerson ? (
+                      <p className="text-xs text-[#57534E]">
+                        Kontak: {vm.contactPerson}{" "}
+                        {vm.contactPhone ? `(${vm.contactPhone})` : ""}
                       </p>
-                    )}
+                    ) : null}
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                     <div className="text-left sm:text-right">
-                      <span className="text-xs text-slate-400 font-medium">Nilai Kontrak:</span>
-                      <p className="text-base font-black font-mono text-slate-900">
+                      <span className="text-[11px] text-[#57534E] font-medium block">
+                        Nilai Kontrak
+                      </span>
+                      <p className="text-base font-bold font-mono tabular-nums text-[#1C1917]">
                         {formatRupiah(vm.totalContract)}
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditVendor(vm)}
-                      className="p-1.5 text-slate-400 hover:text-pastel-600 rounded-lg transition-colors shrink-0"
-                      title="Edit Kontrak"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteVendor(vm)}
-                      className="p-1.5 text-slate-300 hover:text-rose-500 rounded-lg transition-colors shrink-0"
-                      title="Hapus Kontrak"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditVendor(vm)}
+                        className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] hover:bg-[#F3EFE8] rounded-xl transition-colors"
+                        aria-label={`Edit kontrak ${vm.vendorName}`}
+                      >
+                        <Edit2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVendor(vm)}
+                        className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#991B1B] hover:bg-[#FEF2F2] rounded-xl transition-colors"
+                        aria-label={`Hapus kontrak ${vm.vendorName}`}
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                {/* Stages List */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                   {vm.stages.map((stage, sIdx) => (
                     <div
                       key={sIdx}
-                      className={`p-4 rounded-2xl border transition-colors flex flex-col justify-between ${
-                        stage.isPaid
-                          ? "bg-emerald-50/30 border-emerald-200"
-                          : "bg-slate-50/70 border-slate-200"
+                      className={`p-4 rounded-xl flex flex-col justify-between gap-3 ${
+                        stage.isPaid ? "bg-[#ECFDF5]/60" : "bg-[#FAF8F5]"
                       }`}
                     >
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-slate-700">{stage.name}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#1C1917]">{stage.name}</span>
                           <span
-                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                               stage.isPaid
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
+                                ? "bg-[#ECFDF5] text-[#166534]"
+                                : "bg-[#FBF5E8] text-[#855F22]"
                             }`}
                           >
-                            {stage.isPaid ? "Lunas" : "Belum Dibayar"}
+                            {stage.isPaid ? "Lunas" : "Belum"}
                           </span>
                         </div>
-                        <p className="text-base font-black font-mono text-slate-900">
+                        <p className="text-base font-bold font-mono tabular-nums text-[#1C1917]">
                           {formatRupiah(stage.amount)}
                         </p>
-                        <p className="text-[11px] text-slate-500 leading-snug pt-1">
+                        <p className="text-[11px] text-[#57534E] leading-snug">
                           Syarat: {stage.condition}
                         </p>
                       </div>
 
-                      <div className="pt-3 mt-2 border-t border-slate-200/60">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStage(vm, sIdx)}
-                          className={`w-full py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-colors shadow-editorial-sm flex items-center justify-center gap-1.5 ${
-                            stage.isPaid
-                              ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                              : "bg-pastel-600 hover:bg-pastel-700 text-white"
-                          }`}
-                        >
-                          {stage.isPaid ? (
-                            <span>Batalkan Lunas</span>
-                          ) : (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Tandai Terbayar</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStage(vm, sIdx)}
+                        className={`w-full min-h-[44px] py-2 px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                          stage.isPaid
+                            ? "bg-white text-[#57534E] border border-[#D5CBB8] hover:bg-[#F3EFE8]"
+                            : "bg-[#8C3B2B] hover:bg-[#732F22] text-white"
+                        }`}
+                      >
+                        {stage.isPaid ? (
+                          <span>Batalkan Lunas</span>
+                        ) : (
+                          <>
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Tandai Terbayar</span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   ))}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              </article>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Add / Edit Vendor Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-base font-serif">
-                {editingVendor ? "Edit Kontrak Rekanan Vendor" : "Tambah Kontrak Rekanan Vendor"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 text-sm font-bold"
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingVendor ? "Edit Kontrak Vendor" : "Tambah Kontrak Vendor"}
+        description="Sistem otomatis membagi termin aman: DP 20%, Termin 2 40%, dan Pelunasan 40% pasca-acara."
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold text-[#57534E] hover:bg-[#F3EFE8] transition-colors"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form={formId}
+              disabled={isSubmitting}
+              className="min-h-[44px] px-5 py-2 rounded-xl text-sm font-semibold bg-[#8C3B2B] hover:bg-[#732F22] disabled:opacity-50 text-white transition-colors"
+            >
+              {isSubmitting ? "Menyimpan..." : editingVendor ? "Simpan Perubahan" : "Simpan Vendor"}
+            </button>
+          </>
+        }
+      >
+        <form id={formId} onSubmit={handleSaveVendor} className="space-y-4">
+          <div>
+            <label
+              htmlFor={vendorNameId}
+              className="block text-xs font-semibold text-[#1C1917] mb-1.5"
+            >
+              Nama Vendor *
+            </label>
+            <input
+              id={vendorNameId}
+              type="text"
+              required
+              placeholder="Grand Ballroom Bandung / MUA"
+              value={vendorName}
+              onChange={(e) => setVendorName(e.target.value)}
+              className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={serviceId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                Jenis Layanan
+              </label>
+              <select
+                id={serviceId}
+                value={serviceType}
+                onChange={(e) => setServiceType(e.target.value)}
+                className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
               >
-                Tutup
-              </button>
+                <option value="Gedung / Venue">Gedung / Venue</option>
+                <option value="Katering Utama">Katering Utama &amp; Stall</option>
+                <option value="Busana & Rias MUA">Busana &amp; Rias MUA</option>
+                <option value="Dekorasi & Panggung">Dekorasi &amp; Pelaminan</option>
+                <option value="Foto & Video Dokumentasi">Foto &amp; Video</option>
+                <option value="Wedding Organizer (WO)">Wedding Organizer (WO)</option>
+                <option value="Hiburan Musik">Hiburan &amp; Sound</option>
+                <option value="Undangan & Souvenir">Undangan &amp; Souvenir</option>
+              </select>
             </div>
 
-            <form onSubmit={handleSaveVendor} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Nama Vendor / Penyedia Jasa *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: Grand Ballroom Bandung / Wardah MUA"
-                  value={vendorName}
-                  onChange={(e) => setVendorName(e.target.value)}
-                  className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Jenis Layanan
-                  </label>
-                  <select
-                    value={serviceType}
-                    onChange={(e) => setServiceType(e.target.value)}
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                  >
-                    <option value="Gedung / Venue">Gedung / Venue</option>
-                    <option value="Katering Utama">Katering Utama &amp; Stall</option>
-                    <option value="Busana & Rias MUA">Busana &amp; Rias MUA</option>
-                    <option value="Dekorasi & Panggung">Dekorasi &amp; Pelaminan</option>
-                    <option value="Foto & Video Dokumentasi">Foto &amp; Video</option>
-                    <option value="Wedding Organizer (WO)">Wedding Organizer (WO)</option>
-                    <option value="Hiburan Musik">Hiburan &amp; Sound</option>
-                    <option value="Undangan & Souvenir">Undangan &amp; Souvenir</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Total Nilai Kontrak (Rp) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="Contoh: 28000000"
-                    value={totalContract}
-                    onChange={(e) => setTotalContract(e.target.value)}
-                    className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nama Kontak PIC Vendor
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Contoh: Mas Budi"
-                    value={contactPerson}
-                    onChange={(e) => setContactPerson(e.target.value)}
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nomor Telepon / WA PIC
-                  </label>
-                  <input
-                    type="tel"
-                    placeholder="081234567890"
-                    value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-                  />
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-600">
-                Sistem akan otomatis membagi termin pembayaran aman: <strong>DP 20%</strong>, <strong>Termin 2 40%</strong>, dan <strong>Pelunasan 40%</strong> pasca-acara.
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-pastel-600 hover:bg-pastel-700 disabled:opacity-50 text-white shadow-editorial-sm"
-                >
-                  {isSubmitting ? "Menyimpan..." : (editingVendor ? "Simpan Perubahan" : "Simpan Vendor")}
-                </button>
-              </div>
-            </form>
+            <div>
+              <label htmlFor={contractId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                Nilai Kontrak (Rp) *
+              </label>
+              <input
+                id={contractId}
+                type="number"
+                required
+                placeholder="28000000"
+                value={totalContract}
+                onChange={(e) => setTotalContract(e.target.value)}
+                className="w-full min-h-[44px] text-base sm:text-sm font-mono font-bold tabular-nums bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={cpId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                Kontak PIC Vendor
+              </label>
+              <input
+                id={cpId}
+                type="text"
+                placeholder="Mas Budi"
+                value={contactPerson}
+                onChange={(e) => setContactPerson(e.target.value)}
+                className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor={phoneId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                Nomor HP / WA PIC
+              </label>
+              <input
+                id={phoneId}
+                type="tel"
+                placeholder="081234567890"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+              />
+            </div>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -81,12 +81,17 @@ export default function DashboardPage() {
         <PartnerBanner />
       </div>
 
-      <div id="tour-guard">
-        <FinancialGuardBanner />
-      </div>
-
-      <div id="tour-savings">
-        <SavingDonutCard />
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        <div id="tour-savings" className="xl:col-span-7 min-w-0 flex flex-col">
+          <div className="flex-1 flex flex-col [&>*]:flex-1">
+            <SavingDonutCard />
+          </div>
+        </div>
+        <div id="tour-guard" className="xl:col-span-5 min-w-0 flex flex-col">
+          <div className="flex-1 flex flex-col [&>*]:flex-1">
+            <FinancialGuardBanner />
+          </div>
+        </div>
       </div>
 
       <div id="tour-quickstats" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

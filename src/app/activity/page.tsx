@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useId, useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -30,11 +30,13 @@ import {
   Check,
   MapPin,
   FileCheck2,
+  X,
 } from "lucide-react";
 import { useWedding, autoDetectTypeAndModule } from "@/context/wedding-context";
 import { formatExactDateTime, formatRelativeTime, parseActivityDate } from "@/lib/utils";
 import { ActivityLog, ActivityActionType, ActivityModule } from "@/types";
 import { showToastSuccess, showToastInfo } from "@/lib/swal";
+import { PageHeader } from "@/components/ui/page-header";
 
 type ActionFilter = "ALL" | "CREATE" | "UPDATE" | "DELETE" | "AUTH" | "STATUS" | "PAYMENT" | "CLAIM";
 
@@ -43,11 +45,15 @@ export default function ActivityHistoryPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedActionType, setSelectedActionType] = useState<ActionFilter>("ALL");
-  const [selectedActor, setSelectedActor] = useState<"ALL" | "GROOM" | "BRIDE" | "COLLABORATOR">("ALL");
+  const [selectedActor, setSelectedActor] = useState<"ALL" | "GROOM" | "BRIDE" | "COLLABORATOR">(
+    "ALL"
+  );
   const [selectedModule, setSelectedModule] = useState<string>("ALL");
   const [copiedAudit, setCopiedAudit] = useState(false);
 
-  // Normalize log item with actionType and module if missing
+  const searchId = useId();
+  const moduleId = useId();
+
   const normalizedLogs = useMemo(() => {
     const raw = Array.isArray(activityLogs) ? activityLogs : [];
     return raw.map((log) => {
@@ -60,7 +66,6 @@ export default function ActivityHistoryPage() {
     });
   }, [activityLogs]);
 
-  // Real-time statistics counters
   const stats = useMemo(() => {
     let creates = 0;
     let updates = 0;
@@ -77,78 +82,71 @@ export default function ActivityHistoryPage() {
       else if (type === "STATUS" || type === "PAYMENT" || type === "CLAIM") statuses++;
     }
 
-    return {
-      total: normalizedLogs.length,
-      creates,
-      updates,
-      deletes,
-      auths,
-      statuses,
-    };
+    return { total: normalizedLogs.length, creates, updates, deletes, auths, statuses };
   }, [normalizedLogs]);
 
   const getActionBadge = (actionType?: ActivityActionType) => {
     switch (actionType) {
       case "CREATE":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-            <PlusCircle className="w-3 h-3 text-emerald-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#166534] bg-[#ECFDF5] px-2 py-0.5 rounded-md">
+            <PlusCircle className="w-3 h-3" aria-hidden="true" />
             Tambah
           </span>
         );
       case "UPDATE":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-            <Edit3 className="w-3 h-3 text-amber-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#855F22] bg-[#FBF5E8] px-2 py-0.5 rounded-md">
+            <Edit3 className="w-3 h-3" aria-hidden="true" />
             Ubah
           </span>
         );
       case "DELETE":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-800 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-            <Trash2 className="w-3 h-3 text-rose-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#991B1B] bg-[#FEF2F2] px-2 py-0.5 rounded-md">
+            <Trash2 className="w-3 h-3" aria-hidden="true" />
             Hapus
           </span>
         );
       case "LOGIN":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-800 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-            <LogIn className="w-3 h-3 text-indigo-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E3A5F] bg-[#EDF2F7] px-2 py-0.5 rounded-md">
+            <LogIn className="w-3 h-3" aria-hidden="true" />
             Login
           </span>
         );
       case "LOGOUT":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-300">
-            <LogOut className="w-3 h-3 text-slate-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded-md">
+            <LogOut className="w-3 h-3" aria-hidden="true" />
             Logout
           </span>
         );
       case "STATUS":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
-            <CheckCircle2 className="w-3 h-3 text-sky-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E3A5F] bg-[#EDF2F7] px-2 py-0.5 rounded-md">
+            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
             Status
           </span>
         );
       case "PAYMENT":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
-            <CreditCard className="w-3 h-3 text-teal-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#166534] bg-[#ECFDF5] px-2 py-0.5 rounded-md">
+            <CreditCard className="w-3 h-3" aria-hidden="true" />
             Transaksi
           </span>
         );
       case "CLAIM":
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-purple-800 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-            <Gift className="w-3 h-3 text-purple-600" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8C3B2B] bg-[#F8ECE9] px-2 py-0.5 rounded-md">
+            <Gift className="w-3 h-3" aria-hidden="true" />
             Klaim
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-700 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200">
-            <Sparkles className="w-3 h-3 text-slate-500" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded-md">
+            <Sparkles className="w-3 h-3" aria-hidden="true" />
             Aktivitas
           </span>
         );
@@ -157,91 +155,87 @@ export default function ActivityHistoryPage() {
 
   const getModuleIcon = (module?: ActivityModule, actionText?: string) => {
     if (module === "SAVINGS" || module === "BUDGET") {
-      return <Wallet className="w-4 h-4 text-emerald-600" />;
+      return <Wallet className="w-4 h-4 text-[#166534]" aria-hidden="true" />;
     }
     if (module === "SESERAHAN") {
-      return <Gift className="w-4 h-4 text-rose-500" />;
+      return <Gift className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />;
     }
     if (module === "CHECKLIST" || module === "RUNDOWN") {
-      return <CheckCircle2 className="w-4 h-4 text-sky-600" />;
+      return <CheckCircle2 className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />;
     }
     if (module === "GUESTS") {
-      return <Users className="w-4 h-4 text-indigo-600" />;
+      return <Users className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />;
     }
     if (module === "POST_WEDDING") {
-      return <Home className="w-4 h-4 text-amber-600" />;
+      return <Home className="w-4 h-4 text-[#855F22]" aria-hidden="true" />;
     }
     if (module === "VENDORS") {
-      return <ShieldCheck className="w-4 h-4 text-teal-600" />;
+      return <ShieldCheck className="w-4 h-4 text-[#166534]" aria-hidden="true" />;
     }
     if (module === "ADMINISTRATION") {
-      return <FileCheck2 className="w-4 h-4 text-blue-600" />;
+      return <FileCheck2 className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />;
     }
     if (module === "ALIGNMENT") {
-      return <HeartHandshake className="w-4 h-4 text-pink-600" />;
+      return <HeartHandshake className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />;
     }
     if (module === "AUTH" || module === "PROFILE" || module === "WORKSPACE") {
-      return <User className="w-4 h-4 text-purple-600" />;
+      return <User className="w-4 h-4 text-[#57534E]" aria-hidden="true" />;
     }
 
     const text = (actionText || "").toLowerCase();
     if (text.includes("tabungan") || text.includes("budget") || text.includes("anggaran")) {
-      return <Wallet className="w-4 h-4 text-emerald-600" />;
+      return <Wallet className="w-4 h-4 text-[#166534]" aria-hidden="true" />;
     }
     if (text.includes("seserahan")) {
-      return <Gift className="w-4 h-4 text-rose-500" />;
+      return <Gift className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />;
     }
     if (text.includes("tugas") || text.includes("checklist") || text.includes("rundown")) {
-      return <CheckCircle2 className="w-4 h-4 text-sky-600" />;
+      return <CheckCircle2 className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />;
     }
     if (text.includes("tamu") || text.includes("rsvp") || text.includes("amplop")) {
-      return <Users className="w-4 h-4 text-indigo-600" />;
+      return <Users className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />;
     }
     if (text.includes("kado") || text.includes("wishlist")) {
-      return <Home className="w-4 h-4 text-amber-600" />;
+      return <Home className="w-4 h-4 text-[#855F22]" aria-hidden="true" />;
     }
     if (text.includes("vendor")) {
-      return <ShieldCheck className="w-4 h-4 text-teal-600" />;
+      return <ShieldCheck className="w-4 h-4 text-[#166534]" aria-hidden="true" />;
     }
-
-    return <Sparkles className="w-4 h-4 text-pastel-500" />;
+    return <Sparkles className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />;
   };
 
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case "GROOM":
         return (
-          <span className="text-[10px] font-bold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">
-            Calon Suami
+          <span className="text-[11px] font-semibold text-[#1E3A5F] bg-[#EDF2F7] px-2 py-0.5 rounded-full">
+            Suami
           </span>
         );
       case "BRIDE":
         return (
-          <span className="text-[10px] font-bold text-rose-800 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
-            Calon Istri
+          <span className="text-[11px] font-semibold text-[#8C3B2B] bg-[#F8ECE9] px-2 py-0.5 rounded-full">
+            Istri
           </span>
         );
       case "COLLABORATOR":
         return (
-          <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-            Tamu / Rekan
+          <span className="text-[11px] font-semibold text-[#855F22] bg-[#FBF5E8] px-2 py-0.5 rounded-full">
+            Tamu
           </span>
         );
       default:
         return (
-          <span className="text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+          <span className="text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded-full">
             Pengguna
           </span>
         );
     }
   };
 
-  // Filter and search activities
   const filteredLogs = useMemo(() => {
     return normalizedLogs.filter((log) => {
       if (!log) return false;
-
-      // 1. Action Type filter
       if (selectedActionType !== "ALL") {
         if (selectedActionType === "AUTH") {
           if (log.actionType !== "LOGIN" && log.actionType !== "LOGOUT") return false;
@@ -249,71 +243,77 @@ export default function ActivityHistoryPage() {
           return false;
         }
       }
-
-      // 2. Actor filter
       if (selectedActor !== "ALL" && log.userRole !== selectedActor) {
         return false;
       }
-
-      // 3. Module filter
-      if (selectedModule !== "ALL") {
-        if (log.module !== selectedModule) {
-          const text = (log.action || "").toLowerCase();
-          if (selectedModule === "SESERAHAN" && !text.includes("seserahan")) return false;
-          if (selectedModule === "SAVINGS" && !text.includes("tabungan") && !text.includes("setoran")) return false;
-          if (selectedModule === "BUDGET" && !text.includes("anggaran") && !text.includes("budget")) return false;
-          if (selectedModule === "CHECKLIST" && !text.includes("tugas") && !text.includes("checklist")) return false;
-          if (selectedModule === "RUNDOWN" && !text.includes("rundown") && !text.includes("agenda")) return false;
-          if (selectedModule === "GUESTS" && !text.includes("tamu") && !text.includes("rsvp") && !text.includes("amplop")) return false;
-          if (selectedModule === "POST_WEDDING" && !text.includes("wishlist") && !text.includes("kado")) return false;
-          if (selectedModule === "VENDORS" && !text.includes("vendor") && !text.includes("kontrak")) return false;
-          if (selectedModule === "ADMINISTRATION" && !text.includes("kua") && !text.includes("berkas")) return false;
-          if (selectedModule === "ALIGNMENT" && !text.includes("pranikah") && !text.includes("topik")) return false;
-          if (selectedModule === "AUTH" && !text.includes("login") && !text.includes("logout") && !text.includes("masuk") && !text.includes("keluar")) return false;
-        }
+      if (selectedModule !== "ALL" && log.module !== selectedModule) {
+        const text = (log.action || "").toLowerCase();
+        if (selectedModule === "SESERAHAN" && !text.includes("seserahan")) return false;
+        if (selectedModule === "SAVINGS" && !text.includes("tabungan") && !text.includes("setoran"))
+          return false;
+        if (selectedModule === "BUDGET" && !text.includes("anggaran") && !text.includes("budget"))
+          return false;
+        if (selectedModule === "CHECKLIST" && !text.includes("tugas") && !text.includes("checklist"))
+          return false;
+        if (selectedModule === "RUNDOWN" && !text.includes("rundown") && !text.includes("agenda"))
+          return false;
+        if (
+          selectedModule === "GUESTS" &&
+          !text.includes("tamu") &&
+          !text.includes("rsvp") &&
+          !text.includes("amplop")
+        )
+          return false;
+        if (selectedModule === "POST_WEDDING" && !text.includes("wishlist") && !text.includes("kado"))
+          return false;
+        if (selectedModule === "VENDORS" && !text.includes("vendor") && !text.includes("kontrak"))
+          return false;
+        if (selectedModule === "ADMINISTRATION" && !text.includes("kua") && !text.includes("berkas"))
+          return false;
+        if (selectedModule === "ALIGNMENT" && !text.includes("pranikah") && !text.includes("topik"))
+          return false;
+        if (
+          selectedModule === "AUTH" &&
+          !text.includes("login") &&
+          !text.includes("logout") &&
+          !text.includes("masuk") &&
+          !text.includes("keluar")
+        )
+          return false;
       }
-
-      // 4. Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
-        const matchName = (log.userName || "").toLowerCase().includes(query);
-        const matchAction = (log.action || "").toLowerCase().includes(query);
-        const matchDetails = (log.details || "").toLowerCase().includes(query);
-        const matchModule = (log.module || "").toLowerCase().includes(query);
-        return matchName || matchAction || matchDetails || matchModule;
+        return (
+          (log.userName || "").toLowerCase().includes(query) ||
+          (log.action || "").toLowerCase().includes(query) ||
+          (log.details || "").toLowerCase().includes(query) ||
+          (log.module || "").toLowerCase().includes(query)
+        );
       }
-
       return true;
     });
   }, [normalizedLogs, selectedActionType, selectedActor, selectedModule, searchQuery]);
 
-  // Group filtered logs by date bucket
   const groupedLogs = useMemo(() => {
-    const groups: { [key: string]: ActivityLog[] } = {};
-
+    const groups: Record<string, ActivityLog[]> = {};
     for (const log of filteredLogs) {
       const d = parseActivityDate(log.timestamp || log.createdAt);
-      let groupKey = "Riwayat Lainnya";
-
+      let groupKey = "Riwayat Awal";
       if (d) {
         const now = new Date();
         const isToday =
           d.getDate() === now.getDate() &&
           d.getMonth() === now.getMonth() &&
           d.getFullYear() === now.getFullYear();
-
         const yesterday = new Date();
         yesterday.setDate(now.getDate() - 1);
         const isYesterday =
           d.getDate() === yesterday.getDate() &&
           d.getMonth() === yesterday.getMonth() &&
           d.getFullYear() === yesterday.getFullYear();
-
-        if (isToday) {
-          groupKey = "Hari Ini";
-        } else if (isYesterday) {
-          groupKey = "Kemarin";
-        } else {
+        if (isToday) groupKey = "Hari Ini";
+        else if (isYesterday) groupKey = "Kemarin";
+        else {
           groupKey = new Intl.DateTimeFormat("id-ID", {
             day: "numeric",
             month: "long",
@@ -321,41 +321,37 @@ export default function ActivityHistoryPage() {
             timeZone: "Asia/Jakarta",
           }).format(d);
         }
-      } else {
-        groupKey = "Riwayat Awal";
       }
-
-      if (!groups[groupKey]) {
-        groups[groupKey] = [];
-      }
+      if (!groups[groupKey]) groups[groupKey] = [];
       groups[groupKey].push(log);
     }
-
     return groups;
   }, [filteredLogs]);
 
-  // Export or copy audit log summary
   const handleCopyAuditSummary = () => {
     if (filteredLogs.length === 0) {
       showToastInfo("Tidak ada riwayat aktivitas untuk disalin.");
       return;
     }
-
     const lines = filteredLogs.map((log, idx) => {
       const time = formatExactDateTime(log.timestamp || log.createdAt) || log.timeAgo || "-";
       const type = log.actionType || "AKTIVITAS";
       const role = log.userRole === "GROOM" ? "Suami" : log.userRole === "BRIDE" ? "Istri" : "Tamu";
-      return `${idx + 1}. [${time}] [${type}] ${log.userName} (${role}): ${log.action}${log.details ? ` - Detail: ${log.details}` : ""}`;
+      return `${idx + 1}. [${time}] [${type}] ${log.userName} (${role}): ${log.action}${
+        log.details ? ` - Detail: ${log.details}` : ""
+      }`;
     });
-
-    const header = `AUDIT TRAIL PERSIAPAN PERNIKAHAN: ${wedding.groomName || "Suami"} & ${wedding.brideName || "Istri"}\nTotal Aktivitas: ${filteredLogs.length}\nDicetak pada: ${new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB\n----------------------------------------\n\n`;
-    const fullText = header + lines.join("\n");
-
+    const header = `AUDIT TRAIL PERSIAPAN PERNIKAHAN: ${wedding.groomName || "Suami"} & ${
+      wedding.brideName || "Istri"
+    }\nTotal Aktivitas: ${filteredLogs.length}\nDicetak pada: ${new Date().toLocaleString(
+      "id-ID",
+      { timeZone: "Asia/Jakarta" }
+    )} WIB\n----------------------------------------\n\n`;
     if (navigator?.clipboard) {
-      navigator.clipboard.writeText(fullText);
+      void navigator.clipboard.writeText(header + lines.join("\n"));
       setCopiedAudit(true);
-      showToastSuccess("Ringkasan jejak audit berhasil disalin ke papan klip! 📋");
-      setTimeout(() => setCopiedAudit(false), 2000);
+      showToastSuccess("Ringkasan jejak audit berhasil disalin.");
+      window.setTimeout(() => setCopiedAudit(false), 2000);
     }
   };
 
@@ -364,7 +360,6 @@ export default function ActivityHistoryPage() {
       showToastInfo("Tidak ada riwayat aktivitas untuk diunduh.");
       return;
     }
-
     const csvRows = [
       ["No", "Waktu (WIB)", "Tipe Aksi", "Modul", "Pelaku", "Peran", "Aktivitas", "Rincian"],
       ...filteredLogs.map((log, i) => [
@@ -378,237 +373,153 @@ export default function ActivityHistoryPage() {
         `"${(log.details || "").replace(/"/g, '""')}"`,
       ]),
     ];
-
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + csvRows.map((e) => e.join(",")).join("\n");
-    const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", encodeURI(csvContent));
     link.setAttribute("download", `Live_Audit_HajatKita_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToastSuccess("Berkas audit CSV berhasil diunduh! 📥");
+    showToastSuccess("Berkas audit CSV berhasil diunduh.");
   };
 
   const groomName = wedding.groomName || "Suami";
   const brideName = wedding.brideName || "Istri";
+  const hasFilters =
+    selectedActionType !== "ALL" ||
+    selectedActor !== "ALL" ||
+    selectedModule !== "ALL" ||
+    Boolean(searchQuery);
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-slate-50/90 via-white to-slate-100/80 rounded-2xl p-6 border border-slate-200/90 shadow-subtle-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-pastel-50 border border-pastel-200 flex items-center justify-center text-pastel-700 shadow-editorial-sm">
-            <Activity className="w-6 h-6 text-pastel-700" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-serif tracking-tight">
-                Linimasa &amp; Riwayat Aktivitas
-              </h1>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Audit
+    <div className="space-y-6 min-w-0">
+      <PageHeader
+        accent="indigo"
+        icon={<Activity className="w-4 h-4" />}
+        eyebrow="Live Audit"
+        title="Riwayat Aktivitas & Linimasa"
+        description="Transparansi penuh setiap perubahan data, pembayaran, dan sesi akun bersama pasangan."
+        actions={
+          <>
+            <Link
+              href="/timeline"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors whitespace-nowrap"
+            >
+              <MapPin className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />
+              <span>Peta Persiapan</span>
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors whitespace-nowrap"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />
+              <span>Dashboard</span>
+            </Link>
+          </>
+        }
+      />
+
+      {/* Metric Tiles */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {(
+          [
+            { key: "ALL", label: "Total Jejak", sub: "Semua aksi", value: stats.total },
+            { key: "CREATE", label: "Tambah", sub: "Item baru", value: stats.creates },
+            { key: "UPDATE", label: "Ubah", sub: "Pembaruan", value: stats.updates },
+            { key: "DELETE", label: "Hapus", sub: "Penghapusan", value: stats.deletes },
+            { key: "AUTH", label: "Sesi Akun", sub: "Login/Logout", value: stats.auths },
+            { key: "STATUS", label: "Status", sub: "Selesai/Bayar", value: stats.statuses },
+          ] as const
+        ).map((tile) => {
+          const active = selectedActionType === tile.key;
+          return (
+            <button
+              key={tile.key}
+              type="button"
+              onClick={() => setSelectedActionType(tile.key)}
+              className={`p-3.5 rounded-2xl border text-left transition-colors min-h-[84px] ${
+                active
+                  ? "bg-[#8C3B2B] text-white border-[#8C3B2B]"
+                  : "bg-white hover:bg-[#FAF8F5] border-[#E6DFD3] text-[#1C1917]"
+              }`}
+            >
+              <span
+                className={`text-[11px] font-semibold uppercase tracking-wider block ${
+                  active ? "text-white/85" : "text-[#57534E]"
+                }`}
+              >
+                {tile.label}
               </span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Transparansi lengkap jejak persiapan pernikahan bersama pasangan sejak awal
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 self-stretch sm:self-auto">
-          <Link
-            href="/timeline"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-editorial-sm transition-colors"
-          >
-            <MapPin className="w-3.5 h-3.5 text-pastel-600" />
-            <span>Peta Persiapan (Roadmap)</span>
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 shadow-editorial-sm transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-pastel-600" />
-            <span>Dashboard</span>
-          </Link>
-        </div>
+              <span className="text-xl font-bold font-mono tabular-nums block mt-1">
+                {tile.value}
+              </span>
+              <span
+                className={`text-[11px] block mt-0.5 ${
+                  active ? "text-white/80" : "text-[#57534E]"
+                }`}
+              >
+                {tile.sub}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Live Audit Metrics Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <button
-          type="button"
-          onClick={() => setSelectedActionType("ALL")}
-          className={`p-3.5 rounded-2xl border text-left transition-colors ${
-            selectedActionType === "ALL"
-              ? "bg-pastel-600 text-white border-pastel-700 shadow-sm"
-              : "bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800"
-          }`}
-        >
-          <span className="text-[10px] font-bold uppercase tracking-wider block opacity-80">
-            Total Jejak
-          </span>
-          <span className="text-xl font-black font-mono block mt-1">
-            {stats.total}
-          </span>
-          <span className="text-[10px] opacity-75 mt-0.5 block">Semua aktivitas</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedActionType("CREATE")}
-          className={`p-3.5 rounded-2xl border text-left transition-colors ${
-            selectedActionType === "CREATE"
-              ? "bg-emerald-600 text-white border-emerald-700 shadow-sm"
-              : "bg-white hover:bg-emerald-50/50 border-slate-200/90 text-slate-800"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider block text-emerald-700">
-              Tambah (Create)
-            </span>
-            <PlusCircle className={`w-3.5 h-3.5 ${selectedActionType === "CREATE" ? "text-white" : "text-emerald-500"}`} />
-          </div>
-          <span className="text-xl font-black font-mono block mt-1">
-            {stats.creates}
-          </span>
-          <span className="text-[10px] text-slate-500 mt-0.5 block">Item baru ditambahkan</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedActionType("UPDATE")}
-          className={`p-3.5 rounded-2xl border text-left transition-colors ${
-            selectedActionType === "UPDATE"
-              ? "bg-amber-600 text-white border-amber-700 shadow-sm"
-              : "bg-white hover:bg-amber-50/50 border-slate-200/90 text-slate-800"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider block text-amber-700">
-              Ubah (Update)
-            </span>
-            <Edit3 className={`w-3.5 h-3.5 ${selectedActionType === "UPDATE" ? "text-white" : "text-amber-500"}`} />
-          </div>
-          <span className="text-xl font-black font-mono block mt-1">
-            {stats.updates}
-          </span>
-          <span className="text-[10px] text-slate-500 mt-0.5 block">Perubahan rincian</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedActionType("DELETE")}
-          className={`p-3.5 rounded-2xl border text-left transition-colors ${
-            selectedActionType === "DELETE"
-              ? "bg-rose-600 text-white border-rose-700 shadow-sm"
-              : "bg-white hover:bg-rose-50/50 border-slate-200/90 text-slate-800"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider block text-rose-700">
-              Hapus (Delete)
-            </span>
-            <Trash2 className={`w-3.5 h-3.5 ${selectedActionType === "DELETE" ? "text-white" : "text-rose-500"}`} />
-          </div>
-          <span className="text-xl font-black font-mono block mt-1">
-            {stats.deletes}
-          </span>
-          <span className="text-[10px] text-slate-500 mt-0.5 block">Penghapusan item</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedActionType("AUTH")}
-          className={`p-3.5 rounded-2xl border text-left transition-colors ${
-            selectedActionType === "AUTH"
-              ? "bg-indigo-600 text-white border-indigo-700 shadow-sm"
-              : "bg-white hover:bg-indigo-50/50 border-slate-200/90 text-slate-800"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider block text-indigo-700">
-              Sesi Akun
-            </span>
-            <LogIn className={`w-3.5 h-3.5 ${selectedActionType === "AUTH" ? "text-white" : "text-indigo-500"}`} />
-          </div>
-          <span className="text-xl font-black font-mono block mt-1">
-            {stats.auths}
-          </span>
-          <span className="text-[10px] text-slate-500 mt-0.5 block">Login &amp; Logout</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedActionType("STATUS")}
-          className={`p-3.5 rounded-2xl border text-left transition-colors ${
-            selectedActionType === "STATUS"
-              ? "bg-sky-600 text-white border-sky-700 shadow-sm"
-              : "bg-white hover:bg-sky-50/50 border-slate-200/90 text-slate-800"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider block text-sky-700">
-              Status &amp; Transaksi
-            </span>
-            <CheckCircle2 className={`w-3.5 h-3.5 ${selectedActionType === "STATUS" ? "text-white" : "text-sky-500"}`} />
-          </div>
-          <span className="text-xl font-black font-mono block mt-1">
-            {stats.statuses}
-          </span>
-          <span className="text-[10px] text-slate-500 mt-0.5 block">Selesai &amp; bayar</span>
-        </button>
-      </div>
-
-      {/* Filter & Search Bar */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-subtle-sm space-y-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {/* Search Box */}
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      {/* Filter & Export Panel */}
+      <section className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm space-y-4">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-0">
+            <label htmlFor={searchId} className="sr-only">
+              Cari riwayat aktivitas
+            </label>
+            <Search
+              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#78716C]"
+              aria-hidden="true"
+            />
             <input
+              id={searchId}
               type="text"
-              placeholder="Cari jejak audit (contoh: login, hapus, seserahan, setoran, vendor, checklist)..."
+              placeholder="Cari aktivitas (contoh: login, hapus, seserahan, setoran)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:ring-2 focus:ring-pastel-300 font-medium"
+              className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl pl-10 pr-10 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
             />
-            {searchQuery && (
+            {searchQuery ? (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 font-bold"
+                aria-label="Hapus pencarian"
+                className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#F3EFE8]"
               >
-                ✕
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
-            )}
+            ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Export & Copy buttons */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleCopyAuditSummary}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors"
-              title="Salin ringkasan teks audit"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F3EFE8] rounded-xl border border-[#D5CBB8] transition-colors whitespace-nowrap"
             >
-              {copiedAudit ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-600" />}
-              <span>{copiedAudit ? "Disalin!" : "Salin Teks"}</span>
+              {copiedAudit ? (
+                <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+              ) : (
+                <Copy className="w-4 h-4 text-[#57534E]" aria-hidden="true" />
+              )}
+              <span>{copiedAudit ? "Disalin" : "Salin Teks"}</span>
             </button>
 
             <button
               type="button"
               onClick={handleDownloadCsv}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-pastel-700 bg-pastel-50 hover:bg-pastel-100 rounded-xl border border-pastel-200 transition-colors"
-              title="Unduh berkas CSV"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#8C3B2B] bg-[#F8ECE9] hover:bg-[#F1D7D1] rounded-xl transition-colors whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 text-pastel-600" />
+              <Download className="w-4 h-4" aria-hidden="true" />
               <span>Ekspor CSV</span>
             </button>
 
-            {/* Reset button */}
-            {(selectedActionType !== "ALL" || selectedActor !== "ALL" || selectedModule !== "ALL" || searchQuery) && (
+            {hasFilters ? (
               <button
                 type="button"
                 onClick={() => {
@@ -617,254 +528,161 @@ export default function ActivityHistoryPage() {
                   setSelectedModule("ALL");
                   setSearchQuery("");
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-rose-200"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#991B1B] bg-[#FEF2F2] hover:bg-[#FEE2E2] rounded-xl transition-colors whitespace-nowrap"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Reset</span>
               </button>
-            )}
+            ) : null}
           </div>
         </div>
 
-        {/* Filter Pills Bar */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
-          {/* Action Type Pills */}
-          <span className="text-slate-500 font-bold text-[11px] mr-1 flex items-center gap-1">
-            <Filter className="w-3 h-3 text-pastel-600" /> Aksi:
-          </span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E6DFD3]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#57534E] mr-1">
+              <Filter className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />
+              Pelaku:
+            </span>
+            {(
+              [
+                { id: "ALL", label: "Semua" },
+                { id: "GROOM", label: `${groomName.split(" ")[0]} (Suami)` },
+                { id: "BRIDE", label: `${brideName.split(" ")[0]} (Istri)` },
+                { id: "COLLABORATOR", label: "Tamu" },
+              ] as const
+            ).map((actor) => (
+              <button
+                key={actor.id}
+                type="button"
+                onClick={() => setSelectedActor(actor.id)}
+                className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  selectedActor === actor.id
+                    ? "bg-[#1C1917] text-white"
+                    : "bg-[#F3EFE8] text-[#57534E] hover:text-[#1C1917]"
+                }`}
+              >
+                {actor.label}
+              </button>
+            ))}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setSelectedActionType("ALL")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActionType === "ALL"
-                ? "bg-slate-800 text-white shadow-editorial-sm"
-                : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
-            }`}
-          >
-            Semua Aksi
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActionType("CREATE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActionType === "CREATE"
-                ? "bg-emerald-600 text-white shadow-editorial-sm"
-                : "bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 border border-emerald-200"
-            }`}
-          >
-            + Tambah
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActionType("UPDATE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActionType === "UPDATE"
-                ? "bg-amber-600 text-white shadow-editorial-sm"
-                : "bg-amber-50/70 hover:bg-amber-100/70 text-amber-800 border border-amber-200"
-            }`}
-          >
-            ✏️ Ubah
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActionType("DELETE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActionType === "DELETE"
-                ? "bg-rose-600 text-white shadow-editorial-sm"
-                : "bg-rose-50/70 hover:bg-rose-100/70 text-rose-800 border border-rose-200"
-            }`}
-          >
-            🗑️ Hapus
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActionType("AUTH")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActionType === "AUTH"
-                ? "bg-indigo-600 text-white shadow-editorial-sm"
-                : "bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-800 border border-indigo-200"
-            }`}
-          >
-            🔑 Login/Logout
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActionType("STATUS")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActionType === "STATUS"
-                ? "bg-sky-600 text-white shadow-editorial-sm"
-                : "bg-sky-50/70 hover:bg-sky-100/70 text-sky-800 border border-sky-200"
-            }`}
-          >
-            ✓ Status
-          </button>
-
-          <span className="text-slate-300 mx-1 hidden sm:inline">|</span>
-
-          {/* Actor Selector */}
-          <span className="text-slate-500 font-bold text-[11px] mr-1">Pelaku:</span>
-          <button
-            type="button"
-            onClick={() => setSelectedActor("ALL")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActor === "ALL"
-                ? "bg-pastel-600 text-white shadow-editorial-sm"
-                : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
-            }`}
-          >
-            Semua
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActor("GROOM")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActor === "GROOM"
-                ? "bg-sky-600 text-white shadow-editorial-sm"
-                : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
-            }`}
-          >
-            {groomName.split(" ")[0]} (Suami)
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActor("BRIDE")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActor === "BRIDE"
-                ? "bg-rose-600 text-white shadow-editorial-sm"
-                : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
-            }`}
-          >
-            {brideName.split(" ")[0]} (Istri)
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedActor("COLLABORATOR")}
-            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${
-              selectedActor === "COLLABORATOR"
-                ? "bg-amber-600 text-white shadow-editorial-sm"
-                : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
-            }`}
-          >
-            Tamu
-          </button>
-
-          <span className="text-slate-300 mx-1 hidden sm:inline">|</span>
-
-          {/* Module Selector */}
-          <span className="text-slate-500 font-bold text-[11px] mr-1">Modul:</span>
-          <select
-            value={selectedModule}
-            onChange={(e) => setSelectedModule(e.target.value)}
-            className="text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-pastel-300"
-          >
-            <option value="ALL">Semua Modul</option>
-            <option value="SAVINGS">Tabungan Bersama</option>
-            <option value="BUDGET">Pos Anggaran</option>
-            <option value="CHECKLIST">Peta Persiapan (Checklist)</option>
-            <option value="RUNDOWN">Rundown Acara</option>
-            <option value="SESERAHAN">Barang Seserahan</option>
-            <option value="GUESTS">Tamu &amp; Amplop</option>
-            <option value="POST_WEDDING">Wishlist Pasca-Nikah</option>
-            <option value="VENDORS">Proteksi Vendor</option>
-            <option value="ADMINISTRATION">Administrasi KUA</option>
-            <option value="ALIGNMENT">Pojok Bicara Pranikah</option>
-            <option value="AUTH">Sesi Login / Logout</option>
-            <option value="PROFILE">Profil Mempelai</option>
-            <option value="WORKSPACE">Duo Workspace</option>
-          </select>
+          <div className="w-full sm:w-56 shrink-0">
+            <label htmlFor={moduleId} className="sr-only">
+              Filter berdasarkan modul
+            </label>
+            <select
+              id={moduleId}
+              value={selectedModule}
+              onChange={(e) => setSelectedModule(e.target.value)}
+              className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 font-medium text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+            >
+              <option value="ALL">Semua Modul</option>
+              <option value="SAVINGS">Tabungan Bersama</option>
+              <option value="BUDGET">Pos Anggaran</option>
+              <option value="CHECKLIST">Peta Persiapan</option>
+              <option value="RUNDOWN">Rundown Acara</option>
+              <option value="SESERAHAN">Seserahan</option>
+              <option value="GUESTS">Tamu &amp; Amplop</option>
+              <option value="POST_WEDDING">Pasca-Nikah</option>
+              <option value="VENDORS">Proteksi Vendor</option>
+              <option value="ADMINISTRATION">Administrasi KUA</option>
+              <option value="ALIGNMENT">Pojok Bicara</option>
+              <option value="AUTH">Sesi Akun</option>
+              <option value="PROFILE">Profil Mempelai</option>
+              <option value="WORKSPACE">Duo Workspace</option>
+            </select>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Activity Timeline List */}
+      {/* Grouped Activity Feed */}
       <div className="space-y-6">
         {filteredLogs.length === 0 ? (
-          <div className="bg-white rounded-2xl p-12 border border-dashed border-slate-200 text-center space-y-3 shadow-subtle-sm">
-            <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-400 mx-auto">
-              <Activity className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-800 font-serif">Tidak Ada Riwayat Aktivitas yang Cocok</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              {searchQuery || selectedActionType !== "ALL" || selectedActor !== "ALL" || selectedModule !== "ALL"
-                ? "Tidak ada jejak audit yang sesuai dengan filter atau kata kunci pencarian Anda."
-                : "Belum ada riwayat aktivitas yang tercatat. Setiap tindakan Create, Update, Delete, Login, dan Logout akan otomatis terekam secara live di sini."}
+          <div className="bg-white rounded-2xl p-12 border border-dashed border-[#D5CBB8] text-center space-y-3">
+            <Activity className="w-8 h-8 text-[#78716C] mx-auto" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-[#1C1917] font-serif">
+              Tidak Ada Riwayat yang Cocok
+            </h2>
+            <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+              {hasFilters
+                ? "Tidak ada jejak audit yang sesuai dengan filter Anda."
+                : "Setiap tindakan tambah, ubah, hapus, dan sesi login akan tercatat otomatis di sini."}
             </p>
           </div>
         ) : (
           Object.entries(groupedLogs).map(([groupTitle, logs]) => (
-            <div key={groupTitle} className="space-y-3">
-              {/* Group Date Header */}
-              <div className="flex items-center gap-2 px-2">
-                <Calendar className="w-4 h-4 text-pastel-600" />
-                <h2 className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider font-serif">
+            <section key={groupTitle} className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-[#8C3B2B] shrink-0" aria-hidden="true" />
+                <h2 className="text-xs sm:text-sm font-bold text-[#1C1917] uppercase tracking-wider font-serif">
                   {groupTitle}
                 </h2>
-                <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded-full tabular-nums">
                   {logs.length}
                 </span>
-                <div className="flex-1 h-px bg-slate-200 ml-2" />
+                <div className="flex-1 h-px bg-[#E6DFD3]" aria-hidden="true" />
               </div>
 
-              {/* Items in this date bucket */}
               <div className="space-y-2.5">
                 {logs.map((log) => {
-                  const relative = formatRelativeTime(log.timestamp || log.createdAt, log.timeAgo || "Baru saja");
+                  const relative = formatRelativeTime(
+                    log.timestamp || log.createdAt,
+                    log.timeAgo || "Baru saja"
+                  );
                   const exact = formatExactDateTime(log.timestamp || log.createdAt);
 
                   return (
-                    <div
+                    <article
                       key={log.id}
-                      className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-subtle-sm hover:border-pastel-300 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                      className="bg-white rounded-2xl p-4 border border-[#E6DFD3] shadow-editorial-sm flex flex-col sm:flex-row sm:items-start justify-between gap-3 min-w-0"
                     >
                       <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <div className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 shadow-editorial-sm mt-0.5">
+                        <div className="w-9 h-9 rounded-xl bg-[#FAF8F5] flex items-center justify-center shrink-0 mt-0.5">
                           {getModuleIcon(log.module, log.action)}
                         </div>
 
                         <div className="space-y-1.5 min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-xs sm:text-sm text-slate-900">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-xs sm:text-sm text-[#1C1917]">
                               {log.userName}
                             </span>
                             {getRoleBadge(log.userRole)}
                             {getActionBadge(log.actionType)}
-                            {log.module && (
-                              <span className="text-[9px] font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded-md border border-slate-200 uppercase">
+                            {log.module ? (
+                              <span className="text-[11px] font-mono text-[#57534E] bg-[#FAF8F5] px-2 py-0.5 rounded-md uppercase">
                                 {log.module}
                               </span>
-                            )}
+                            ) : null}
                           </div>
 
-                          <p className="text-xs sm:text-[13px] font-medium text-slate-800 leading-snug">
+                          <p className="text-xs sm:text-sm font-medium text-[#1C1917] leading-snug break-words">
                             {log.action}
                           </p>
 
-                          {log.details && (
-                            <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/80 text-[11px] text-slate-600 leading-relaxed font-sans">
+                          {log.details ? (
+                            <p className="p-2.5 bg-[#FAF8F5] rounded-xl text-xs text-[#57534E] leading-relaxed break-words">
                               {log.details}
-                            </div>
-                          )}
+                            </p>
+                          ) : null}
                         </div>
                       </div>
 
-                      {/* Timestamp Badges */}
-                      <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100 shrink-0 gap-1 text-[11px]">
-                        <span className="inline-flex items-center gap-1 font-semibold text-pastel-700 bg-pastel-50 px-2 py-0.5 rounded-lg border border-pastel-200">
-                          <Clock className="w-3 h-3 text-pastel-600" />
+                      <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start border-t sm:border-t-0 pt-2 sm:pt-0 border-[#E6DFD3] shrink-0 gap-1">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8C3B2B] bg-[#F8ECE9] px-2.5 py-0.5 rounded-lg whitespace-nowrap">
+                          <Clock className="w-3 h-3" aria-hidden="true" />
                           {relative}
                         </span>
-
-                        {exact && (
-                          <span className="font-mono text-[10px] text-slate-400">
+                        {exact ? (
+                          <span className="font-mono text-[11px] text-[#57534E] tabular-nums whitespace-nowrap">
                             {exact}
                           </span>
-                        )}
+                        ) : null}
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
-            </div>
+            </section>
           ))
         )}
       </div>

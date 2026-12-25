@@ -152,11 +152,18 @@ export default function BudgetPage() {
         }
       />
 
-      <div id="tour-budget-summary">
-        <SavingDonutCard />
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        <div id="tour-budget-summary" className="xl:col-span-7 min-w-0 flex flex-col">
+          <div className="flex-1 flex flex-col [&>*]:flex-1">
+            <SavingDonutCard />
+          </div>
+        </div>
+        <div className="xl:col-span-5 min-w-0 flex flex-col">
+          <div className="flex-1 flex flex-col [&>*]:flex-1">
+            <FinancialGuardBanner />
+          </div>
+        </div>
       </div>
-
-      <FinancialGuardBanner />
 
       <div className="bg-[#F3EFE8] p-4 sm:p-5 rounded-2xl border border-[#E6DFD3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
