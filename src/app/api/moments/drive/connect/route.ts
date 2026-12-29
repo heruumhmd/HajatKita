@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getGoogleOAuthCredentials, isHttpsRuntime } from "@/lib/env";
+import { getGoogleOAuthCredentials, isHttpsRuntime, resolvePublicOrigin } from "@/lib/env";
 import { DRIVE_OAUTH_STATE_COOKIE } from "@/lib/moments-constants";
 import { resolveActor } from "@/server/auth/resolve-actor";
 import { generateOpaqueToken, signOAuthState } from "@/server/moments/crypto";
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     exp: Date.now() + 10 * 60 * 1000,
   });
 
-  const authUrl = buildDriveOAuthUrl(req.nextUrl.origin, state);
+  const authUrl = buildDriveOAuthUrl(resolvePublicOrigin(req), state);
   const res = NextResponse.redirect(authUrl);
   res.cookies.set(DRIVE_OAUTH_STATE_COOKIE, nonce, {
     httpOnly: true,

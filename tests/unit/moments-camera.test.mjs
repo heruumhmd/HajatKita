@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { resolvePublicOrigin } from "../../src/lib/env.ts";
 import { encode } from "uqr";
 import {
   CAMERA_FILTERS,
@@ -122,6 +123,28 @@ test("getEnvironmentDriveConnectionId is deterministic per AUTH_SECRET and isola
   } finally {
     process.env.AUTH_SECRET = prev;
   }
+});
+
+test("resolvePublicOrigin honors Vercel forwarded headers and localhost", () => {
+  const vercelOrigin = resolvePublicOrigin({
+    headers: {
+      get: (k) => {
+        if (k === "x-forwarded-host") return "hajatkita.vercel.app";
+        if (k === "x-forwarded-proto") return "https";
+        return null;
+      },
+    },
+    nextUrl: { origin: "http://localhost:3000" },
+  });
+  assert.equal(vercelOrigin, "https://hajatkita.vercel.app");
+
+  const localOrigin = resolvePublicOrigin({
+    headers: {
+      get: (k) => (k === "host" ? "localhost:3000" : null),
+    },
+    nextUrl: { origin: "http://localhost:3000" },
+  });
+  assert.equal(localOrigin, "http://localhost:3000");
 });
 
 test("uqr generates a valid QR matrix for /camera URL", () => {

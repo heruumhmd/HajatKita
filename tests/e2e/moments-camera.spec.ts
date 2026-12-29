@@ -106,4 +106,72 @@ test.describe("E2E: QR Guest Camera & Host Moments", () => {
     );
     expect(overflow).toBeLessThanOrEqual(0);
   });
+
+  const CAMERA_VIEWPORTS = [
+    { width: 320, height: 568, label: "iPhone SE 1st" },
+    { width: 360, height: 640, label: "Android compact" },
+    { width: 375, height: 667, label: "iPhone SE 2/3" },
+    { width: 390, height: 844, label: "iPhone 14/15" },
+    { width: 412, height: 915, label: "Android large" },
+    { width: 667, height: 375, label: "Mobile landscape small" },
+    { width: 844, height: 390, label: "iPhone 14 landscape" },
+    { width: 768, height: 1024, label: "iPad portrait" },
+    { width: 1024, height: 768, label: "iPad landscape" },
+    { width: 1280, height: 800, label: "Laptop" },
+    { width: 1440, height: 900, label: "Desktop" },
+  ];
+
+  test("Guest /camera is 100% viewport-locked (zero vertical & horizontal scroll) across 11 devices", async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err));
+
+    await page.goto("/camera");
+    await page.waitForLoadState("domcontentloaded");
+
+    for (const vp of CAMERA_VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.waitForTimeout(80);
+
+      if (vp.label === "iPhone SE 1st" || vp.label === "iPhone 14 landscape") {
+        await page.getByRole("radio", { name: "Portra 400" }).click();
+      }
+
+      const metrics = await page.evaluate(() => {
+        const shutter = document.querySelector('button[aria-label="Ambil foto"]');
+        const roll = document.querySelector('button[aria-label^="Buka Rol Saya"]');
+        const h1 = document.querySelector("h1");
+        const box = (el: Element | null) => {
+          const r = el?.getBoundingClientRect();
+          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+        };
+        return {
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          scrollWidth: document.documentElement.scrollWidth,
+          scrollHeight: document.documentElement.scrollHeight,
+          shutter: box(shutter),
+          roll: box(roll),
+          h1: box(h1),
+        };
+      });
+
+      expect(
+        metrics.scrollWidth,
+        `Horizontal overflow at ${vp.label} (${vp.width}x${vp.height})`
+      ).toBeLessThanOrEqual(metrics.innerWidth);
+      expect(
+        metrics.scrollHeight,
+        `Vertical scroll detected at ${vp.label} (${vp.width}x${vp.height}): ${metrics.scrollHeight} > ${metrics.innerHeight}`
+      ).toBeLessThanOrEqual(metrics.innerHeight);
+
+      expect(metrics.shutter, `Missing shutter at ${vp.label}`).not.toBeNull();
+      expect(metrics.shutter!.bottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
+      expect(metrics.roll!.bottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
+      expect(metrics.h1!.top).toBeGreaterThanOrEqual(0);
+    }
+
+    expect(pageErrors).toHaveLength(0);
+  });
 });

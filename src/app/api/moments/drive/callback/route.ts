@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMomentsDriveFolderId } from "@/lib/env";
+import { getMomentsDriveFolderId, resolvePublicOrigin } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { DRIVE_OAUTH_STATE_COOKIE } from "@/lib/moments-constants";
 import { verifyOAuthState } from "@/server/moments/crypto";
@@ -11,7 +11,7 @@ import {
 } from "@/server/moments/google-drive-service";
 
 function redirectWithStatus(req: NextRequest, status: "connected" | "error", reason?: string) {
-  const url = new URL("/moments", req.nextUrl.origin);
+  const url = new URL("/moments", resolvePublicOrigin(req));
   url.searchParams.set("drive", status);
   if (reason) url.searchParams.set("reason", reason);
   const res = NextResponse.redirect(url);
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const tokens = await exchangeDriveOAuthCode(code, req.nextUrl.origin);
+    const tokens = await exchangeDriveOAuthCode(code, resolvePublicOrigin(req));
     if (!tokens.refreshToken) {
       return redirectWithStatus(req, "error", "missing_refresh_token");
     }

@@ -92,3 +92,26 @@ export function isHttpsRuntime(): boolean {
     process.env.NEXTAUTH_URL?.startsWith("https://")
   );
 }
+
+export function resolvePublicOrigin(req: {
+  headers: { get(name: string): string | null };
+  nextUrl: { origin: string };
+}): string {
+  const isLocalHost = (host: string) =>
+    host.startsWith("localhost") || host.startsWith("127.0.0.1");
+
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwardedHost) {
+    const proto = forwardedProto || (isLocalHost(forwardedHost) ? "http" : "https");
+    return `${proto}://${forwardedHost}`;
+  }
+
+  const host = req.headers.get("host")?.trim();
+  if (host) {
+    const proto = forwardedProto || (isLocalHost(host) ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+
+  return req.nextUrl.origin;
+}
