@@ -272,9 +272,10 @@ export default function PostWeddingPage() {
                 href={`/registry/${wedding.slug}`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 min-w-0 break-all"
+                title={`/registry/${wedding.slug}`}
+                className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 max-w-full min-w-0"
               >
-                <span>/registry/{wedding.slug}</span>
+                <span className="truncate">/registry/{wedding.slug}</span>
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </a>
               <span className="text-xs text-[#57534E] block mt-1">
@@ -298,14 +299,14 @@ export default function PostWeddingPage() {
         </div>
       </div>
 
-      <div className="bg-white p-4 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm flex flex-col lg:flex-row lg:flex-nowrap lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           {["ALL", "Kamar Tidur", "Dapur", "Ruang Keluarga", "Elektronik", "Lainnya"].map((room) => (
             <button
               key={room}
               type="button"
               onClick={() => setSelectedRoom(room)}
-              className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors shrink-0 ${
+              className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors shrink-0 ${
                 selectedRoom === room
                   ? "bg-[#8C3B2B] text-white"
                   : "bg-[#F3EFE8] text-[#57534E] hover:text-[#1C1917]"
@@ -327,8 +328,8 @@ export default function PostWeddingPage() {
             className="w-full sm:w-52 min-h-[44px] text-base sm:text-sm font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
           >
             <option value="ALL">Semua Prioritas</option>
-            <option value="MUST_HAVE">Wajib Ada (Must Have)</option>
-            <option value="NICE_TO_HAVE">Pelengkap (Nice to Have)</option>
+            <option value="MUST_HAVE">Wajib Ada (Primer)</option>
+            <option value="NICE_TO_HAVE">Pelengkap (Sekunder)</option>
             <option value="DREAM_ITEM">Barang Impian</option>
           </select>
         </div>

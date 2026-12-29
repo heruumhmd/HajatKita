@@ -762,10 +762,16 @@ export function useCloudSync({
     await fetchRemote({ force: true });
   }, [fetchRemote]);
 
+  const isPublicRoute =
+    pathname.startsWith("/invitation/") || pathname.startsWith("/registry/");
+  const isAccountRoute = pathname === "/account";
+
   useEffect(() => {
-    if (!isInitialized || !isLoggedIn || !userEmail) return;
-    const pollMs = pathname === "/account" ? ACCOUNT_POLL_INTERVAL_MS : DEFAULT_POLL_INTERVAL_MS;
-    void fetchRemote({ force: true });
+    if (!isInitialized || !isLoggedIn || !userEmail || isPublicRoute) return;
+    const pollMs = isAccountRoute ? ACCOUNT_POLL_INTERVAL_MS : DEFAULT_POLL_INTERVAL_MS;
+    if (isAccountRoute || hasLoadedRemoteForEmailRef.current !== userEmail) {
+      void fetchRemote({ force: true });
+    }
 
     const intervalId = window.setInterval(() => {
       if (!document.hidden) void fetchRemote();
@@ -826,7 +832,7 @@ export function useCloudSync({
       channelRef.current?.close();
       channelRef.current = null;
     };
-  }, [isInitialized, isLoggedIn, userEmail, pathname, fetchRemote, localRevisionRef, profileRevisionRef, snapshotRef, resetLocalState]);
+  }, [isInitialized, isLoggedIn, userEmail, isPublicRoute, isAccountRoute, fetchRemote, localRevisionRef, profileRevisionRef, snapshotRef, resetLocalState]);
 
   const partnerActions = usePartnerActions({
     isLoggedIn,

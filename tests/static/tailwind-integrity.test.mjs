@@ -91,6 +91,7 @@ test("Static Suite: Tailwind Production CSS Integrity", async (t) => {
       if (!entry.endsWith(".tsx")) continue;
       const content = fs.readFileSync(path.join(savingsDir, entry), "utf8");
       if (/fixed\s+inset-0/.test(content)) rawModals.push(`savings/${entry}`);
+      if (/bg-gradient-to-/.test(content)) gradients.push(`savings/${entry}`);
     }
 
     assert.deepEqual(missingPageHeader, [], `Pages missing <PageHeader>: ${missingPageHeader.join(", ")}`);

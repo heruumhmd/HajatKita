@@ -183,7 +183,7 @@ export default function BudgetPage() {
 
       <div className="bg-[#F3EFE8] p-4 sm:p-5 rounded-2xl border border-[#E6DFD3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-white border border-[#E6DFD3] flex items-center justify-center text-[#166534] shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-[#166534] shrink-0">
             <TrendingUp className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -197,7 +197,7 @@ export default function BudgetPage() {
         </div>
         <Link
           href="/savings"
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs transition-colors shrink-0 w-full sm:w-auto"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1917] hover:bg-[#292524] text-white font-semibold text-xs transition-colors shrink-0 w-full sm:w-auto"
         >
           <span>Buka Life Goals</span>
           <ArrowUpRight className="w-4 h-4" aria-hidden="true" />

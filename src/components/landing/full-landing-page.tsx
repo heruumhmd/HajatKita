@@ -2,16 +2,15 @@
 
 import React, { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
+import { ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { EditorialScenarioPreview } from "@/components/landing/editorial-scenario-preview";
 
-const WORKSPACE_MODULES = [
-  "Tabungan bersama, anggaran & kalkulator masa depan",
-  "Checklist KUA resmi, timeline & rundown hari H",
-  "Daftar tamu, kuota 4 pilar, RSVP & registry kado",
-  "Sinkronisasi pasangan berbasis versi lintas perangkat",
+const QUICK_STEPS = [
+  { num: "01", title: "Buat profil & tanggal", desc: "Isi nama mempelai, lokasi, dan target anggaran bersama." },
+  { num: "02", title: "Ajak pasangan masuk", desc: "Bagikan kode undangan agar data selalu sinkron dua arah." },
+  { num: "03", title: "Kelola tamu & hari H", desc: "Kirim undangan digital, pantau RSVP, dan cetak rundown." },
 ] as const;
 
 export function FullLandingPage() {
@@ -114,28 +113,34 @@ export function FullLandingPage() {
                   />
                   <button
                     type="submit"
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-[#1E3A5F] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#182F4D]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-[#1C1917] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#292524]"
                   >
                     Gabung
                   </button>
                 </div>
               </form>
 
-              <div className="rounded-2xl border border-[#E6DFD3] bg-[#F3EFE8]/70 p-5">
+              <div className="rounded-2xl bg-[#F3EFE8]/85 p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22]">
-                  Tersedia di Dalam Ruang Kerja
+                  Cara Mulai dalam 3 Langkah
                 </p>
-                <ul className="mt-3 space-y-2.5">
-                  {WORKSPACE_MODULES.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#1C1917]">
-                      <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]"
-                        aria-hidden="true"
-                      />
-                      <span className="leading-snug">{item}</span>
+                <ol className="mt-3.5 space-y-3">
+                  {QUICK_STEPS.map((step) => (
+                    <li key={step.num} className="flex items-start gap-3">
+                      <span className="font-mono text-xs font-bold text-[#8C3B2B] mt-0.5 shrink-0 tabular-nums">
+                        {step.num}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-semibold text-[#1C1917] leading-snug">
+                          {step.title}
+                        </p>
+                        <p className="text-xs text-[#57534E] leading-relaxed mt-0.5">
+                          {step.desc}
+                        </p>
+                      </div>
                     </li>
                   ))}
-                </ul>
+                </ol>
               </div>
             </div>
           </div>

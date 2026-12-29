@@ -1,14 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { Copy, Check, Share2, Heart, UserX, Link2 } from "lucide-react";
+import Link from "next/link";
+import { Copy, Check, Share2, Heart, UserX, Link2, ArrowRight } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
 import { showToastSuccess, showToastError, showToastInfo, showConfirmDialog, showSuccessAlert, showErrorAlert } from "@/lib/swal";
 import { getEffectivePartner } from "@/lib/partner-helper";
 
 export function PartnerBanner() {
-  const { wedding, currentUser, unpairPartner, requireAuth } = useWedding();
+  const { wedding, currentUser, unpairPartner, requireAuth, setIsAuthModalOpen } = useWedding();
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isUnpairing, setIsUnpairing] = useState(false);
@@ -61,7 +62,7 @@ export function PartnerBanner() {
     if (!requireAuth()) return;
     const isConfirmed = await showConfirmDialog({
       title: "Batalkan Hubungan Pasangan?",
-      text: "Seluruh data bersama Anda tidak akan hilang dan tetap tersimpan aman di database. Data akan dipulihkan otomatis jika Anda terhubung kembali dengan orang yang sama.",
+      text: "Seluruh data bersama Anda tidak akan hilang dan tetap tersimpan aman di akun Anda. Data akan dipulihkan otomatis jika Anda terhubung kembali dengan orang yang sama.",
       confirmButtonText: "Ya, Batalkan",
       cancelButtonText: "Kembali",
       isDestructive: true,
@@ -142,51 +143,71 @@ export function PartnerBanner() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pt-3 xl:pt-0 border-t xl:border-t-0 border-[#E6DFD3]">
-          <div className="flex items-center gap-1.5 bg-[#FAF8F5] border border-[#E6DFD3] pl-3 pr-1 rounded-xl shrink-0 min-h-[44px]">
-            <span className="text-xs font-medium text-[#57534E]">Kode:</span>
-            <span className="text-xs font-mono font-bold text-[#8C3B2B] tabular-nums">
-              {hasInviteCode ? inviteCode : "—"}
-            </span>
-            <button
-              type="button"
-              disabled={!hasInviteCode}
-              onClick={() => void copyCodeToClipboard()}
-              className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] disabled:opacity-40 rounded-lg transition-colors"
-              title="Salin Kode Undangan"
-              aria-label="Salin Kode Undangan"
-            >
-              {copiedCode ? (
-                <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
-              ) : (
-                <Copy className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            disabled={!hasInviteCode}
-            onClick={() => void copyLinkToClipboard()}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] disabled:opacity-40 text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors shrink-0"
-            title="Salin Tautan Gabung Pasangan"
-          >
-            {copiedLink ? (
-              <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+          {!hasInviteCode ? (
+            currentUser ? (
+              <Link
+                href="/account"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors shrink-0"
+              >
+                <span>Siapkan Ruang Pasangan</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
             ) : (
-              <Link2 className="w-4 h-4 text-[#57534E]" aria-hidden="true" />
-            )}
-            <span>{copiedLink ? "Tersalin" : "Salin Link"}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors shrink-0"
+              >
+                <span>Masuk untuk Buat Kode</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )
+          ) : (
+            <>
+              <div className="flex items-center gap-1.5 bg-[#F3EFE8] pl-3 pr-1 rounded-xl shrink-0 min-h-[44px]">
+                <span className="text-xs font-medium text-[#57534E]">Kode:</span>
+                <span className="text-xs font-mono font-bold text-[#8C3B2B] tabular-nums">
+                  {inviteCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyCodeToClipboard()}
+                  className="flex h-10 w-10 items-center justify-center text-[#57534E] hover:text-[#8C3B2B] rounded-lg transition-colors"
+                  title="Salin Kode Undangan"
+                  aria-label="Salin Kode Undangan"
+                >
+                  {copiedCode ? (
+                    <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
 
-          <button
-            type="button"
-            disabled={!hasInviteCode}
-            onClick={shareWhatsApp}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] disabled:opacity-40 text-white font-semibold text-xs transition-colors shrink-0"
-          >
-            <Share2 className="w-4 h-4" aria-hidden="true" />
-            <span>Kirim WA</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => void copyLinkToClipboard()}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors shrink-0"
+                title="Salin Tautan Gabung Pasangan"
+              >
+                {copiedLink ? (
+                  <Check className="w-4 h-4 text-[#166534]" aria-hidden="true" />
+                ) : (
+                  <Link2 className="w-4 h-4 text-[#57534E]" aria-hidden="true" />
+                )}
+                <span>{copiedLink ? "Tersalin" : "Salin Link"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={shareWhatsApp}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#166534] font-semibold text-xs border border-[#A7F3D0] transition-colors shrink-0"
+              >
+                <Share2 className="w-4 h-4" aria-hidden="true" />
+                <span>Kirim WA</span>
+              </button>
+            </>
+          )}
 
           {wedding.isPartnerConnected ? (
             <button
@@ -194,7 +215,7 @@ export function PartnerBanner() {
               onClick={handleUnpair}
               disabled={isUnpairing}
               className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[#991B1B] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-xs font-semibold transition-colors shrink-0"
-              title="Batalkan hubungan pasangan (data tetap aman tersimpan di database)"
+              title="Batalkan hubungan pasangan (data tetap aman tersimpan di akun Anda)"
             >
               <UserX className="w-4 h-4" aria-hidden="true" />
               <span>{isUnpairing ? "Memproses..." : "Putuskan"}</span>

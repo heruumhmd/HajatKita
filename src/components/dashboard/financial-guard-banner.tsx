@@ -31,17 +31,17 @@ export function FinancialGuardBanner() {
 
   const isHealthy = targetBudget === 0 ? true : totalBudgetSpent <= receptionCeiling;
 
-  const outerCircumference = 2 * Math.PI * 38;
-  const innerCircumference = 2 * Math.PI * 26;
+  const outerCircumference = 2 * Math.PI * 41;
+  const innerCircumference = 2 * Math.PI * 30;
 
   return (
     <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between gap-4">
       <div className="flex items-start gap-3.5 min-w-0">
         <div
-          className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
             isHealthy
-              ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#166534]"
-              : "bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]"
+              ? "bg-[#ECFDF5] text-[#166534]"
+              : "bg-[#FEF3C7] text-[#92400E]"
           }`}
         >
           {isHealthy ? (
@@ -95,29 +95,29 @@ export function FinancialGuardBanner() {
 
       <div className="flex flex-col sm:flex-row xl:flex-col items-start sm:items-center xl:items-stretch gap-4 pt-3 border-t border-[#E6DFD3]">
         <div className="flex items-center gap-4 w-full min-w-0">
-          <div className="relative w-16 h-16 shrink-0 flex items-center justify-center" aria-hidden="true">
-            <svg className="w-16 h-16 -rotate-90" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="38" fill="none" stroke="#F3EFE8" strokeWidth="8" />
+          <div className="relative w-20 h-20 shrink-0 flex items-center justify-center" aria-hidden="true">
+            <svg className="w-20 h-20 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="41" fill="none" stroke="#F3EFE8" strokeWidth="6.5" />
               <circle
                 cx="50"
                 cy="50"
-                r="38"
+                r="41"
                 fill="none"
-                stroke={totalBudgetSpent > receptionCeiling && targetBudget > 0 ? "#991B1B" : "#1E3A5F"}
-                strokeWidth="8"
+                stroke={totalBudgetSpent > receptionCeiling && targetBudget > 0 ? "#991B1B" : "#8C3B2B"}
+                strokeWidth="6.5"
                 strokeDasharray={outerCircumference}
                 strokeDashoffset={outerCircumference * (1 - outerArcRatio)}
                 strokeLinecap="round"
                 className="transition-[stroke-dashoffset] duration-500 ease-out"
               />
-              <circle cx="50" cy="50" r="26" fill="none" stroke="#F3EFE8" strokeWidth="8" />
+              <circle cx="50" cy="50" r="30" fill="none" stroke="#F3EFE8" strokeWidth="6.5" />
               <circle
                 cx="50"
                 cy="50"
-                r="26"
+                r="30"
                 fill="none"
                 stroke="#166534"
-                strokeWidth="8"
+                strokeWidth="6.5"
                 strokeDasharray={innerCircumference}
                 strokeDashoffset={innerCircumference * (1 - innerArcRatio)}
                 strokeLinecap="round"
@@ -125,7 +125,7 @@ export function FinancialGuardBanner() {
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <span className="text-[11px] font-bold text-[#1C1917] font-mono tabular-nums">
+              <span className="text-[11px] font-bold text-[#1C1917] font-mono tabular-nums tracking-tight">
                 70/30
               </span>
             </div>
@@ -134,7 +134,7 @@ export function FinancialGuardBanner() {
           <div className="flex-1 min-w-0 space-y-2 text-xs">
             <div className="space-y-0.5">
               <span className="flex items-center gap-1.5 text-[#57534E] font-medium">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#1E3A5F] shrink-0" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#8C3B2B] shrink-0" aria-hidden="true" />
                 Resepsi (Maks. 70%)
               </span>
               <span className="font-mono font-semibold text-[#1C1917] tabular-nums block break-words">

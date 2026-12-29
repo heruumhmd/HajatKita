@@ -405,10 +405,19 @@ export async function executePartnerPair(
   const resolvedOwnerRole: "GROOM" | "BRIDE" =
     ctx.targetOwnerRow?.role === "BRIDE" ? "BRIDE" : "GROOM";
   const effectiveUser2Role: "GROOM" | "BRIDE" = resolvedOwnerRole === "GROOM" ? "BRIDE" : "GROOM";
+  const incomingAvatar = input.userAvatarCardId?.trim() || "";
+  const isOppositeRoleDefault =
+    (effectiveUser2Role === "BRIDE" &&
+      (incomingAvatar === "soga-kawung" || incomingAvatar === "cat-prince")) ||
+    (effectiveUser2Role === "GROOM" &&
+      (incomingAvatar === "champagne-melati" || incomingAvatar === "cat-princess"));
+  const defaultRoleAvatar = effectiveUser2Role === "GROOM" ? "soga-kawung" : "champagne-melati";
   const effectiveUser2Avatar =
-    input.userAvatarCardId || (effectiveUser2Role === "GROOM" ? "soga-kawung" : "champagne-melati");
+    !incomingAvatar || isOppositeRoleDefault ? defaultRoleAvatar : incomingAvatar;
   const effectiveUser2Name =
     input.userName || (effectiveUser2Role === "GROOM" ? "Calon Suami" : "Calon Istri");
+  const customJoinerAvatar =
+    incomingAvatar && !isOppositeRoleDefault ? incomingAvatar : null;
 
   const upsertedJoiner = await db`
     INSERT INTO users (name, nickname, email, avatar_card_id, role, updated_at)
@@ -427,7 +436,16 @@ export async function executePartnerPair(
         THEN users.name
         ELSE COALESCE(NULLIF(EXCLUDED.name, ''), users.name)
       END,
-      avatar_card_id = COALESCE(NULLIF(${input.userAvatarCardId || null}, ''), users.avatar_card_id),
+      avatar_card_id = CASE
+        WHEN ${customJoinerAvatar}::text IS NOT NULL THEN ${customJoinerAvatar}::text
+        WHEN ${effectiveUser2Role}::text = 'BRIDE'
+          AND (users.avatar_card_id IS NULL OR users.avatar_card_id IN ('soga-kawung', 'cat-prince'))
+        THEN 'champagne-melati'
+        WHEN ${effectiveUser2Role}::text = 'GROOM'
+          AND (users.avatar_card_id IS NULL OR users.avatar_card_id IN ('champagne-melati', 'cat-princess'))
+        THEN 'soga-kawung'
+        ELSE users.avatar_card_id
+      END,
       role = ${effectiveUser2Role},
       updated_at = NOW()
     RETURNING *

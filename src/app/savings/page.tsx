@@ -8,7 +8,8 @@ import {
   Car,
   Landmark,
   GraduationCap,
-  Sparkles,
+  CheckCircle2,
+  Target,
   Calculator,
   Wallet,
   Coins,
@@ -53,11 +54,11 @@ const categoryMeta: Record<
     label: "Rumah & DP KPR",
     shortLabel: "Rumah",
     icon: Home,
-    color: "text-emerald-700",
-    bgColor: "bg-emerald-50",
-    borderColor: "border-emerald-200",
-    textColor: "text-emerald-800",
-    badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    color: "text-[#166534]",
+    bgColor: "bg-[#ECFDF5]",
+    borderColor: "border-[#A7F3D0]",
+    textColor: "text-[#166534]",
+    badgeColor: "bg-[#ECFDF5] text-[#166534]",
     defaultInstrument: "Reksadana Pasar Uang & Tabungan Bersama",
     description: "DP KPR, biaya notaris, BPHTB, & renovasi rumah pertama",
   },
@@ -65,11 +66,11 @@ const categoryMeta: Record<
     label: "Kendaraan (Mobil/Motor)",
     shortLabel: "Kendaraan",
     icon: Car,
-    color: "text-blue-700",
-    bgColor: "bg-blue-50",
-    borderColor: "border-blue-200",
-    textColor: "text-blue-800",
-    badgeColor: "bg-blue-100 text-blue-800 border-blue-300",
+    color: "text-[#1E3A5F]",
+    bgColor: "bg-[#EDF2F7]",
+    borderColor: "border-[#B4C9DE]",
+    textColor: "text-[#1E3A5F]",
+    badgeColor: "bg-[#EDF2F7] text-[#1E3A5F]",
     defaultInstrument: "Tabungan Auto-Debit Berjangka",
     description: "DP mobil keluarga, motor harian, atau beli cash",
   },
@@ -77,11 +78,11 @@ const categoryMeta: Record<
     label: "Hari Tua & Pensiun",
     shortLabel: "Pensiun",
     icon: Landmark,
-    color: "text-purple-700",
-    bgColor: "bg-purple-50",
-    borderColor: "border-purple-200",
-    textColor: "text-purple-800",
-    badgeColor: "bg-purple-100 text-purple-800 border-purple-300",
+    color: "text-[#57534E]",
+    bgColor: "bg-[#F3EFE8]",
+    borderColor: "border-[#D5CBB8]",
+    textColor: "text-[#1C1917]",
+    badgeColor: "bg-[#F3EFE8] text-[#57534E]",
     defaultInstrument: "DPLK Syariah, Saham Dividen, & SBN",
     description: "Dana pensiun mandiri, DPLK, dan kebebasan finansial hari tua",
   },
@@ -89,11 +90,11 @@ const categoryMeta: Record<
     label: "Investasi & Portofolio",
     shortLabel: "Investasi",
     icon: TrendingUp,
-    color: "text-amber-700",
-    bgColor: "bg-amber-50",
-    borderColor: "border-amber-200",
-    textColor: "text-amber-800",
-    badgeColor: "bg-amber-100 text-amber-800 border-amber-300",
+    color: "text-[#855F22]",
+    bgColor: "bg-[#FBF5E8]",
+    borderColor: "border-[#E8CF9A]",
+    textColor: "text-[#855F22]",
+    badgeColor: "bg-[#FBF5E8] text-[#855F22]",
     defaultInstrument: "Emas Batangan Antam, SBN Ritel, & Reksadana",
     description: "Reksadana, saham syariah, SBN, dan logam mulia emas fisik",
   },
@@ -101,11 +102,11 @@ const categoryMeta: Record<
     label: "Pendidikan & Buah Hati",
     shortLabel: "Anak",
     icon: GraduationCap,
-    color: "text-rose-700",
-    bgColor: "bg-rose-50",
-    borderColor: "border-rose-200",
-    textColor: "text-rose-800",
-    badgeColor: "bg-rose-100 text-rose-800 border-rose-300",
+    color: "text-[#8C3B2B]",
+    bgColor: "bg-[#F8ECE9]",
+    borderColor: "border-[#E2AFA4]",
+    textColor: "text-[#8C3B2B]",
+    badgeColor: "bg-[#F8ECE9] text-[#8C3B2B]",
     defaultInstrument: "Reksadana Saham & Asuransi Pendidikan",
     description: "Biaya persalinan, perlengkapan bayi, & dana kuliah anak",
   },
@@ -113,11 +114,11 @@ const categoryMeta: Record<
     label: "Ibadah Haji & Umroh",
     shortLabel: "Haji",
     icon: Landmark,
-    color: "text-teal-700",
-    bgColor: "bg-teal-50",
-    borderColor: "border-teal-200",
-    textColor: "text-teal-800",
-    badgeColor: "bg-teal-100 text-teal-800 border-teal-300",
+    color: "text-[#166534]",
+    bgColor: "bg-[#ECFDF5]",
+    borderColor: "border-[#A7F3D0]",
+    textColor: "text-[#166534]",
+    badgeColor: "bg-[#ECFDF5] text-[#166534]",
     defaultInstrument: "Tabungan Haji BPKH & Emas Batangan",
     description: "Porsi awal haji reguler/khusus & paket umroh berdua",
   },
@@ -125,23 +126,23 @@ const categoryMeta: Record<
     label: "Dana Darurat Keluarga",
     shortLabel: "Darurat",
     icon: Wallet,
-    color: "text-slate-700",
-    bgColor: "bg-slate-100",
-    borderColor: "border-slate-300",
-    textColor: "text-slate-800",
-    badgeColor: "bg-slate-200 text-slate-800 border-slate-300",
+    color: "text-[#1E3A5F]",
+    bgColor: "bg-[#EDF2F7]",
+    borderColor: "border-[#B4C9DE]",
+    textColor: "text-[#1E3A5F]",
+    badgeColor: "bg-[#EDF2F7] text-[#1E3A5F]",
     defaultInstrument: "Rekening Tabungan Likuid & Deposito",
     description: "Jaring pengaman 6-12 bulan pengeluaran rumah tangga",
   },
   LAINNYA: {
     label: "Impian & Liburan Lainnya",
     shortLabel: "Lainnya",
-    icon: Sparkles,
-    color: "text-orange-700",
-    bgColor: "bg-orange-50",
-    borderColor: "border-orange-200",
-    textColor: "text-orange-800",
-    badgeColor: "bg-orange-100 text-orange-800 border-orange-300",
+    icon: Target,
+    color: "text-[#855F22]",
+    bgColor: "bg-[#FBF5E8]",
+    borderColor: "border-[#E8CF9A]",
+    textColor: "text-[#855F22]",
+    badgeColor: "bg-[#FBF5E8] text-[#855F22]",
     defaultInstrument: "Tabungan Khusus Liburan",
     description: "Honeymoon impian, modal usaha, atau renovasi samping",
   },
@@ -225,13 +226,13 @@ export default function SavingsPage() {
         ...editingGoal,
         ...goalData,
       });
-      showToastSuccess(`Target impian "${goalData.title}" berhasil diperbarui! 🎯`);
+      showToastSuccess(`Target impian "${goalData.title}" berhasil diperbarui.`);
     } else {
       addLifeGoal({
         ...goalData,
         currentAmount: 0,
       });
-      showToastSuccess(`Target impian "${goalData.title}" berhasil ditambahkan! 🌟`);
+      showToastSuccess(`Target impian "${goalData.title}" berhasil ditambahkan.`);
     }
     setIsGoalModalOpen(false);
   };
@@ -289,9 +290,9 @@ export default function SavingsPage() {
       } catch {
         // Confetti is decorative only
       }
-      showToastSuccess(`Alhamdulillah! Target "${depositTargetGoal.title}" tercapai 100%! 🎉`);
+      showToastSuccess(`Alhamdulillah! Target "${depositTargetGoal.title}" tercapai 100%.`);
     } else {
-      showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil dicatat! 💰`);
+      showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil dicatat.`);
     }
 
     setIsDepositModalOpen(false);
@@ -367,7 +368,7 @@ export default function SavingsPage() {
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Terkumpul</span>
-            <div className="w-8 h-8 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#166534] shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#ECFDF5] flex items-center justify-center text-[#166534] shrink-0">
               <Coins className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -384,7 +385,7 @@ export default function SavingsPage() {
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Progres</span>
-            <div className="w-8 h-8 rounded-xl bg-[#F8ECE9] border border-[#E2AFA4] flex items-center justify-center text-[#8C3B2B] shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#F8ECE9] flex items-center justify-center text-[#8C3B2B] shrink-0">
               <TrendingUp className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -404,7 +405,7 @@ export default function SavingsPage() {
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Rutin / Bln</span>
-            <div className="w-8 h-8 rounded-xl bg-[#FBF5E8] border border-[#E8CF9A] flex items-center justify-center text-[#855F22] shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#FBF5E8] flex items-center justify-center text-[#855F22] shrink-0">
               <Wallet className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
@@ -419,8 +420,8 @@ export default function SavingsPage() {
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E6DFD3] shadow-editorial-sm flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#57534E] mb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Tercapai</span>
-            <div className="w-8 h-8 rounded-xl bg-[#EDF2F7] border border-[#B4C9DE] flex items-center justify-center text-[#1E3A5F] shrink-0">
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
+            <div className="w-8 h-8 rounded-xl bg-[#EDF2F7] flex items-center justify-center text-[#1E3A5F] shrink-0">
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div>
@@ -438,7 +439,7 @@ export default function SavingsPage() {
       {/* 3. Main Views: GOALS vs CALCULATOR */}
       {activeTab === "CALCULATOR" ? (
         <div className="bg-white rounded-2xl p-4 sm:p-6 lg:p-8 border border-[#E6DFD3] shadow-editorial-sm space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E6DFD3] pb-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#E6DFD3] pb-4">
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-[#1C1917] font-serif">
                 Kalkulator &amp; Simulasi Finansial Keluarga
@@ -448,11 +449,11 @@ export default function SavingsPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#F3EFE8] rounded-xl self-stretch sm:self-auto max-w-full">
+            <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 p-1 bg-[#F3EFE8] rounded-xl self-stretch lg:self-auto shrink-0">
               {(
                 [
-                  { id: "KPR", label: "Rumah & KPR" },
-                  { id: "EDUCATION", label: "Pendidikan Anak" },
+                  { id: "KPR", label: "KPR Rumah" },
+                  { id: "EDUCATION", label: "Pendidikan" },
                   { id: "HAJJ", label: "Porsi Haji" },
                   { id: "EMERGENCY", label: "Dana Darurat" },
                 ] as const

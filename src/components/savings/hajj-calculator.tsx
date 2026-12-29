@@ -44,14 +44,14 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-6 space-y-4">
         <div>
-          <label htmlFor={typeId} className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={typeId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
             Jenis Ibadah ke Tanah Suci
           </label>
           <select
             id={typeId}
             value={hajjType}
             onChange={(e) => setHajjType(e.target.value as "HAJI_REGULER" | "HAJI_PLUS" | "UMROH_DUO")}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-pastel-500 outline-none bg-white"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm font-medium text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
           >
             <option value="HAJI_REGULER">Haji Reguler Kemenag (Setoran Awal Rp 25 Jt)</option>
             <option value="HAJI_PLUS">Haji Khusus / Plus / Furoda</option>
@@ -60,7 +60,7 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
         </div>
 
         <div>
-          <label htmlFor={personsId} className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor={personsId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
             Jumlah Jamaah (Orang)
           </label>
           <input
@@ -69,29 +69,28 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
             min="1"
             value={hajjPersons}
             onChange={(e) => setHajjPersons(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-pastel-500 outline-none"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm font-mono font-semibold tabular-nums text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
           />
         </div>
       </div>
 
-      {/* Hajj Output */}
-      <div className="lg:col-span-6 bg-gradient-to-br from-teal-50/70 via-white to-slate-50 p-6 rounded-2xl border border-teal-200/80 space-y-4">
-        <span className="text-xs font-bold uppercase tracking-wider text-teal-800">
+      <div className="lg:col-span-6 bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl border border-[#E6DFD3] space-y-4">
+        <span className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22] block">
           Target Tabungan Porsi Haji / Umroh
         </span>
 
-        <div className="space-y-3 text-xs divide-y divide-slate-100">
-          <div className="flex justify-between py-1.5 bg-teal-50/80 p-2.5 rounded-xl">
-            <span className="font-extrabold text-teal-900">
-              Target Setoran Awal BPIH (Dapat Nomor Porsi):
+        <div className="space-y-2.5 text-xs divide-y divide-[#E6DFD3]">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FBF5E8] p-3 rounded-xl border-none">
+            <span className="font-semibold text-[#1C1917]">
+              Target Setoran Awal BPIH (Dapat Nomor Porsi)
             </span>
-            <span className="font-black font-mono text-teal-800 text-sm">
+            <span className="font-bold font-mono tabular-nums text-[#8C3B2B] text-sm">
               {formatRupiah(hajjCalculations.totalSetoranAwal)}
             </span>
           </div>
-          <div className="flex justify-between py-1.5">
-            <span className="text-slate-600">Estimasi Pelunasan H-Keberangkatan:</span>
-            <span className="font-bold font-mono text-slate-900">
+          <div className="flex justify-between gap-3 py-1.5">
+            <span className="text-[#57534E]">Estimasi Pelunasan H-Keberangkatan</span>
+            <span className="font-semibold font-mono tabular-nums text-[#1C1917]">
               {formatRupiah(hajjCalculations.totalEstBiaya)}
             </span>
           </div>
@@ -106,9 +105,9 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
               Math.round(hajjCalculations.totalSetoranAwal)
             )
           }
-          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-editorial-sm transition-colors"
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Jadikan Target Setoran Awal ({formatShortRupiah(hajjCalculations.totalSetoranAwal)})</span>
         </button>
       </div>

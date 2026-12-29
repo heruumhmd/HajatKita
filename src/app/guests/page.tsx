@@ -28,11 +28,14 @@ function GuestsContent() {
     familyQuota,
     updateFamilyQuota,
     wedding,
+    isLoggedIn,
     requireAuth,
   } = useWedding();
 
   const [activeTab, setActiveTab] = useState<"GUESTS" | "QUOTA" | "AMPLOP_LEDGER">(validTab);
   const [search, setSearch] = useState("");
+  const [filterRsvp, setFilterRsvp] = useState<"ALL" | RSVPStatus>("ALL");
+  const [filterSide, setFilterSide] = useState<"ALL" | GuestSide>("ALL");
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingGuest, setEditingGuest] = useState<GuestItem | null>(null);
@@ -67,6 +70,8 @@ function GuestsContent() {
   const brideParentsQuotaId = useId();
   const costPerPaxId = useId();
   const searchId = useId();
+  const filterRsvpId = useId();
+  const filterSideId = useId();
 
   const switchTab = (tab: "GUESTS" | "QUOTA" | "AMPLOP_LEDGER") => {
     setActiveTab(tab);
@@ -90,12 +95,17 @@ function GuestsContent() {
   const s = (search || "").toLowerCase();
   const safeGuestList = Array.isArray(guests) ? guests : [];
 
-  const filteredGuests = safeGuestList.filter(
-    (g) =>
-      Boolean(g) &&
-      ((g.name || "").toLowerCase().includes(s) ||
-        (g.category || "").toLowerCase().includes(s))
-  );
+  const filteredGuests = safeGuestList.filter((g) => {
+    if (!g) return false;
+    const matchSearch =
+      !s ||
+      (g.name || "").toLowerCase().includes(s) ||
+      (g.category || "").toLowerCase().includes(s);
+    const matchRsvp = filterRsvp === "ALL" || g.rsvpStatus === filterRsvp;
+    const matchSide = filterSide === "ALL" || g.side === filterSide;
+    return matchSearch && matchRsvp && matchSide;
+  });
+  const hasGuestFilters = Boolean(search.trim()) || filterRsvp !== "ALL" || filterSide !== "ALL";
 
   const totalInvitedPax = safeGuestList.reduce((acc, curr) => acc + (curr?.pax || 0), 0);
   const confirmedPax = safeGuestList
@@ -344,9 +354,10 @@ function GuestsContent() {
                     href={`/invitation/${wedding.slug}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 min-w-0 break-all"
+                    title={`/invitation/${wedding.slug}`}
+                    className="text-sm font-semibold text-[#8C3B2B] hover:underline inline-flex items-center gap-1.5 mt-2 max-w-full min-w-0"
                   >
-                    <span>/invitation/{wedding.slug}</span>
+                    <span className="truncate">/invitation/{wedding.slug}</span>
                     <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   </a>
                   <span className="text-xs text-[#57534E] block mt-1">Tautan RSVP publik untuk tamu</span>
@@ -370,7 +381,7 @@ function GuestsContent() {
           </div>
 
           <section className="bg-white p-4 sm:p-6 rounded-2xl border border-[#E6DFD3] shadow-editorial-sm space-y-4">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
               <div className="relative flex-1 min-w-0">
                 <label htmlFor={searchId} className="sr-only">
                   Cari nama tamu atau kategori
@@ -389,33 +400,85 @@ function GuestsContent() {
                 />
               </div>
 
-              <button
-                id="tour-guests-add"
-                type="button"
-                onClick={handleOpenAdd}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs sm:text-sm transition-colors shrink-0 whitespace-nowrap"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Tambah Tamu</span>
-              </button>
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <label htmlFor={filterRsvpId} className="sr-only">
+                  Filter status RSVP
+                </label>
+                <select
+                  id={filterRsvpId}
+                  value={filterRsvp}
+                  onChange={(e) => setFilterRsvp(e.target.value as "ALL" | RSVPStatus)}
+                  className="min-h-[44px] flex-1 sm:flex-initial text-base sm:text-xs font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                >
+                  <option value="ALL">Semua RSVP</option>
+                  <option value="CONFIRMED_ATTENDING">Hadir</option>
+                  <option value="PENDING">Menunggu</option>
+                  <option value="DECLINED">Tidak Hadir</option>
+                </select>
+
+                <label htmlFor={filterSideId} className="sr-only">
+                  Filter pihak keluarga
+                </label>
+                <select
+                  id={filterSideId}
+                  value={filterSide}
+                  onChange={(e) => setFilterSide(e.target.value as "ALL" | GuestSide)}
+                  className="min-h-[44px] flex-1 sm:flex-initial text-base sm:text-xs font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                >
+                  <option value="ALL">Semua Pihak</option>
+                  <option value="GROOM">Pihak Pria</option>
+                  <option value="BRIDE">Pihak Wanita</option>
+                  <option value="BOTH">Bersama</option>
+                </select>
+
+                <button
+                  id="tour-guests-add"
+                  type="button"
+                  onClick={handleOpenAdd}
+                  className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs sm:text-sm transition-colors shrink-0 whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Tambah Tamu</span>
+                </button>
+              </div>
             </div>
 
             {filteredGuests.length === 0 ? (
-              <div className="bg-[#FAF8F5] rounded-xl p-10 text-center border border-dashed border-[#D5CBB8] space-y-3">
-                <Users className="w-9 h-9 text-[#78716C] mx-auto" aria-hidden="true" />
-                <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Daftar Tamu</h2>
-                <p className="text-xs text-[#57534E] max-w-sm mx-auto">
-                  Tambahkan kerabat, sahabat, atau kolega kerja untuk mengelola kuota dan mengirim undangan WhatsApp.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleOpenAdd}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Tambah Tamu Pertama</span>
-                </button>
-              </div>
+              hasGuestFilters && safeGuestList.length > 0 ? (
+                <div className="bg-[#FAF8F5] rounded-xl p-8 text-center border border-dashed border-[#D5CBB8] space-y-3">
+                  <h2 className="font-bold text-[#1C1917] text-sm">Tidak Ada Tamu Sesuai Filter</h2>
+                  <p className="text-xs text-[#57534E]">
+                    Ubah kata kunci pencarian atau reset filter RSVP/Pihak.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setFilterRsvp("ALL");
+                      setFilterSide("ALL");
+                    }}
+                    className="inline-flex min-h-[40px] items-center justify-center px-4 py-2 rounded-xl bg-[#F3EFE8] hover:bg-[#E6DFD3] text-[#1C1917] font-semibold text-xs transition-colors"
+                  >
+                    Reset Filter
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-[#FAF8F5] rounded-xl p-10 text-center border border-dashed border-[#D5CBB8] space-y-3">
+                  <Users className="w-9 h-9 text-[#78716C] mx-auto" aria-hidden="true" />
+                  <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Daftar Tamu</h2>
+                  <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+                    Tambahkan kerabat, sahabat, atau kolega kerja untuk mengelola kuota dan mengirim undangan WhatsApp.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenAdd}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Tambah Tamu Pertama</span>
+                  </button>
+                </div>
+              )
             ) : (
               <>
                 {/* Desktop Full Table (>= lg) */}
@@ -523,7 +586,7 @@ function GuestsContent() {
                           {guest.phone || "-"} · {guest.pax} pax
                         </p>
                         {guest.notes ? (
-                          <p className="text-xs text-[#57534E] italic bg-white p-2 rounded-lg">
+                          <p className="text-xs text-[#57534E] italic bg-white p-2 rounded-lg break-words [overflow-wrap:anywhere]">
                             &quot;{guest.notes}&quot;
                           </p>
                         ) : null}
@@ -533,7 +596,7 @@ function GuestsContent() {
                         <button
                           type="button"
                           onClick={() => generateWhatsAppMessage(guest)}
-                          className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold transition-colors"
+                          className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#166534] border border-[#A7F3D0] text-xs font-semibold transition-colors"
                         >
                           <Share2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Kirim WA</span>
@@ -573,6 +636,21 @@ function GuestsContent() {
             <p className="text-xs text-[#57534E]">
               Membagi porsi undangan secara adil antara calon mempelai dan kedua pihak orang tua.
             </p>
+          </div>
+
+          {!isLoggedIn ? (
+            <div className="rounded-xl bg-[#FBF5E8] px-4 py-3 text-xs text-[#6B4B1B]">
+              Mode Tamu: Angka kuota di bawah ini dapat disimulasikan secara bebas. Masuk dengan Google agar pembagian kuota tersimpan permanen.
+            </div>
+          ) : null}
+
+          <div className="rounded-xl bg-[#FAF8F5] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-[#57534E]">
+              Daftar tamu tercatat saat ini:
+            </span>
+            <span className="font-semibold text-[#1C1917] font-mono tabular-nums">
+              {totalInvitedPax} pax ({safeGuestList.length} undangan) vs kuota {totalAllocatedQuota} pax
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -778,7 +856,15 @@ function GuestsContent() {
                         </span>
                       </div>
                       <p className="text-xs text-[#57534E]">{sideLabel(g.side)}</p>
-                      <p className="text-sm font-mono font-bold tabular-nums text-[#166534] pt-1">
+                      <p
+                        className={`text-sm pt-1 ${
+                          g.envelopeAmount
+                            ? "font-mono font-bold tabular-nums text-[#166534]"
+                            : g.giftDescription
+                            ? "font-medium text-[#1C1917]"
+                            : "font-medium text-[#78716C]"
+                        }`}
+                      >
                         {g.envelopeAmount
                           ? formatRupiah(g.envelopeAmount)
                           : g.giftDescription

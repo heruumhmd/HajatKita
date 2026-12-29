@@ -211,7 +211,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
       {/* Accessible Toast Stack */}
       <div
-        className="pointer-events-none fixed right-4 top-4 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 no-print"
+        className="pointer-events-none fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 no-print"
         aria-live="polite"
         aria-relevant="additions text"
       >

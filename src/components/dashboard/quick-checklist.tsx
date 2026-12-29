@@ -14,7 +14,7 @@ export function QuickChecklist() {
     <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#F8ECE9] border border-[#E2AFA4] flex items-center justify-center text-[#8C3B2B] shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#F8ECE9] flex items-center justify-center text-[#8C3B2B] shrink-0">
             <CheckSquare className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -48,7 +48,7 @@ export function QuickChecklist() {
           </Link>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="divide-y divide-[#E6DFD3] rounded-xl bg-[#FAF8F5] overflow-hidden">
           {displayItems.map((item) => {
             const isDone = item.status === "COMPLETED";
 
@@ -66,10 +66,8 @@ export function QuickChecklist() {
                     }
                   }}
                   aria-pressed={isDone}
-                  className={`w-full text-left flex items-start gap-3 p-3.5 min-h-[44px] rounded-xl border transition-colors ${
-                    isDone
-                      ? "bg-[#FAF8F5] border-[#E6DFD3] opacity-75"
-                      : "bg-white hover:bg-[#FAF8F5] border-[#E6DFD3]"
+                  className={`w-full text-left flex items-start gap-3 p-3.5 min-h-[44px] transition-colors ${
+                    isDone ? "opacity-75 hover:bg-[#F3EFE8]/60" : "hover:bg-[#F3EFE8]/60"
                   }`}
                 >
                   <span

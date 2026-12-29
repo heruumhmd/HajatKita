@@ -125,7 +125,7 @@ export function AppSidebar({
   const handleLogout = async () => {
     const isConfirmed = await showConfirmDialog({
       title: "Keluar dari Akun?",
-      text: "Apakah Anda yakin ingin keluar? Seluruh rencana Anda tetap tersimpan aman di database cloud.",
+      text: "Apakah Anda yakin ingin keluar? Seluruh rencana Anda tetap tersimpan aman di akun Anda.",
       confirmButtonText: "Ya, Keluar",
       cancelButtonText: "Batal",
       isDestructive: true,
@@ -367,7 +367,7 @@ export function AppSidebar({
       {isMobileOpen ? (
         <div
           data-nav-chrome="drawer-backdrop"
-          className="fixed inset-0 z-50 bg-[#1C1917]/45 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-[55] bg-[#1C1917]/45 backdrop-blur-sm lg:hidden"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -378,7 +378,7 @@ export function AppSidebar({
         data-nav-chrome="mobile-drawer"
         aria-label="Menu navigasi lengkap"
         aria-hidden={!isMobileOpen}
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[86vw] bg-white border-r border-[#E6DFD3] flex flex-col transition-transform duration-200 ease-out lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-[60] w-72 max-w-[86vw] bg-white border-r border-[#E6DFD3] flex flex-col transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden ${
           isMobileOpen
             ? "translate-x-0 visible shadow-editorial-lg"
             : "-translate-x-full invisible pointer-events-none"
@@ -542,14 +542,14 @@ export function AppSidebar({
               key={tab.href}
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex flex-col items-center justify-center min-h-[52px] min-w-[48px] flex-1 py-1 px-1 rounded-xl text-[11px] transition-colors ${
+              className={`flex flex-col items-center justify-center min-h-[52px] min-w-0 flex-1 py-1 px-0.5 rounded-xl text-[10px] xs:text-[11px] leading-tight transition-colors ${
                 isActive
                   ? "text-[#8C3B2B] font-bold"
                   : "text-[#57534E] hover:text-[#1C1917] font-medium"
               }`}
             >
-              <Icon className="h-5 w-5 mb-0.5" aria-hidden="true" />
-              <span className="truncate max-w-full">{tab.label}</span>
+              <Icon className="h-5 w-5 mb-0.5 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">{tab.label}</span>
             </Link>
           );
         })}
@@ -558,10 +558,10 @@ export function AppSidebar({
           onClick={onOpenMobileMenu}
           aria-label="Buka Menu Lengkap"
           aria-expanded={isMobileOpen}
-          className="flex flex-col items-center justify-center min-h-[52px] min-w-[48px] flex-1 py-1 px-1 rounded-xl text-[11px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
+          className="flex flex-col items-center justify-center min-h-[52px] min-w-0 flex-1 py-1 px-0.5 rounded-xl text-[10px] xs:text-[11px] leading-tight font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
         >
-          <Menu className="h-5 w-5 mb-0.5" aria-hidden="true" />
-          <span>Menu</span>
+          <Menu className="h-5 w-5 mb-0.5 shrink-0" aria-hidden="true" />
+          <span className="whitespace-nowrap">Menu</span>
         </button>
       </nav>
     </>

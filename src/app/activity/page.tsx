@@ -41,6 +41,24 @@ import { PageHeader } from "@/components/ui/page-header";
 
 type ActionFilter = "ALL" | "CREATE" | "UPDATE" | "DELETE" | "AUTH" | "STATUS" | "PAYMENT" | "CLAIM";
 
+const MODULE_LABELS: Record<string, string> = {
+  SAVINGS: "Tabungan Bersama",
+  LIFE_SAVINGS: "Tabungan Impian",
+  BUDGET: "Anggaran",
+  CHECKLIST: "Peta Persiapan",
+  RUNDOWN: "Rundown",
+  SESERAHAN: "Seserahan",
+  GUESTS: "Tamu & RSVP",
+  POST_WEDDING: "Pasca-Nikah",
+  VENDORS: "Vendor",
+  ADMINISTRATION: "Administrasi KUA",
+  ALIGNMENT: "Pojok Bicara",
+  AUTH: "Sesi Akun",
+  PROFILE: "Profil",
+  WEDDING: "Profil",
+  WORKSPACE: "Ruang Pasangan",
+};
+
 export default function ActivityHistoryPage() {
   const { activityLogs, wedding } = useWedding();
 
@@ -644,8 +662,8 @@ export default function ActivityHistoryPage() {
                             {getRoleBadge(log.userRole)}
                             {getActionBadge(log.actionType)}
                             {log.module ? (
-                              <span className="text-[11px] font-mono text-[#57534E] bg-[#FAF8F5] px-2 py-0.5 rounded-md uppercase">
-                                {log.module}
+                              <span className="text-[11px] font-medium text-[#57534E] bg-[#FAF8F5] px-2 py-0.5 rounded-md">
+                                {MODULE_LABELS[log.module] || log.module}
                               </span>
                             ) : null}
                           </div>

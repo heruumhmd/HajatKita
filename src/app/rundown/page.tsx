@@ -149,7 +149,8 @@ export default function RundownPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="no-print inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors whitespace-nowrap"
+              disabled={rundown.length === 0}
+              className="no-print inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] disabled:opacity-50 disabled:cursor-not-allowed text-[#1C1917] font-semibold text-xs border border-[#D5CBB8] transition-colors whitespace-nowrap"
             >
               <Printer className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />
               <span>Cetak / PDF</span>

@@ -2,22 +2,70 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { Calendar, CheckCircle2, Heart, MapPin, Send } from "lucide-react";
+import { Calendar, CalendarPlus, CheckCircle2, Heart, MapPin, Send } from "lucide-react";
 import { formatDateIndo } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 import type { PublicInvitationData } from "@/server/wedding/public-view";
 
+function getLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function buildLocationLabel(venueName?: string, city?: string): string {
+  const v = (venueName || "").trim();
+  const c = (city || "").trim();
+  if (!v) return c;
+  if (!c) return v;
+  if (v.toLowerCase().includes(c.toLowerCase())) return v;
+  return `${v}, ${c}`;
+}
+
+function buildGoogleCalendarUrl(title: string, dateStr: string, location: string): string | null {
+  const clean = (dateStr || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+  const compact = clean.replace(/-/g, "");
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `Pernikahan ${title}`,
+    dates: `${compact}/${compact}`,
+    details: "Undangan digital pernikahan melalui HajatKita.",
+  });
+  if (location) params.set("location", location);
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 function CountdownTimer({ targetDate }: { targetDate: string }) {
+  const [phase, setPhase] = useState<"HIDDEN" | "FUTURE" | "TODAY" | "PAST">("HIDDEN");
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
 
   useEffect(() => {
-    if (!targetDate) return;
+    if (!targetDate) {
+      setPhase("HIDDEN");
+      return;
+    }
     const trimmed = targetDate.trim();
-    const targetMs = new Date(trimmed.includes("T") ? trimmed : `${trimmed}T00:00:00`).getTime();
-    if (Number.isNaN(targetMs)) return;
+    const target = new Date(trimmed.includes("T") ? trimmed : `${trimmed}T00:00:00`);
+    const targetMs = target.getTime();
+    if (Number.isNaN(targetMs)) {
+      setPhase("HIDDEN");
+      return;
+    }
 
     const tick = () => {
-      const diff = Math.max(0, targetMs - Date.now());
+      const now = new Date();
+      if (getLocalDateKey(target) === getLocalDateKey(now)) {
+        setPhase("TODAY");
+        return;
+      }
+      const diff = targetMs - now.getTime();
+      if (diff <= 0) {
+        setPhase("PAST");
+        return;
+      }
+      setPhase("FUTURE");
       setTimeLeft({
         days: Math.floor(diff / (1000 * 60 * 60 * 24)),
         hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
@@ -31,7 +79,27 @@ function CountdownTimer({ targetDate }: { targetDate: string }) {
     return () => window.clearInterval(id);
   }, [targetDate]);
 
-  if (!targetDate) return null;
+  if (phase === "HIDDEN") return null;
+
+  if (phase === "TODAY") {
+    return (
+      <div className="mx-auto max-w-sm rounded-xl bg-[#FBF5E8] px-4 py-3 text-center">
+        <p className="font-serif text-base font-bold text-[#8C3B2B]">
+          Hari Bahagia Tiba Hari Ini
+        </p>
+      </div>
+    );
+  }
+
+  if (phase === "PAST") {
+    return (
+      <div className="mx-auto max-w-sm rounded-xl bg-[#F3EFE8] px-4 py-3 text-center">
+        <p className="text-xs font-medium text-[#57534E]">
+          Terima kasih atas doa restu di hari bahagia kami.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-4 gap-2 sm:gap-3 max-w-sm mx-auto" aria-label="Hitung mundur hari pernikahan">
@@ -43,7 +111,7 @@ function CountdownTimer({ targetDate }: { targetDate: string }) {
       ].map((unit) => (
         <div
           key={unit.label}
-          className="rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] py-2.5 px-2 text-center"
+          className="rounded-xl bg-[#F3EFE8]/85 py-2.5 px-2 text-center"
         >
           <p className="font-mono text-lg sm:text-xl font-bold text-[#1C1917] tabular-nums">
             {String(unit.value).padStart(2, "0")}
@@ -163,28 +231,38 @@ export function InvitationClient({
 
   const coupleTitle =
     [wedding.groomName, wedding.brideName].filter(Boolean).join(" & ") || wedding.title;
+  const locationLabel = buildLocationLabel(wedding.venueName, wedding.city);
+  const mapsQuery = [wedding.venueAddress, locationLabel].filter(Boolean).join(", ");
+  const mapsUrl = mapsQuery
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`
+    : null;
+  const calendarUrl = buildGoogleCalendarUrl(coupleTitle, wedding.weddingDate, locationLabel);
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] px-4 py-10 sm:py-16">
       <div className="mx-auto max-w-2xl space-y-8">
         <header className="rounded-2xl border border-[#E6DFD3] bg-white p-6 sm:p-10 text-center shadow-editorial-sm space-y-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#855F22]">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22]">
             Undangan Pernikahan
           </p>
-          <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-[#1C1917]">
-            {coupleTitle}
-          </h1>
+          <div className="space-y-3">
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#1C1917] leading-tight [text-wrap:balance]">
+              {coupleTitle}
+            </h1>
+            <div className="mx-auto h-px w-16 bg-[#C29B52]" aria-hidden="true" />
+          </div>
+
           <div className="flex flex-col items-center gap-2 text-sm text-[#57534E]">
             {wedding.weddingDate ? (
               <p className="inline-flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-[#8C3B2B]" aria-hidden="true" />
+                <Calendar className="h-4 w-4 text-[#8C3B2B] shrink-0" aria-hidden="true" />
                 <span>{formatDateIndo(wedding.weddingDate)}</span>
               </p>
             ) : null}
-            {wedding.venueName || wedding.city ? (
+            {locationLabel ? (
               <p className="inline-flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#8C3B2B]" aria-hidden="true" />
-                <span>{[wedding.venueName, wedding.city].filter(Boolean).join(", ")}</span>
+                <MapPin className="h-4 w-4 text-[#8C3B2B] shrink-0" aria-hidden="true" />
+                <span>{locationLabel}</span>
               </p>
             ) : null}
             {wedding.venueAddress ? (
@@ -194,10 +272,32 @@ export function InvitationClient({
 
           <CountdownTimer targetDate={wedding.weddingDate} />
 
-          <div className="pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            {mapsUrl ? (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D5CBB8] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3EFE8]"
+              >
+                <MapPin className="h-3.5 w-3.5 text-[#8C3B2B]" aria-hidden="true" />
+                <span>Buka Google Maps</span>
+              </a>
+            ) : null}
+            {calendarUrl ? (
+              <a
+                href={calendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D5CBB8] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3EFE8]"
+              >
+                <CalendarPlus className="h-3.5 w-3.5 text-[#8C3B2B]" aria-hidden="true" />
+                <span>Simpan ke Kalender</span>
+              </a>
+            ) : null}
             <Link
               href={`/registry/${encodeURIComponent(slug)}`}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#F3EFE8]"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FBF5E8] hover:bg-[#F5E7C8] px-4 py-2 text-xs font-semibold text-[#855F22] transition-colors"
             >
               <Heart className="h-3.5 w-3.5 text-[#8C3B2B]" aria-hidden="true" />
               <span>Lihat Daftar Kado</span>
@@ -220,7 +320,7 @@ export function InvitationClient({
             {submittedMessage ? (
               <div
                 role="status"
-                className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
+                className="flex items-center gap-2 rounded-xl bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-semibold text-[#166534]"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{submittedMessage}</span>
@@ -229,7 +329,7 @@ export function InvitationClient({
             {errorMessage ? (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-800"
+                className="rounded-xl bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-semibold text-[#991B1B]"
               >
                 {errorMessage}
               </div>
@@ -246,7 +346,8 @@ export function InvitationClient({
                   required
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
-                  className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                  placeholder="Contoh: Budi Santoso & Keluarga"
+                  className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#8C3B2B] focus:outline-none"
                 />
               </div>
               <div>
@@ -258,7 +359,8 @@ export function InvitationClient({
                   type="tel"
                   value={guestPhone}
                   onChange={(e) => setGuestPhone(e.target.value)}
-                  className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                  placeholder="Contoh: 081234567890"
+                  className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#8C3B2B] focus:outline-none"
                 />
               </div>
             </div>
@@ -288,7 +390,7 @@ export function InvitationClient({
                 <label
                   className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                     rsvpStatus === "DECLINED"
-                      ? "border-[#1E3A5F] bg-[#EDF2F7] text-[#1E3A5F]"
+                      ? "border-[#1C1917] bg-[#F3EFE8] text-[#1C1917]"
                       : "border-[#D5CBB8] bg-white text-[#57534E]"
                   }`}
                 >
@@ -305,22 +407,23 @@ export function InvitationClient({
               </div>
             </fieldset>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor={paxId} className="block text-xs font-semibold text-[#1C1917] mb-1">
-                  Jumlah Tamu
-                </label>
-                <input
-                  id={paxId}
-                  type="number"
-                  min={1}
-                  max={20}
-                  disabled={rsvpStatus === "DECLINED"}
-                  value={guestPaxInput}
-                  onChange={(e) => setGuestPaxInput(e.target.value)}
-                  className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] disabled:bg-[#F3EFE8] focus:border-[#8C3B2B] focus:outline-none"
-                />
-              </div>
+            <div className={`grid grid-cols-1 gap-3 ${rsvpStatus === "DECLINED" ? "" : "sm:grid-cols-2"}`}>
+              {rsvpStatus !== "DECLINED" ? (
+                <div>
+                  <label htmlFor={paxId} className="block text-xs font-semibold text-[#1C1917] mb-1">
+                    Jumlah Tamu
+                  </label>
+                  <input
+                    id={paxId}
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={guestPaxInput}
+                    onChange={(e) => setGuestPaxInput(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                  />
+                </div>
+              ) : null}
               <div>
                 <label htmlFor={sideId} className="block text-xs font-semibold text-[#1C1917] mb-1">
                   Relasi Pihak
@@ -329,7 +432,7 @@ export function InvitationClient({
                   id={sideId}
                   value={guestSide}
                   onChange={(e) => setGuestSide(e.target.value as "GROOM" | "BRIDE" | "BOTH")}
-                  className="w-full rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                  className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white px-3 py-2.5 text-base sm:text-sm text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
                 >
                   <option value="BOTH">Keduanya</option>
                   <option value="GROOM">Pihak Mempelai Pria</option>
@@ -340,7 +443,7 @@ export function InvitationClient({
 
             <div>
               <label htmlFor={notesId} className="block text-xs font-semibold text-[#1C1917] mb-1">
-                Ucapan & Doa (opsional)
+                Ucapan &amp; Doa (opsional)
               </label>
               <textarea
                 id={notesId}
@@ -370,13 +473,13 @@ export function InvitationClient({
             className="rounded-2xl border border-[#E6DFD3] bg-white p-6 sm:p-8 shadow-editorial-sm space-y-4"
           >
             <h2 id="wishes-heading" className="font-serif text-xl font-bold text-[#1C1917]">
-              Ucapan & Doa ({wishes.length})
+              Ucapan &amp; Doa ({wishes.length})
             </h2>
             <ul className="space-y-3">
               {wishes.map((w) => (
                 <li
                   key={w.id}
-                  className="rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] p-3.5 text-sm"
+                  className="rounded-xl bg-[#FAF8F5] p-3.5 text-sm"
                 >
                   <p className="font-semibold text-[#1C1917] break-words">{w.name}</p>
                   <p className="mt-1 text-xs leading-relaxed text-[#57534E] break-words [overflow-wrap:anywhere]">{w.notes}</p>

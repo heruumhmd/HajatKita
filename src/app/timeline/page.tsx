@@ -22,6 +22,7 @@ export default function TimelinePage() {
 
   const [selectedTimeline, setSelectedTimeline] = useState<string>("ALL");
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ChecklistItem | null>(null);
 
@@ -40,15 +41,21 @@ export default function TimelinePage() {
   const picId = useId();
   const kuaId = useId();
   const filterCatId = useId();
+  const searchId = useId();
 
   const completedCount = checklist.filter((i) => i.status === "COMPLETED").length;
   const progressPercent =
     checklist.length > 0 ? Math.round((completedCount / checklist.length) * 100) : 0;
 
+  const trimmedQuery = searchQuery.trim().toLowerCase();
   const filteredItems = checklist.filter((item) => {
     const matchTimeline = selectedTimeline === "ALL" || item.timelineTag === selectedTimeline;
     const matchCat = filterCategory === "ALL" || item.category === filterCategory;
-    return matchTimeline && matchCat;
+    const matchSearch =
+      !trimmedQuery ||
+      item.title.toLowerCase().includes(trimmedQuery) ||
+      (item.description || "").toLowerCase().includes(trimmedQuery);
+    return matchTimeline && matchCat && matchSearch;
   });
 
   const handleOpenAdd = () => {
@@ -211,7 +218,18 @@ export default function TimelinePage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <label htmlFor={searchId} className="sr-only">
+              Cari tugas checklist
+            </label>
+            <input
+              id={searchId}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari tugas..."
+              className="flex-1 min-w-0 min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2 text-[#1C1917] placeholder:text-[#78716C] focus:border-[#8C3B2B] focus:outline-none"
+            />
             <label htmlFor={filterCatId} className="sr-only">
               Filter kategori tugas
             </label>
@@ -219,7 +237,7 @@ export default function TimelinePage() {
               id={filterCatId}
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
-              className="w-full sm:w-64 min-h-[44px] text-base sm:text-sm font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+              className="w-full sm:w-56 shrink-0 min-h-[44px] text-base sm:text-sm font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
             >
               <option value="ALL">Semua Kategori</option>
               <option value="ADMINISTRASI_KUA">Birokrasi &amp; KUA</option>

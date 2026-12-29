@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 export interface ModalProps {
@@ -80,11 +81,11 @@ export function Modal({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1C1917]/45 p-0 sm:p-4 backdrop-blur-sm animate-fade-in no-print"
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#1C1917]/45 p-0 sm:p-4 backdrop-blur-sm animate-fade-in no-print"
       role="presentation"
       onClick={onClose}
     >
@@ -133,6 +134,7 @@ export function Modal({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

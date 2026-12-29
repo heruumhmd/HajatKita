@@ -9,7 +9,6 @@ import {
   Wallet,
   Gift,
   Home,
-  Sparkles,
   ArrowRight,
   PlusCircle,
   Edit3,
@@ -145,14 +144,14 @@ export function ActivityFeed() {
     if (text.includes("kado") || text.includes("wishlist")) {
       return <Home className="w-3.5 h-3.5 text-[#855F22]" aria-hidden="true" />;
     }
-    return <Sparkles className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />;
+    return <Clock className="w-3.5 h-3.5 text-[#8C3B2B]" aria-hidden="true" />;
   };
 
   return (
     <section className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E6DFD3] shadow-editorial-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#EDF2F7] border border-[#B4C9DE] flex items-center justify-center text-[#1E3A5F] shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#EDF2F7] flex items-center justify-center text-[#1E3A5F] shrink-0">
             <Activity className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -195,7 +194,7 @@ export function ActivityFeed() {
                 key={log.id}
                 className="flex items-start gap-3 p-3 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE8] transition-colors"
               >
-                <div className="w-7 h-7 rounded-lg bg-white border border-[#E6DFD3] flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-7 h-7 rounded-lg bg-white flex items-center justify-center shrink-0 mt-0.5">
                   {getActionIcon(activityModule, log.action)}
                 </div>
 

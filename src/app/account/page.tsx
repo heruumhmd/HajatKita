@@ -420,7 +420,15 @@ function AccountPageContent() {
     });
     if (!isConfirmed) return;
 
-    await clearAllData();
+    const ok = await clearAllData();
+    if (!ok) {
+      await showErrorAlert(
+        "Gagal Mengosongkan Data",
+        getLastSyncError() ||
+          "Perubahan belum berhasil disinkronkan ke server. Periksa koneksi Anda lalu coba kembali."
+      );
+      return;
+    }
     setTargetBudget("");
     await showSuccessAlert(
       "Data Rencana Dikosongkan",
@@ -466,13 +474,15 @@ function AccountPageContent() {
           <button
             type="button"
             onClick={() => {
-              setGuestEnteredWorkspace(false);
+              if (!currentUser) {
+                setGuestEnteredWorkspace(false);
+              }
               router.push("/");
             }}
             className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-[#F3EFE8] border border-[#D5CBB8] text-[#1C1917] font-semibold text-xs transition-colors whitespace-nowrap"
           >
             <Sparkles className="w-4 h-4 text-[#8C3B2B] shrink-0" aria-hidden="true" />
-            <span>Halaman Utama</span>
+            <span>{currentUser ? "Dashboard" : "Halaman Utama"}</span>
           </button>
         }
       />
@@ -509,7 +519,7 @@ function AccountPageContent() {
           className="p-3.5 bg-[#ECFDF5] border border-[#A7F3D0] text-[#166534] rounded-xl text-xs font-semibold flex items-center gap-2"
         >
           <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Profil pernikahan berhasil diperbarui dan tersimpan permanen di database.</span>
+          <span className="min-w-0">Profil pernikahan berhasil diperbarui dan tersimpan aman di akun Anda.</span>
         </div>
       ) : null}
 
@@ -771,7 +781,7 @@ function AccountPageContent() {
               {persistedSlug ? (
                 <>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
-                    <span className="text-[#57534E] min-w-0 break-all">
+                    <span className="text-[#57534E] min-w-0 truncate" title={`/invitation/${persistedSlug}`}>
                       {hasUnsavedSlug ? "Tautan aktif saat ini: " : "Undangan: "}
                       <strong className="font-mono text-[#8C3B2B]">
                         /invitation/{persistedSlug}
@@ -788,7 +798,7 @@ function AccountPageContent() {
                     </a>
                   </div>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs pt-2 border-t border-[#E6DFD3]">
-                    <span className="text-[#57534E] min-w-0 break-all">
+                    <span className="text-[#57534E] min-w-0 truncate" title={`/registry/${persistedSlug}`}>
                       Registry Kado:{" "}
                       <strong className="font-mono text-[#855F22]">
                         /registry/{persistedSlug}
@@ -1023,7 +1033,7 @@ function AccountPageContent() {
             </div>
 
             <p className="text-xs text-[#57534E] leading-relaxed">
-              Seluruh rencana tersimpan otomatis di PostgreSQL cloud dan konsisten di setiap perangkat. Gunakan tombol di bawah hanya jika ingin memulai ulang daftar rencana.
+              Seluruh rencana tersimpan aman otomatis di cloud dan konsisten di setiap perangkat. Gunakan tombol di bawah hanya jika ingin memulai ulang daftar rencana.
             </p>
 
             <button

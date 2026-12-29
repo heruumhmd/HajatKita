@@ -247,13 +247,13 @@ export function SavingDonutCard() {
 
         <div className="space-y-3 min-w-0">
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-[#FAF8F5] border border-[#E6DFD3] p-3">
+            <div className="rounded-xl bg-[#F3EFE8]/75 p-3">
               <p className="text-[11px] font-medium text-[#57534E]">Terkumpul</p>
               <p className="font-mono text-sm sm:text-base font-bold text-[#1C1917] tabular-nums mt-0.5 truncate">
                 {formatShortRupiah(totalCollected)}
               </p>
             </div>
-            <div className="rounded-xl bg-[#FAF8F5] border border-[#E6DFD3] p-3">
+            <div className="rounded-xl bg-[#F3EFE8]/75 p-3">
               <p className="text-[11px] font-medium text-[#57534E]">Kekurangan</p>
               <p className="font-mono text-sm sm:text-base font-bold text-[#8C3B2B] tabular-nums mt-0.5 truncate">
                 {target > 0 ? formatShortRupiah(remaining) : "—"}
@@ -274,7 +274,7 @@ export function SavingDonutCard() {
                 return (
                   <li
                     key={key}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DFD3] bg-[#FAF8F5] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F5] px-3 py-2 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
