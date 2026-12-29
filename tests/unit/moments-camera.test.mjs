@@ -34,9 +34,9 @@ test("Camera filters define 7 valid presets with complete uniforms", () => {
   assert.equal(isValidCameraFilterId("unknown-filter"), false);
 });
 
-test("formatRetroDateStamp returns vintage YY MM DD format", () => {
-  const stamp = formatRetroDateStamp(new Date(2026, 11, 29));
-  assert.equal(stamp, "'26 12 29");
+test("formatRetroDateStamp returns HH:MM:SS clock format", () => {
+  const stamp = formatRetroDateStamp(new Date(2026, 11, 29, 13, 14, 45));
+  assert.equal(stamp, "13:14:45");
 });
 
 test("buildMediaFileName sanitizes guest names and prevents path traversal", () => {

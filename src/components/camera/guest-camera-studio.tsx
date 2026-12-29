@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-  Calendar,
   Camera,
+  Clock,
   Film,
   ImagePlus,
   Images,
@@ -607,10 +607,20 @@ export function GuestCameraStudio() {
 
   const lastThumb = items.find((i) => i.mediaType === "photo");
   const [thumbFailed, setThumbFailed] = useState(false);
+  const [liveTimeStamp, setLiveTimeStamp] = useState(() => formatRetroDateStamp());
 
   useEffect(() => {
     setThumbFailed(false);
   }, [lastThumb?.id]);
+
+  useEffect(() => {
+    if (!dateStamp) return;
+    setLiveTimeStamp(formatRetroDateStamp());
+    const id = window.setInterval(() => {
+      setLiveTimeStamp(formatRetroDateStamp());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [dateStamp]);
 
   return (
     <div className="fixed inset-0 h-[100dvh] w-full overflow-hidden overscroll-none bg-[#141210] text-[#FAF8F5] flex flex-col select-none">
@@ -629,16 +639,16 @@ export function GuestCameraStudio() {
             type="button"
             onClick={() => setDateStamp((prev) => !prev)}
             aria-pressed={dateStamp}
-            aria-label="Toggle cap tanggal retro"
-            title="Cap Tanggal Retro"
+            aria-label="Toggle cap waktu"
+            title="Cap Waktu (Jam)"
             className={`h-10 w-10 sm:w-auto sm:h-11 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold border transition-colors shrink-0 ${
               dateStamp
                 ? "bg-[#8C3B2B] text-white border-[#8C3B2B]"
                 : "bg-[#221E1A] text-[#E6DFD3] border-[#3A332C] hover:border-[#C29B52]"
             }`}
           >
-            <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Tanggal</span>
+            <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Jam</span>
           </button>
 
           <button
@@ -694,7 +704,7 @@ export function GuestCameraStudio() {
                   }}
                   aria-hidden="true"
                 >
-                  {formatRetroDateStamp()}
+                  {liveTimeStamp}
                 </span>
               ) : null}
 

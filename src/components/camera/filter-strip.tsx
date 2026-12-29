@@ -11,7 +11,7 @@ interface FilterStripProps {
 export function FilterStrip({ activeFilter, onSelectFilter }: FilterStripProps) {
   return (
     <div
-      className="flex items-center md:justify-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 w-full min-w-0"
+      className="flex items-center lg:justify-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 w-full min-w-0"
       role="radiogroup"
       aria-label="Pilih filter kamera film"
     >

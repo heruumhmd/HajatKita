@@ -143,7 +143,7 @@ test.describe("E2E: QR Guest Camera & Host Moments", () => {
         const roll = document.querySelector('button[aria-label^="Buka Rol Saya"]');
         const galeri = document.querySelector('button[aria-label="Pilih foto atau video dari galeri"]');
         const switchCam = document.querySelector('button[aria-label="Ganti kamera depan atau belakang"]');
-        const tanggal = document.querySelector('button[aria-label="Toggle cap tanggal retro"]');
+        const tanggal = document.querySelector('button[aria-label="Toggle cap waktu"]');
         const nama = document.querySelector('button[aria-label="Atur nama tamu"]');
         const h1 = document.querySelector("h1");
         const box = (el: Element | null) => {
