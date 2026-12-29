@@ -1,12 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { MediaThumbnail } from "@/components/moments/media-thumbnail";
 import { Modal } from "@/components/ui/modal";
-import { CAMERA_FILTER_MAP, isValidCameraFilterId } from "@/lib/camera-filters";
+import {
+  CAMERA_FILTER_MAP,
+  getNextVisibleCount,
+  isValidCameraFilterId,
+} from "@/lib/camera-filters";
 import type { GuestMediaItemDto, GuestQuota } from "@/lib/moments-constants";
 import { showConfirmDialog } from "@/lib/swal";
+
+const ROLL_BATCH_SIZE = 18;
 
 interface MyRollModalProps {
   isOpen: boolean;
@@ -25,10 +31,21 @@ export function MyRollModal({
 }: MyRollModalProps) {
   const [tab, setTab] = useState<"all" | "photo" | "video">("all");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(ROLL_BATCH_SIZE);
 
-  const filtered = items.filter((item) =>
-    tab === "all" ? true : item.mediaType === tab
+  useEffect(() => {
+    setVisibleCount(ROLL_BATCH_SIZE);
+  }, [tab, isOpen]);
+
+  const filtered = useMemo(
+    () => items.filter((item) => (tab === "all" ? true : item.mediaType === tab)),
+    [items, tab]
   );
+
+  if (!isOpen) return null;
+
+  const visibleItems = filtered.slice(0, visibleCount);
+  const remainingCount = filtered.length - visibleItems.length;
 
   const handleDelete = async (item: GuestMediaItemDto) => {
     const ok = await showConfirmDialog({
@@ -95,47 +112,65 @@ export function MyRollModal({
             Belum ada hasil di kategori ini. Yuk abadikan momen terbaik!
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {filtered.map((item) => {
-              const filterLabel = isValidCameraFilterId(item.filterPreset)
-                ? CAMERA_FILTER_MAP[item.filterPreset].label
-                : item.filterPreset;
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {visibleItems.map((item) => {
+                const filterLabel = isValidCameraFilterId(item.filterPreset)
+                  ? CAMERA_FILTER_MAP[item.filterPreset].label
+                  : item.filterPreset;
 
-              return (
-                <div
-                  key={item.id}
-                  className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
-                >
-                  <div className="aspect-square bg-[#E6DFD3] relative flex items-center justify-center overflow-hidden">
-                    <MediaThumbnail
-                      src={item.previewUrl}
-                      alt={item.fileName}
-                      mediaType={item.mediaType}
-                      sizes="(max-width: 640px) 50vw, 220px"
-                    />
-                    <span className="absolute top-1.5 left-1.5 rounded-full bg-[#1C1917]/75 text-white text-[10px] font-medium px-2 py-0.5">
-                      {filterLabel}
-                    </span>
-                  </div>
+                return (
+                  <div
+                    key={item.id}
+                    data-roll-card="true"
+                    style={{ contentVisibility: "auto" }}
+                    className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
+                  >
+                    <div className="aspect-square bg-[#E6DFD3] relative flex items-center justify-center overflow-hidden">
+                      <MediaThumbnail
+                        src={item.previewUrl}
+                        alt={item.fileName}
+                        mediaType={item.mediaType}
+                        sizes="(max-width: 640px) 50vw, 220px"
+                      />
+                      <span className="absolute top-1.5 left-1.5 rounded-full bg-[#1C1917]/75 text-white text-[10px] font-medium px-2 py-0.5">
+                        {filterLabel}
+                      </span>
+                    </div>
 
-                  <div className="p-2 flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-mono text-[#57534E] truncate">
-                      {item.mediaType === "video" ? "VID" : "IMG"}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={deletingId === item.id}
-                      onClick={() => void handleDelete(item)}
-                      className="min-h-[36px] inline-flex items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors disabled:opacity-50"
-                      aria-label={`Hapus ${item.fileName}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{deletingId === item.id ? "..." : "Hapus"}</span>
-                    </button>
+                    <div className="p-2 flex items-center justify-between gap-1">
+                      <span className="text-[11px] font-mono text-[#57534E] truncate">
+                        {item.mediaType === "video" ? "VID" : "IMG"}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={deletingId === item.id}
+                        onClick={() => void handleDelete(item)}
+                        className="min-h-[36px] inline-flex items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors disabled:opacity-50"
+                        aria-label={`Hapus ${item.fileName}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{deletingId === item.id ? "..." : "Hapus"}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+
+            {remainingCount > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleCount((prev) =>
+                    getNextVisibleCount(prev, filtered.length, ROLL_BATCH_SIZE)
+                  )
+                }
+                className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-xs font-semibold text-[#1C1917] transition-colors"
+              >
+                Muat Lebih Banyak (sisa {remainingCount})
+              </button>
+            ) : null}
           </div>
         )}
       </div>

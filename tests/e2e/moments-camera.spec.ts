@@ -203,4 +203,64 @@ test.describe("E2E: QR Guest Camera & Host Moments", () => {
 
     expect(pageErrors).toHaveLength(0);
   });
+
+  test("Guest /camera stays windowed and smooth at full capacity (100 photos + 15 videos)", async ({
+    page,
+  }) => {
+    const mockItems = Array.from({ length: 115 }, (_, idx) => {
+      const isVideo = idx >= 100;
+      const id = `00000000-0000-4000-8000-${String(idx).padStart(12, "0")}`;
+      return {
+        id,
+        mediaType: isVideo ? "video" : "photo",
+        fileName: isVideo ? `clip_${idx}.mp4` : `photo_${idx}.jpg`,
+        mimeType: isVideo ? "video/mp4" : "image/jpeg",
+        byteSize: 12000,
+        filterPreset: isVideo ? "dispo98" : "portra400",
+        guestName: "Budi",
+        driveFileId: `mock_${id}`,
+        driveWebViewLink: `https://drive.google.com/file/d/mock_${id}/view`,
+        previewUrl: `/api/moments/media/${id}/preview`,
+        createdAt: new Date(Date.now() - idx * 1000).toISOString(),
+      };
+    });
+
+    await page.route("**/api/moments/session", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          sessionId: "00000000-0000-4000-8000-999999999999",
+          guestName: "Budi",
+          quota: { photosUsed: 100, photosLimit: 100, videosUsed: 15, videosLimit: 15 },
+          driveReady: true,
+          folderUrl: "https://drive.google.com/drive/folders/19gTkLralcABCUF8tazlTnr5lGi0cInE3",
+          items: mockItems,
+        }),
+      });
+    });
+
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/camera");
+    await page.waitForLoadState("domcontentloaded");
+
+    await expect(page.getByText(/Foto 100\/100 • Video 15\/15/)).toBeVisible();
+    await page.getByRole("radio", { name: "Portra 400" }).click();
+    await page.getByRole("radio", { name: "Ilford Noir" }).click();
+
+    // Open Rol Saya: only 18 cards should mount initially (NOT 115!)
+    await page.getByRole("button", { name: /Buka Rol Saya/i }).click();
+    const rollDialog = page.getByRole("dialog");
+    await expect(rollDialog).toBeVisible();
+    await expect(rollDialog.locator('[data-roll-card="true"]')).toHaveCount(18);
+
+    // Clicking "Muat Lebih Banyak" loads the next batch of 18 (total 36)
+    await rollDialog.getByRole("button", { name: /Muat Lebih Banyak/i }).click();
+    await expect(rollDialog.locator('[data-roll-card="true"]')).toHaveCount(36);
+
+    // Switching to Video tab shows all 15 videos smoothly
+    await rollDialog.getByRole("button", { name: /Video \(15\)/i }).click();
+    await expect(rollDialog.locator('[data-roll-card="true"]')).toHaveCount(15);
+  });
 });

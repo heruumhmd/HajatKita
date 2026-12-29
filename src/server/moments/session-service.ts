@@ -157,6 +157,7 @@ export async function listGuestMedia(sessionId: string): Promise<GuestMediaItemD
     FROM guest_media_items
     WHERE session_id = ${sessionId}::uuid AND status = 'uploaded'
     ORDER BY created_at DESC
+    LIMIT 120
   `;
   return rows.map(mapMediaRowToDto);
 }
@@ -181,7 +182,7 @@ export async function getHostMomentsSummary(): Promise<HostMomentsSummaryRespons
       FROM guest_media_items
       WHERE status = 'uploaded'
       ORDER BY created_at DESC
-      LIMIT 50
+      LIMIT 120
     `,
   ]);
 

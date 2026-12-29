@@ -16,6 +16,7 @@ import {
 import {
   type CameraFilterId,
   formatRetroDateStamp,
+  getAdaptiveCameraProfile,
   getSupportedVideoMimeType,
 } from "@/lib/camera-filters";
 import {
@@ -40,6 +41,7 @@ import {
 } from "@/components/camera/capture-review-modal";
 import { FilterStrip } from "@/components/camera/filter-strip";
 import { GuestNameModal } from "@/components/camera/guest-name-modal";
+import { LiveClockBadge } from "@/components/camera/live-clock-badge";
 import { MyRollModal } from "@/components/camera/my-roll-modal";
 
 const INITIAL_QUOTA: GuestQuota = {
@@ -100,12 +102,28 @@ function readVideoDurationSeconds(file: Blob): Promise<number | null> {
   });
 }
 
-function loadImageFromFile(file: Blob): Promise<HTMLImageElement> {
+function loadImageFromFile(
+  file: Blob,
+  maxEdge: number
+): Promise<HTMLImageElement | HTMLCanvasElement> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new window.Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
+      const longest = Math.max(img.naturalWidth, img.naturalHeight);
+      if (longest > maxEdge) {
+        const scale = maxEdge / longest;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas);
+          return;
+        }
+      }
       resolve(img);
     };
     img.onerror = () => {
@@ -137,19 +155,25 @@ export function GuestCameraStudio() {
   const [isRollOpen, setIsRollOpen] = useState(false);
   const [isNameOpen, setIsNameOpen] = useState(false);
   const [pendingCapture, setPendingCapture] = useState<PendingCapture | null>(null);
-  const [rawPickedImage, setRawPickedImage] = useState<HTMLImageElement | null>(null);
+  const [rawPickedImage, setRawPickedImage] = useState<HTMLImageElement | HTMLCanvasElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  const profileRef = useRef(getAdaptiveCameraProfile());
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const compositeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const compositeCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const rendererRef = useRef<CameraFilterRenderer | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const isRecordingRef = useRef(false);
+  isRecordingRef.current = isRecording;
+  const isViewfinderPausedRef = useRef(false);
+  isViewfinderPausedRef.current = isRollOpen || Boolean(pendingCapture) || isNameOpen;
   const filterRef = useRef({ activeFilter, intensity, dateStamp, facingMode });
   filterRef.current = { activeFilter, intensity, dateStamp, facingMode };
 
@@ -208,11 +232,12 @@ export function GuestCameraStudio() {
       }
 
       try {
+        const profile = profileRef.current;
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: facing },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            width: { ideal: profile.idealWidth },
+            height: { ideal: profile.idealHeight },
           },
           audio: true,
         });
@@ -246,28 +271,37 @@ export function GuestCameraStudio() {
 
     let rafId = 0;
     const startTs = performance.now();
+    const minFrameMs = 1000 / profileRef.current.targetFps;
+    let lastDrawTs = 0;
 
-    const renderLoop = () => {
+    const renderLoop = (nowTs: number) => {
+      rafId = window.requestAnimationFrame(renderLoop);
+      if (document.hidden || isViewfinderPausedRef.current) return;
+      if (nowTs - lastDrawTs < minFrameMs) return;
+
       const video = videoRef.current;
       if (video && video.readyState >= 2 && video.videoWidth > 0 && rendererRef.current) {
+        lastDrawTs = nowTs;
         const cfg = filterRef.current;
         rendererRef.current.renderSource(video, {
           filterId: cfg.activeFilter,
           intensity: cfg.intensity,
           dateStamp: false,
           mirror: cfg.facingMode === "user",
-          timeSeconds: (performance.now() - startTs) / 1000,
+          timeSeconds: (nowTs - startTs) / 1000,
         });
 
-        // Mirror filtered frame into composite canvas for video recording with date stamp
-        if (compositeCanvasRef.current && canvasRef.current) {
+        // Copy filtered frame to composite canvas ONLY while actively recording video
+        if (isRecordingRef.current && compositeCanvasRef.current && canvasRef.current) {
           const comp = compositeCanvasRef.current;
           if (comp.width !== canvasRef.current.width || comp.height !== canvasRef.current.height) {
             comp.width = canvasRef.current.width;
             comp.height = canvasRef.current.height;
+            compositeCtxRef.current = comp.getContext("2d");
           }
-          const ctx = comp.getContext("2d");
+          const ctx = compositeCtxRef.current ?? comp.getContext("2d");
           if (ctx) {
+            compositeCtxRef.current = ctx;
             ctx.drawImage(canvasRef.current, 0, 0);
             if (cfg.dateStamp) {
               drawDateStampOverlay(ctx, comp.width, comp.height, formatRetroDateStamp());
@@ -275,12 +309,13 @@ export function GuestCameraStudio() {
           }
         }
       }
-      rafId = window.requestAnimationFrame(renderLoop);
     };
 
     rafId = window.requestAnimationFrame(renderLoop);
     return () => {
       window.cancelAnimationFrame(rafId);
+      chunksRef.current = [];
+      compositeCtxRef.current = null;
       renderer.dispose();
       rendererRef.current = null;
     };
@@ -337,13 +372,19 @@ export function GuestCameraStudio() {
     window.setTimeout(() => setFlashActive(false), 160);
 
     try {
-      const blob = await exportFilteredPhotoBlob(video, {
-        filterId: activeFilter,
-        intensity,
-        dateStamp,
-        mirror: facingMode === "user",
-        timeSeconds: performance.now() / 1000,
-      });
+      const profile = profileRef.current;
+      const blob = await exportFilteredPhotoBlob(
+        video,
+        {
+          filterId: activeFilter,
+          intensity,
+          dateStamp,
+          mirror: facingMode === "user",
+          timeSeconds: performance.now() / 1000,
+        },
+        profile.jpegQuality,
+        profile.maxExportEdge
+      );
       setRawPickedImage(null);
       setReviewWithUrl({
         mediaType: "photo",
@@ -369,14 +410,27 @@ export function GuestCameraStudio() {
     }
 
     try {
-      const canvasStream = sourceCanvas.captureStream(30);
+      const profile = profileRef.current;
+      const canvasStream = sourceCanvas.captureStream(profile.targetFps);
       const audioTracks = streamRef.current?.getAudioTracks() ?? [];
       const combined = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
 
       const mimeType = getSupportedVideoMimeType();
-      const recorder = mimeType
-        ? new MediaRecorder(combined, { mimeType })
-        : new MediaRecorder(combined);
+      let recorder: MediaRecorder;
+      try {
+        recorder = mimeType
+          ? new MediaRecorder(combined, {
+              mimeType,
+              videoBitsPerSecond: profile.videoBitsPerSecond,
+            })
+          : new MediaRecorder(combined, {
+              videoBitsPerSecond: profile.videoBitsPerSecond,
+            });
+      } catch {
+        recorder = mimeType
+          ? new MediaRecorder(combined, { mimeType })
+          : new MediaRecorder(combined);
+      }
 
       chunksRef.current = [];
       recorder.ondataavailable = (evt) => {
@@ -385,6 +439,12 @@ export function GuestCameraStudio() {
       recorder.onstop = () => {
         const finalMime = (mimeType || recorder.mimeType || "video/webm").split(";")[0];
         const blob = new Blob(chunksRef.current, { type: finalMime });
+        chunksRef.current = [];
+        if (compositeCanvasRef.current) {
+          compositeCanvasRef.current.width = 0;
+          compositeCanvasRef.current.height = 0;
+        }
+        compositeCtxRef.current = null;
         if (blob.size > 0) {
           setRawPickedImage(null);
           setReviewWithUrl({
@@ -398,7 +458,7 @@ export function GuestCameraStudio() {
       };
 
       recorderRef.current = recorder;
-      recorder.start(250);
+      recorder.start(1000);
       setIsRecording(true);
     } catch {
       showToastError("Gagal memulai perekaman video.");
@@ -437,15 +497,21 @@ export function GuestCameraStudio() {
     }
 
     try {
-      const img = await loadImageFromFile(file);
+      const profile = profileRef.current;
+      const img = await loadImageFromFile(file, profile.maxExportEdge);
       setRawPickedImage(img);
-      const filteredBlob = await exportFilteredPhotoBlob(img, {
-        filterId: activeFilter,
-        intensity,
-        dateStamp,
-        mirror: false,
-        timeSeconds: 0,
-      });
+      const filteredBlob = await exportFilteredPhotoBlob(
+        img,
+        {
+          filterId: activeFilter,
+          intensity,
+          dateStamp,
+          mirror: false,
+          timeSeconds: 0,
+        },
+        profile.jpegQuality,
+        profile.maxExportEdge
+      );
       setReviewWithUrl({
         mediaType: "photo",
         blob: filteredBlob,
@@ -460,13 +526,19 @@ export function GuestCameraStudio() {
 
   const handleRefilterPhoto = async (filterId: CameraFilterId) => {
     if (!rawPickedImage) return;
-    const blob = await exportFilteredPhotoBlob(rawPickedImage, {
-      filterId,
-      intensity,
-      dateStamp,
-      mirror: false,
-      timeSeconds: 0,
-    });
+    const profile = profileRef.current;
+    const blob = await exportFilteredPhotoBlob(
+      rawPickedImage,
+      {
+        filterId,
+        intensity,
+        dateStamp,
+        mirror: false,
+        timeSeconds: 0,
+      },
+      profile.jpegQuality,
+      profile.maxExportEdge
+    );
     setActiveFilter(filterId);
     setReviewWithUrl({
       mediaType: "photo",
@@ -635,20 +707,10 @@ export function GuestCameraStudio() {
 
   const lastThumb = items.find((i) => i.mediaType === "photo");
   const [thumbFailed, setThumbFailed] = useState(false);
-  const [liveTimeStamp, setLiveTimeStamp] = useState(() => formatRetroDateStamp());
 
   useEffect(() => {
     setThumbFailed(false);
   }, [lastThumb?.id]);
-
-  useEffect(() => {
-    if (!dateStamp) return;
-    setLiveTimeStamp(formatRetroDateStamp());
-    const id = window.setInterval(() => {
-      setLiveTimeStamp(formatRetroDateStamp());
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [dateStamp]);
 
   return (
     <div className="fixed inset-0 h-[100dvh] w-full overflow-hidden overscroll-none bg-[#141210] text-[#FAF8F5] flex flex-col select-none">
@@ -722,18 +784,9 @@ export function GuestCameraStudio() {
               />
 
               {cameraState === "ready" && dateStamp ? (
-                <span
-                  className={`pointer-events-none absolute right-3 font-mono text-xs sm:text-sm font-bold text-[#FFB46A] tracking-wider ${
-                    activeFilter !== "asli" ? "top-3" : "bottom-3"
-                  }`}
-                  style={{
-                    textShadow:
-                      "0 1px 4px rgba(0,0,0,0.88), 0 0 8px rgba(255,102,24,0.85)",
-                  }}
-                  aria-hidden="true"
-                >
-                  {liveTimeStamp}
-                </span>
+                <LiveClockBadge
+                  positionClass={activeFilter !== "asli" ? "top-3" : "bottom-3"}
+                />
               ) : null}
 
               {isRecording ? (

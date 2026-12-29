@@ -6,6 +6,8 @@ import {
   CAMERA_FILTERS,
   CAMERA_FILTER_MAP,
   formatRetroDateStamp,
+  getAdaptiveCameraProfile,
+  getNextVisibleCount,
   isValidCameraFilterId,
 } from "../../src/lib/camera-filters.ts";
 import {
@@ -53,6 +55,21 @@ test("buildMediaFileName sanitizes guest names and prevents path traversal", () 
   assert.equal(fileName, "20261229_143015_Budi-Rina_portra400_abc123.jpg");
   assert.equal(fileName.includes(".."), false);
   assert.equal(fileName.includes("/"), false);
+});
+
+test("getAdaptiveCameraProfile downshifts for low-end devices and caps batching cleanly", () => {
+  const lowEnd = getAdaptiveCameraProfile({ hardwareConcurrency: 2, deviceMemory: 2 });
+  assert.equal(lowEnd.isLowEnd, true);
+  assert.equal(lowEnd.targetFps, 24);
+  assert.ok(lowEnd.videoBitsPerSecond < 2_000_000);
+  assert.ok(lowEnd.maxExportEdge <= 1280);
+
+  const standard = getAdaptiveCameraProfile({ hardwareConcurrency: 8, deviceMemory: 8 });
+  assert.equal(standard.isLowEnd, false);
+  assert.equal(standard.targetFps, 30);
+
+  assert.equal(getNextVisibleCount(18, 115, 18), 36);
+  assert.equal(getNextVisibleCount(108, 115, 18), 115);
 });
 
 test("video duration and size limits allow 3-minute clips (180s / 250MB)", () => {

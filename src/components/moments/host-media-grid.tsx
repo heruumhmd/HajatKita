@@ -1,9 +1,15 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { ExternalLink, Film, Image as ImageIcon, Trash2, Users } from "lucide-react";
 import { MediaThumbnail } from "@/components/moments/media-thumbnail";
-import { CAMERA_FILTER_MAP, isValidCameraFilterId } from "@/lib/camera-filters";
+import {
+  CAMERA_FILTER_MAP,
+  getNextVisibleCount,
+  isValidCameraFilterId,
+} from "@/lib/camera-filters";
+
+const HOST_GRID_BATCH_SIZE = 18;
 import type { GuestMediaItemDto } from "@/lib/moments-constants";
 import { showConfirmDialog, showToastError, showToastSuccess } from "@/lib/swal";
 
@@ -26,6 +32,9 @@ export function HostMediaGrid({
   requiresAuth = false,
   onRefresh,
 }: HostMediaGridProps) {
+  const [visibleCount, setVisibleCount] = useState(HOST_GRID_BATCH_SIZE);
+  const visibleItems = items.slice(0, visibleCount);
+  const remainingCount = items.length - visibleItems.length;
   const handleDelete = async (item: GuestMediaItemDto) => {
     const confirmed = await showConfirmDialog({
       title: "Hapus Media Ini?",
@@ -130,17 +139,19 @@ export function HostMediaGrid({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {items.map((item) => {
-              const filterLabel = isValidCameraFilterId(item.filterPreset)
-                ? CAMERA_FILTER_MAP[item.filterPreset].label
-                : item.filterPreset;
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {visibleItems.map((item) => {
+                const filterLabel = isValidCameraFilterId(item.filterPreset)
+                  ? CAMERA_FILTER_MAP[item.filterPreset].label
+                  : item.filterPreset;
 
-              return (
-                <article
-                  key={item.id}
-                  className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
-                >
+                return (
+                  <article
+                    key={item.id}
+                    style={{ contentVisibility: "auto" }}
+                    className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
+                  >
                   <div className="aspect-[4/3] bg-[#E6DFD3] relative overflow-hidden flex items-center justify-center">
                     <MediaThumbnail
                       src={item.previewUrl}
@@ -192,6 +203,20 @@ export function HostMediaGrid({
                 </article>
               );
             })}
+            </div>
+            {remainingCount > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setVisibleCount((prev) =>
+                    getNextVisibleCount(prev, items.length, HOST_GRID_BATCH_SIZE)
+                  )
+                }
+                className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-xs font-semibold text-[#1C1917] transition-colors"
+              >
+                Muat Lebih Banyak (sisa {remainingCount})
+              </button>
+            ) : null}
           </div>
         )}
       </div>

@@ -394,6 +394,7 @@ export class CameraFilterRenderer {
       if (this.posBuffer) this.gl.deleteBuffer(this.posBuffer);
       if (this.texBuffer) this.gl.deleteBuffer(this.texBuffer);
       if (this.program) this.gl.deleteProgram(this.program);
+      this.gl.getExtension("WEBGL_lose_context")?.loseContext();
     }
     this.gl = null;
     this.program = null;
@@ -407,14 +408,14 @@ export class CameraFilterRenderer {
 export async function exportFilteredPhotoBlob(
   source: DrawableSource,
   options: FilterRenderOptions,
-  quality = 0.92
+  quality = 0.88,
+  maxEdge = 1600
 ): Promise<Blob> {
   const dims = getSourceDimensions(source);
   if (dims.width === 0 || dims.height === 0) {
     throw new Error("Sumber gambar belum siap untuk disimpan.");
   }
 
-  const maxEdge = 2048;
   const scale = Math.min(1, maxEdge / Math.max(dims.width, dims.height));
   const outW = Math.max(1, Math.round(dims.width * scale));
   const outH = Math.max(1, Math.round(dims.height * scale));

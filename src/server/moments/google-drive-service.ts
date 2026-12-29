@@ -173,7 +173,11 @@ export async function verifyDriveUploadedFile(
   };
 }
 
+const MAX_THUMB_CACHE_ENTRIES = 60;
+const thumbCache = new Map<string, { bytes: Buffer; contentType: string }>();
+
 export async function deleteDriveFile(driveFileId: string): Promise<void> {
+  thumbCache.delete(driveFileId);
   if (isTestDriveModeEnabled()) {
     deleteMockDriveFile(driveFileId);
     return;
@@ -201,6 +205,13 @@ export async function fetchDrivePreviewBytes(
     return { bytes: item.bytes, contentType: item.mimeType };
   }
 
+  const cached = thumbCache.get(driveFileId);
+  if (cached) {
+    thumbCache.delete(driveFileId);
+    thumbCache.set(driveFileId, cached);
+    return cached;
+  }
+
   const { accessToken } = await getValidDriveAccessToken();
   const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=thumbnailLink,size&supportsAllDrives=true`;
   const metaRes = await fetch(metaUrl, {
@@ -211,15 +222,21 @@ export async function fetchDrivePreviewBytes(
     const meta = (await metaRes.json()) as { thumbnailLink?: string; size?: string };
     fileSize = Number(meta.size || 0);
     if (meta.thumbnailLink) {
-      const sizedThumbUrl = meta.thumbnailLink.replace(/=s\d+$/, "=s640");
+      const sizedThumbUrl = meta.thumbnailLink.replace(/=s\d+$/, "=s480");
       const thumbRes = await fetch(sizedThumbUrl, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (thumbRes.ok) {
-        return {
+        const result = {
           bytes: Buffer.from(await thumbRes.arrayBuffer()),
           contentType: thumbRes.headers.get("content-type") || "image/jpeg",
         };
+        if (thumbCache.size >= MAX_THUMB_CACHE_ENTRIES) {
+          const oldestKey = thumbCache.keys().next().value;
+          if (oldestKey) thumbCache.delete(oldestKey);
+        }
+        thumbCache.set(driveFileId, result);
+        return result;
       }
     }
   }

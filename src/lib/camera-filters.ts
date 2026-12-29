@@ -209,3 +209,57 @@ export function getSupportedVideoMimeType(): string {
   }
   return "";
 }
+
+export interface AdaptiveCameraProfile {
+  isLowEnd: boolean;
+  targetFps: number;
+  idealWidth: number;
+  idealHeight: number;
+  maxExportEdge: number;
+  jpegQuality: number;
+  videoBitsPerSecond: number;
+}
+
+export function getAdaptiveCameraProfile(device?: {
+  hardwareConcurrency?: number;
+  deviceMemory?: number;
+}): AdaptiveCameraProfile {
+  const nav =
+    typeof navigator !== "undefined"
+      ? (navigator as Navigator & { deviceMemory?: number })
+      : undefined;
+  const cores = device?.hardwareConcurrency ?? nav?.hardwareConcurrency;
+  const memory = device?.deviceMemory ?? nav?.deviceMemory;
+  const isLowEnd =
+    (typeof cores === "number" && cores <= 4) ||
+    (typeof memory === "number" && memory <= 4);
+
+  if (isLowEnd) {
+    return {
+      isLowEnd: true,
+      targetFps: 24,
+      idealWidth: 960,
+      idealHeight: 540,
+      maxExportEdge: 1280,
+      jpegQuality: 0.84,
+      videoBitsPerSecond: 1_400_000,
+    };
+  }
+  return {
+    isLowEnd: false,
+    targetFps: 30,
+    idealWidth: 1280,
+    idealHeight: 720,
+    maxExportEdge: 1600,
+    jpegQuality: 0.88,
+    videoBitsPerSecond: 2_400_000,
+  };
+}
+
+export function getNextVisibleCount(
+  current: number,
+  total: number,
+  batchSize = 18
+): number {
+  return Math.min(Math.max(0, total), Math.max(0, current) + Math.max(1, batchSize));
+}

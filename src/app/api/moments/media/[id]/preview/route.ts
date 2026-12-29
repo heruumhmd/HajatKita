@@ -58,7 +58,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": preview.contentType,
-        "Cache-Control": "private, max-age=300",
+        "Cache-Control": "private, max-age=86400, immutable",
         "X-Content-Type-Options": "nosniff",
       },
     });

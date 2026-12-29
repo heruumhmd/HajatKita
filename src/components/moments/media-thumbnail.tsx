@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Film, Image as ImageIcon } from "lucide-react";
 import type { MediaType } from "@/lib/moments-constants";
@@ -20,7 +20,30 @@ export function MediaThumbnail({
   sizes,
   className = "object-cover",
 }: MediaThumbnailProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "120px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   if (hasError) {
     return (
@@ -38,14 +61,23 @@ export function MediaThumbnail({
   }
 
   return (
-    <Image
-      src={src}
-      alt={alt}
-      fill
-      unoptimized
-      sizes={sizes}
-      className={className}
-      onError={() => setHasError(true)}
-    />
+    <div ref={containerRef} className="w-full h-full relative">
+      {isVisible ? (
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          unoptimized
+          loading="lazy"
+          decoding="async"
+          sizes={sizes}
+          className={`${className} transition-opacity duration-200 ${
+            isLoaded ? "opacity-100" : "opacity-0"
+          }`}
+          onLoad={() => setIsLoaded(true)}
+          onError={() => setHasError(true)}
+        />
+      ) : null}
+    </div>
   );
 }
