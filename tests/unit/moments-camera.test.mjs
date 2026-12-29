@@ -10,8 +10,10 @@ import {
 } from "../../src/lib/camera-filters.ts";
 import {
   buildMediaFileName,
+  formatDurationClock,
   uploadSessionRequestSchema,
   MAX_VIDEO_BYTES,
+  MAX_VIDEO_DURATION_SECONDS,
 } from "../../src/lib/moments-constants.ts";
 import {
   decryptSecret,
@@ -51,6 +53,14 @@ test("buildMediaFileName sanitizes guest names and prevents path traversal", () 
   assert.equal(fileName, "20261229_143015_Budi-Rina_portra400_abc123.jpg");
   assert.equal(fileName.includes(".."), false);
   assert.equal(fileName.includes("/"), false);
+});
+
+test("video duration and size limits allow 3-minute clips (180s / 250MB)", () => {
+  assert.equal(MAX_VIDEO_DURATION_SECONDS, 180);
+  assert.equal(MAX_VIDEO_BYTES, 250 * 1024 * 1024);
+  assert.equal(formatDurationClock(0), "0:00");
+  assert.equal(formatDurationClock(65), "1:05");
+  assert.equal(formatDurationClock(180), "3:00");
 });
 
 test("uploadSessionRequestSchema rejects invalid MIME and oversized videos", () => {

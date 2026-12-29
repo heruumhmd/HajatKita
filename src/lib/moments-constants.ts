@@ -3,9 +3,16 @@ import { z } from "zod";
 export const MAX_GUEST_PHOTOS = 100;
 export const MAX_GUEST_VIDEOS = 15;
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
-export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
 export const MAX_DIRECT_FALLBACK_BYTES = 4 * 1024 * 1024;
-export const MAX_VIDEO_DURATION_SECONDS = 60;
+export const MAX_VIDEO_DURATION_SECONDS = 180;
+
+export function formatDurationClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
 export const PENDING_UPLOAD_TTL_MINUTES = 15;
 
 export const DEFAULT_DRIVE_FOLDER_ID = "19gTkLralcABCUF8tazlTnr5lGi0cInE3";
@@ -156,7 +163,7 @@ export const uploadSessionRequestSchema = z
         message:
           val.mediaType === "photo"
             ? "Ukuran foto maksimal 15 MB."
-            : "Ukuran video maksimal 100 MB.",
+            : "Ukuran video maksimal 250 MB.",
       });
     }
   });

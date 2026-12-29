@@ -22,6 +22,7 @@ import {
   MAX_GUEST_PHOTOS,
   MAX_GUEST_VIDEOS,
   MAX_VIDEO_DURATION_SECONDS,
+  formatDurationClock,
   type GuestMediaItemDto,
   type GuestQuota,
   type MediaType,
@@ -74,6 +75,28 @@ function putWithProgress(
     xhr.onload = () => resolve({ status: xhr.status, bodyText: xhr.responseText });
     xhr.onerror = () => reject(new Error("NETWORK_ERROR"));
     xhr.send(blob);
+  });
+}
+
+function readVideoDurationSeconds(file: Blob): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    let settled = false;
+    const finish = (value: number | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(null), 2500);
+    video.onloadedmetadata = () => {
+      finish(Number.isFinite(video.duration) ? video.duration : null);
+    };
+    video.onerror = () => finish(null);
+    video.src = url;
   });
 }
 
@@ -390,6 +413,11 @@ export function GuestCameraStudio() {
     if (file.type.startsWith("video/")) {
       if (quota.videosUsed >= quota.videosLimit) {
         showToastError(`Kuota video penuh (${quota.videosLimit}/${quota.videosLimit}).`);
+        return;
+      }
+      const duration = await readVideoDurationSeconds(file);
+      if (duration !== null && duration > MAX_VIDEO_DURATION_SECONDS + 0.5) {
+        showToastError("Durasi video maksimal 3 menit per video.");
         return;
       }
       setRawPickedImage(null);
@@ -711,7 +739,7 @@ export function GuestCameraStudio() {
               {isRecording ? (
                 <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[#991B1B] text-white text-xs font-mono font-bold px-3 py-1 tabular-nums">
                   <span className="h-2 w-2 rounded-full bg-white animate-pulse" aria-hidden="true" />
-                  REC 0:{String(recordSeconds).padStart(2, "0")} / 1:00
+                  REC {formatDurationClock(recordSeconds)} / {formatDurationClock(MAX_VIDEO_DURATION_SECONDS)}
                 </span>
               ) : null}
 
