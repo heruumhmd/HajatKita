@@ -46,6 +46,9 @@ export async function GET(req: NextRequest) {
 
     const folderId = getMomentsDriveFolderId();
     const folder = await verifyDriveFolderWritable(tokens.accessToken, folderId);
+    if (!folder.canAddChildren) {
+      return redirectWithStatus(req, "error", "folder_read_only");
+    }
     const connectedEmail = await fetchGoogleAccountEmail(tokens.accessToken);
 
     await saveDriveConnection({

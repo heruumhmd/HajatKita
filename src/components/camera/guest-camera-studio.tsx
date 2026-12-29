@@ -46,6 +46,14 @@ const INITIAL_QUOTA: GuestQuota = {
   videosLimit: MAX_GUEST_VIDEOS,
 };
 
+async function safeJson<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 function putWithProgress(
   url: string,
   blob: Blob,
@@ -449,15 +457,18 @@ export function GuestCameraStudio() {
           guestName,
         }),
       });
-      const initData = (await initRes.json()) as {
+      const initData = await safeJson<{
         success?: boolean;
         message?: string;
         mediaId?: string;
         uploadUrl?: string;
         fallbackDirectUrl?: string | null;
-      };
-      if (!initRes.ok || !initData.mediaId || !initData.uploadUrl) {
-        setUploadError(initData.message || "Gagal menyiapkan unggahan.");
+      }>(initRes);
+      if (!initRes.ok || !initData?.mediaId || !initData?.uploadUrl) {
+        if (initRes.status === 503) setDriveReady(false);
+        setUploadError(
+          initData?.message || `Gagal menyiapkan unggahan (HTTP ${initRes.status}).`
+        );
         return;
       }
 
@@ -487,13 +498,15 @@ export function GuestCameraStudio() {
             body: JSON.stringify({ driveFileId: parsedPut.id }),
           }
         );
-        const completeData = (await completeRes.json()) as {
+        const completeData = await safeJson<{
           message?: string;
           item?: GuestMediaItemDto;
           quota?: GuestQuota;
-        };
-        if (!completeRes.ok || !completeData.item) {
-          setUploadError(completeData.message || "Gagal memverifikasi unggahan Drive.");
+        }>(completeRes);
+        if (!completeRes.ok || !completeData?.item) {
+          setUploadError(
+            completeData?.message || `Gagal memverifikasi unggahan Drive (HTTP ${completeRes.status}).`
+          );
           return;
         }
         completedItem = completeData.item;
@@ -509,13 +522,15 @@ export function GuestCameraStudio() {
           headers: { "Content-Type": capture.mimeType },
           body: capture.blob,
         });
-        const fallbackData = (await fallbackRes.json()) as {
+        const fallbackData = await safeJson<{
           message?: string;
           item?: GuestMediaItemDto;
           quota?: GuestQuota;
-        };
-        if (!fallbackRes.ok || !fallbackData.item) {
-          setUploadError(fallbackData.message || "Gagal mengunggah melalui jalur cadangan.");
+        }>(fallbackRes);
+        if (!fallbackRes.ok || !fallbackData?.item) {
+          setUploadError(
+            fallbackData?.message || `Gagal mengunggah melalui jalur cadangan (HTTP ${fallbackRes.status}).`
+          );
           return;
         }
         completedItem = fallbackData.item;
@@ -536,7 +551,9 @@ export function GuestCameraStudio() {
           : "Foto berhasil disimpan ke Google Drive!"
       );
     } catch {
-      setUploadError("Terjadi gangguan jaringan. Silakan coba unggah lagi.");
+      setUploadError(
+        "Server tidak dapat dijangkau atau koneksi internet terputus. Pastikan server berjalan lalu coba lagi."
+      );
     } finally {
       setIsUploading(false);
     }

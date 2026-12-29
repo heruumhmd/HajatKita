@@ -31,7 +31,18 @@ export default function MomentsHostPage() {
         window.history.replaceState({}, "", "/moments");
       } else if (driveParam === "error") {
         const reason = params.get("reason") || "unknown";
-        showToastError(`Gagal menghubungkan Google Drive (${reason}).`);
+        const reasonMessages: Record<string, string> = {
+          folder_read_only:
+            "Akun Google tersebut tidak memiliki izin tulis (Editor) pada folder Drive tujuan.",
+          missing_refresh_token:
+            "Google tidak mengembalikan izin akses permanen. Hapus izin lama lalu hubungkan ulang Drive.",
+          access_denied: "Izin akses Google Drive dibatalkan.",
+          state_mismatch: "Sesi otorisasi tidak cocok. Silakan coba hubungkan ulang Drive.",
+          invalid_state: "Permintaan otorisasi tidak lengkap. Silakan coba lagi.",
+          connect_failed:
+            "Gagal memverifikasi folder Google Drive. Pastikan Google Drive API aktif di Google Cloud Console.",
+        };
+        showToastError(reasonMessages[reason] || `Gagal menghubungkan Google Drive (${reason}).`);
         window.history.replaceState({}, "", "/moments");
       }
     }
