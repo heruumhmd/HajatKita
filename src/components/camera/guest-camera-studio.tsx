@@ -6,11 +6,11 @@ import {
   Calendar,
   Camera,
   Film,
+  ImagePlus,
   Images,
-  RefreshCcw,
   SlidersHorizontal,
   Square,
-  Upload,
+  SwitchCamera,
   User,
 } from "lucide-react";
 import {
@@ -606,6 +606,11 @@ export function GuestCameraStudio() {
   };
 
   const lastThumb = items.find((i) => i.mediaType === "photo");
+  const [thumbFailed, setThumbFailed] = useState(false);
+
+  useEffect(() => {
+    setThumbFailed(false);
+  }, [lastThumb?.id]);
 
   return (
     <div className="fixed inset-0 h-[100dvh] w-full overflow-hidden overscroll-none bg-[#141210] text-[#FAF8F5] flex flex-col select-none">
@@ -626,20 +631,20 @@ export function GuestCameraStudio() {
             aria-pressed={dateStamp}
             aria-label="Toggle cap tanggal retro"
             title="Cap Tanggal Retro"
-            className={`min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] font-semibold border transition-colors shrink-0 ${
+            className={`h-10 w-10 sm:w-auto sm:h-11 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold border transition-colors shrink-0 ${
               dateStamp
                 ? "bg-[#8C3B2B] text-white border-[#8C3B2B]"
                 : "bg-[#221E1A] text-[#E6DFD3] border-[#3A332C] hover:border-[#C29B52]"
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Tanggal</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsNameOpen(true)}
-            className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-full bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] px-3 text-xs font-semibold text-[#FAF8F5] transition-colors shrink-0"
+            className="h-10 sm:h-11 inline-flex items-center gap-1.5 rounded-full bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] px-3 text-xs font-semibold text-[#FAF8F5] transition-colors shrink-0"
             aria-label="Atur nama tamu"
           >
             <User className="w-3.5 h-3.5 text-[#C29B52] shrink-0" aria-hidden="true" />
@@ -657,155 +662,168 @@ export function GuestCameraStudio() {
       ) : null}
 
       <main className="flex-1 min-h-0 w-full flex flex-col [@media(max-height:500px)_and_(orientation:landscape)]:flex-row overflow-hidden">
-        <div className="flex-1 min-h-0 min-w-0 relative flex items-center justify-center sm:p-3 bg-[#0E0C0A]">
-          <div className="relative w-full h-full sm:max-w-3xl sm:rounded-2xl overflow-hidden bg-[#0E0C0A] sm:border sm:border-[#2C2620] flex items-center justify-center">
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              autoPlay
-              className="hidden"
-              aria-hidden="true"
-            />
-            <canvas
-              ref={compositeCanvasRef}
-              className="hidden"
-              aria-hidden="true"
-            />
-            <canvas
-              ref={canvasRef}
-              className={`w-full h-full object-cover ${cameraState === "ready" ? "block" : "hidden"}`}
-            />
-
-            {cameraState === "ready" && dateStamp ? (
-              <span
-                className={`pointer-events-none absolute right-3 font-mono text-xs sm:text-sm font-bold text-[#FFB46A] tracking-wider ${
-                  activeFilter !== "asli" ? "top-3" : "bottom-3"
-                }`}
-                style={{ textShadow: "0 0 8px rgba(255,102,24,0.85)" }}
+        <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden bg-[#0E0C0A]">
+          <div className="flex-1 min-h-0 min-w-0 relative flex items-center justify-center sm:p-2.5 bg-[#0E0C0A]">
+            <div className="relative w-full h-full sm:max-w-[920px] sm:rounded-2xl overflow-hidden bg-[#0E0C0A] sm:border sm:border-[#2C2620] flex items-center justify-center">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                autoPlay
+                className="hidden"
                 aria-hidden="true"
-              >
-                {formatRetroDateStamp()}
-              </span>
-            ) : null}
+              />
+              <canvas
+                ref={compositeCanvasRef}
+                className="hidden"
+                aria-hidden="true"
+              />
+              <canvas
+                ref={canvasRef}
+                className={`w-full h-full object-cover ${cameraState === "ready" ? "block" : "hidden"}`}
+              />
 
-            {isRecording ? (
-              <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[#991B1B] text-white text-xs font-mono font-bold px-3 py-1 tabular-nums">
-                <span className="h-2 w-2 rounded-full bg-white animate-pulse" aria-hidden="true" />
-                REC 0:{String(recordSeconds).padStart(2, "0")} / 1:00
-              </span>
-            ) : null}
-
-            {flashActive ? (
-              <div className="pointer-events-none absolute inset-0 bg-white/85" aria-hidden="true" />
-            ) : null}
-
-            {cameraState !== "ready" ? (
-              <div className="p-4 text-center space-y-2.5 max-w-xs">
-                <Camera className="w-8 h-8 sm:w-10 sm:h-10 text-[#C29B52] mx-auto" aria-hidden="true" />
-                <p className="text-xs sm:text-sm text-[#E6DFD3] leading-relaxed">
-                  {cameraState === "loading"
-                    ? "Menyiapkan lensa kamera..."
-                    : cameraError || "Kamera belum dapat diakses."}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] px-4 text-xs sm:text-sm font-semibold text-white transition-colors"
-                >
-                  <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Pilih dari Galeri</span>
-                </button>
-              </div>
-            ) : null}
-
-            {activeFilter !== "asli" ? (
-              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 bg-[#141210]/80 backdrop-blur-sm border border-[#3A332C] rounded-full px-3 py-1 flex items-center gap-2 w-[min(240px,84%)]">
-                <SlidersHorizontal
-                  className="w-3.5 h-3.5 text-[#C29B52] shrink-0"
+              {cameraState === "ready" && dateStamp ? (
+                <span
+                  className={`pointer-events-none absolute right-3 font-mono text-xs sm:text-sm font-bold text-[#FFB46A] tracking-wider ${
+                    activeFilter !== "asli" ? "top-3" : "bottom-3"
+                  }`}
+                  style={{
+                    textShadow:
+                      "0 1px 4px rgba(0,0,0,0.88), 0 0 8px rgba(255,102,24,0.85)",
+                  }}
                   aria-hidden="true"
-                />
-                <label htmlFor="camera-filter-intensity" className="sr-only">
-                  Intensitas Filter
-                </label>
-                <input
-                  id="camera-filter-intensity"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={Math.round(intensity * 100)}
-                  onChange={(e) => setIntensity(Number(e.target.value) / 100)}
-                  className="flex-1 min-w-0 accent-[#C29B52] cursor-pointer"
-                />
-                <span className="text-[11px] font-mono tabular-nums text-[#E6DFD3] w-8 text-right shrink-0">
-                  {Math.round(intensity * 100)}%
+                >
+                  {formatRetroDateStamp()}
                 </span>
-              </div>
-            ) : null}
+              ) : null}
+
+              {isRecording ? (
+                <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[#991B1B] text-white text-xs font-mono font-bold px-3 py-1 tabular-nums">
+                  <span className="h-2 w-2 rounded-full bg-white animate-pulse" aria-hidden="true" />
+                  REC 0:{String(recordSeconds).padStart(2, "0")} / 1:00
+                </span>
+              ) : null}
+
+              {flashActive ? (
+                <div className="pointer-events-none absolute inset-0 bg-white/85" aria-hidden="true" />
+              ) : null}
+
+              {cameraState !== "ready" ? (
+                <div className="p-4 text-center space-y-2.5 max-w-xs">
+                  <Camera className="w-8 h-8 sm:w-10 sm:h-10 text-[#C29B52] mx-auto" aria-hidden="true" />
+                  <p className="text-xs sm:text-sm text-[#E6DFD3] leading-relaxed">
+                    {cameraState === "loading"
+                      ? "Menyiapkan lensa kamera..."
+                      : cameraError || "Kamera belum dapat diakses."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] px-4 text-xs sm:text-sm font-semibold text-white transition-colors"
+                  >
+                    <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Pilih dari Galeri</span>
+                  </button>
+                </div>
+              ) : null}
+
+              {activeFilter !== "asli" ? (
+                <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 bg-[#141210]/80 backdrop-blur-sm border border-[#3A332C] rounded-full px-3 py-1 flex items-center gap-2 w-[min(240px,84%)]">
+                  <SlidersHorizontal
+                    className="w-3.5 h-3.5 text-[#C29B52] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="camera-filter-intensity" className="sr-only">
+                    Intensitas Filter
+                  </label>
+                  <input
+                    id="camera-filter-intensity"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(intensity * 100)}
+                    onChange={(e) => setIntensity(Number(e.target.value) / 100)}
+                    className="flex-1 min-w-0 accent-[#C29B52] cursor-pointer"
+                  />
+                  <span className="text-[11px] font-mono tabular-nums text-[#E6DFD3] w-8 text-right shrink-0">
+                    {Math.round(intensity * 100)}%
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="shrink-0 bg-[#141210] border-t border-[#2C2620] px-3 sm:px-4 py-1.5">
+            <div className="max-w-[920px] w-full mx-auto">
+              <FilterStrip
+                activeFilter={activeFilter}
+                onSelectFilter={setActiveFilter}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="shrink-0 bg-[#141210] border-t border-[#2C2620] [@media(max-height:500px)_and_(orientation:landscape)]:border-t-0 [@media(max-height:500px)_and_(orientation:landscape)]:border-l [@media(max-height:500px)_and_(orientation:landscape)]:w-[240px] [@media(max-height:500px)_and_(orientation:landscape)]:flex [@media(max-height:500px)_and_(orientation:landscape)]:flex-col [@media(max-height:500px)_and_(orientation:landscape)]:justify-center px-3 sm:px-4 pt-2 pb-safe">
-          <div className="max-w-2xl w-full mx-auto space-y-2">
-            <FilterStrip
-              activeFilter={activeFilter}
-              onSelectFilter={setActiveFilter}
-            />
-
-            <div className="flex items-center justify-center gap-2">
+        <div className="shrink-0 bg-[#141210] px-3 sm:px-4 pt-1 pb-safe [@media(max-height:500px)_and_(orientation:landscape)]:border-l [@media(max-height:500px)_and_(orientation:landscape)]:border-[#2C2620] [@media(max-height:500px)_and_(orientation:landscape)]:w-[136px] [@media(max-height:500px)_and_(orientation:landscape)]:px-2 [@media(max-height:500px)_and_(orientation:landscape)]:py-2 [@media(max-height:500px)_and_(orientation:landscape)]:flex [@media(max-height:500px)_and_(orientation:landscape)]:flex-col [@media(max-height:500px)_and_(orientation:landscape)]:items-center [@media(max-height:500px)_and_(orientation:landscape)]:justify-between">
+          <div className="max-w-[920px] w-full mx-auto flex flex-col gap-1.5 [@media(max-height:500px)_and_(orientation:landscape)]:h-full [@media(max-height:500px)_and_(orientation:landscape)]:justify-between [@media(max-height:500px)_and_(orientation:landscape)]:items-center">
+            <div className="flex items-center justify-center gap-1.5">
               <button
                 type="button"
                 disabled={isRecording}
                 onClick={() => setMode("photo")}
-                className={`min-h-[32px] inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                className={`min-h-[30px] inline-flex items-center gap-1 rounded-full px-3 text-[11px] sm:text-xs font-semibold transition-colors ${
                   mode === "photo"
                     ? "bg-[#C29B52] text-[#141210]"
                     : "bg-[#221E1A] text-[#E6DFD3] hover:bg-[#312B25]"
                 }`}
               >
-                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Foto</span>
               </button>
               <button
                 type="button"
                 disabled={isRecording}
                 onClick={() => setMode("video")}
-                className={`min-h-[32px] inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                className={`min-h-[30px] inline-flex items-center gap-1 rounded-full px-3 text-[11px] sm:text-xs font-semibold transition-colors ${
                   mode === "video"
                     ? "bg-[#C29B52] text-[#141210]"
                     : "bg-[#221E1A] text-[#E6DFD3] hover:bg-[#312B25]"
                 }`}
               >
-                <Film className="w-3.5 h-3.5" aria-hidden="true" />
+                <Film className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Video</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-3 items-center gap-2 pt-0.5 pb-1">
+            <div className="grid grid-cols-3 items-center gap-2 pb-1 [@media(max-height:500px)_and_(orientation:landscape)]:flex [@media(max-height:500px)_and_(orientation:landscape)]:flex-col [@media(max-height:500px)_and_(orientation:landscape)]:items-center [@media(max-height:500px)_and_(orientation:landscape)]:justify-around [@media(max-height:500px)_and_(orientation:landscape)]:flex-1 [@media(max-height:500px)_and_(orientation:landscape)]:w-full [@media(max-height:500px)_and_(orientation:landscape)]:pb-0">
               <button
                 type="button"
                 onClick={() => setIsRollOpen(true)}
-                className="justify-self-start h-12 w-12 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center overflow-hidden relative transition-colors"
+                className="justify-self-start [@media(max-height:500px)_and_(orientation:landscape)]:order-2 inline-flex flex-col items-center gap-0.5 text-[#E6DFD3] hover:text-white transition-colors"
                 aria-label={`Buka Rol Saya (${items.length} file)`}
               >
-                {lastThumb ? (
-                  <Image
-                    src={lastThumb.previewUrl}
-                    alt="Foto terakhir Anda"
-                    width={48}
-                    height={48}
-                    unoptimized
-                    className="w-12 h-12 object-cover"
-                  />
-                ) : (
-                  <Images className="w-5 h-5 text-[#E6DFD3]" aria-hidden="true" />
-                )}
-                {items.length > 0 ? (
-                  <span className="absolute top-0.5 right-0.5 rounded-full bg-[#8C3B2B] text-white text-[10px] font-bold px-1.5 leading-tight">
-                    {items.length}
-                  </span>
-                ) : null}
+                <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center overflow-hidden relative">
+                  {lastThumb && !thumbFailed ? (
+                    <Image
+                      src={lastThumb.previewUrl}
+                      alt="Foto terakhir Anda"
+                      width={44}
+                      height={44}
+                      unoptimized
+                      onError={() => setThumbFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Images className="w-4 h-4 sm:w-5 sm:h-5 text-[#E6DFD3]" aria-hidden="true" />
+                  )}
+                  {items.length > 0 ? (
+                    <span className="absolute top-0.5 right-0.5 rounded-full bg-[#8C3B2B] text-white text-[10px] font-bold px-1.5 leading-tight">
+                      {items.length}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-[10px] font-medium leading-none">Rol</span>
               </button>
 
               <button
@@ -826,26 +844,29 @@ export function GuestCameraStudio() {
                     ? "Hentikan rekaman video"
                     : "Mulai rekam video"
                 }
-                className="justify-self-center h-[64px] w-[64px] sm:h-[70px] sm:w-[70px] rounded-full border-4 border-[#FAF8F5] flex items-center justify-center transition-transform active:scale-95 shrink-0"
+                className="justify-self-center [@media(max-height:500px)_and_(orientation:landscape)]:order-1 h-[62px] w-[62px] sm:h-[68px] sm:w-[68px] [@media(max-height:500px)_and_(orientation:landscape)]:h-[60px] [@media(max-height:500px)_and_(orientation:landscape)]:w-[60px] rounded-full border-4 border-[#FAF8F5] flex items-center justify-center transition-transform active:scale-95 shrink-0"
               >
                 {mode === "photo" ? (
-                  <span className="h-[48px] w-[48px] sm:h-[52px] sm:w-[52px] rounded-full bg-[#FAF8F5]" />
+                  <span className="h-[46px] w-[46px] sm:h-[50px] sm:w-[50px] [@media(max-height:500px)_and_(orientation:landscape)]:h-[44px] [@media(max-height:500px)_and_(orientation:landscape)]:w-[44px] rounded-full bg-[#FAF8F5]" />
                 ) : isRecording ? (
                   <Square className="w-6 h-6 fill-[#DC2626] text-[#DC2626]" aria-hidden="true" />
                 ) : (
-                  <span className="h-[48px] w-[48px] sm:h-[52px] sm:w-[52px] rounded-full bg-[#8C3B2B]" />
+                  <span className="h-[46px] w-[46px] sm:h-[50px] sm:w-[50px] [@media(max-height:500px)_and_(orientation:landscape)]:h-[44px] [@media(max-height:500px)_and_(orientation:landscape)]:w-[44px] rounded-full bg-[#8C3B2B]" />
                 )}
               </button>
 
-              <div className="justify-self-end flex items-center gap-1.5 sm:gap-2">
+              <div className="justify-self-end [@media(max-height:500px)_and_(orientation:landscape)]:order-3 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="h-11 w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center text-[#E6DFD3] transition-colors"
+                  className="inline-flex flex-col items-center gap-0.5 text-[#E6DFD3] hover:text-white transition-colors"
                   aria-label="Pilih foto atau video dari galeri"
                   title="Pilih dari Galeri"
                 >
-                  <Upload className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center">
+                    <ImagePlus className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[10px] font-medium leading-none">Galeri</span>
                 </button>
                 <button
                   type="button"
@@ -853,11 +874,14 @@ export function GuestCameraStudio() {
                   onClick={() =>
                     setFacingMode((prev) => (prev === "environment" ? "user" : "environment"))
                   }
-                  className="h-11 w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center text-[#E6DFD3] transition-colors disabled:opacity-50"
+                  className="inline-flex flex-col items-center gap-0.5 text-[#E6DFD3] hover:text-white transition-colors disabled:opacity-50"
                   aria-label="Ganti kamera depan atau belakang"
-                  title="Ganti Kamera"
+                  title="Balik Kamera"
                 >
-                  <RefreshCcw className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center">
+                    <SwitchCamera className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[10px] font-medium leading-none">Balik</span>
                 </button>
               </div>
             </div>

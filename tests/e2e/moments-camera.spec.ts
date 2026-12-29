@@ -141,10 +141,14 @@ test.describe("E2E: QR Guest Camera & Host Moments", () => {
       const metrics = await page.evaluate(() => {
         const shutter = document.querySelector('button[aria-label="Ambil foto"]');
         const roll = document.querySelector('button[aria-label^="Buka Rol Saya"]');
+        const galeri = document.querySelector('button[aria-label="Pilih foto atau video dari galeri"]');
+        const switchCam = document.querySelector('button[aria-label="Ganti kamera depan atau belakang"]');
+        const tanggal = document.querySelector('button[aria-label="Toggle cap tanggal retro"]');
+        const nama = document.querySelector('button[aria-label="Atur nama tamu"]');
         const h1 = document.querySelector("h1");
         const box = (el: Element | null) => {
           const r = el?.getBoundingClientRect();
-          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height } : null;
         };
         return {
           innerWidth: window.innerWidth,
@@ -153,9 +157,21 @@ test.describe("E2E: QR Guest Camera & Host Moments", () => {
           scrollHeight: document.documentElement.scrollHeight,
           shutter: box(shutter),
           roll: box(roll),
+          galeri: box(galeri),
+          switchCam: box(switchCam),
+          tanggal: box(tanggal),
+          nama: box(nama),
           h1: box(h1),
         };
       });
+
+      const overlaps = (
+        a: { top: number; bottom: number; left: number; right: number } | null,
+        b: { top: number; bottom: number; left: number; right: number } | null
+      ) => {
+        if (!a || !b) return false;
+        return a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      };
 
       expect(
         metrics.scrollWidth,
@@ -169,7 +185,20 @@ test.describe("E2E: QR Guest Camera & Host Moments", () => {
       expect(metrics.shutter, `Missing shutter at ${vp.label}`).not.toBeNull();
       expect(metrics.shutter!.bottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
       expect(metrics.roll!.bottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
+      expect(metrics.galeri!.bottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
+      expect(metrics.switchCam!.bottom).toBeLessThanOrEqual(metrics.innerHeight + 1);
       expect(metrics.h1!.top).toBeGreaterThanOrEqual(0);
+
+      // Strict pairwise zero-overlap checks across all camera controls
+      expect(overlaps(metrics.shutter, metrics.galeri), `Shutter overlaps Galeri at ${vp.label}`).toBe(false);
+      expect(overlaps(metrics.shutter, metrics.roll), `Shutter overlaps Rol at ${vp.label}`).toBe(false);
+      expect(overlaps(metrics.shutter, metrics.switchCam), `Shutter overlaps Balik at ${vp.label}`).toBe(false);
+      expect(overlaps(metrics.galeri, metrics.switchCam), `Galeri overlaps Balik at ${vp.label}`).toBe(false);
+      expect(overlaps(metrics.tanggal, metrics.nama), `Tanggal overlaps Nama at ${vp.label}`).toBe(false);
+
+      if (vp.label === "Android compact" || vp.label === "iPhone 14/15") {
+        expect(metrics.tanggal!.width, `Tanggal should be circular (>=39px) at ${vp.label}`).toBeGreaterThanOrEqual(39);
+      }
     }
 
     expect(pageErrors).toHaveLength(0);
