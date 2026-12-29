@@ -25,6 +25,7 @@ import {
   TrendingUp,
   PanelLeftClose,
   PanelLeftOpen,
+  Camera,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
@@ -64,6 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Persiapan & Hari H",
     items: [
       { label: "Tamu & Hadiah", href: "/guests", icon: Users },
+      { label: "Momen Tamu", href: "/moments", icon: Camera },
       { label: "Akad & Resepsi", href: "/ceremony", icon: Gem },
       { label: "Seserahan", href: "/seserahan", icon: Gift },
       { label: "Barang Pasca-Nikah", href: "/post-wedding", icon: Home },
@@ -149,7 +151,7 @@ export function AppSidebar({
   ) => {
     const isDrawer = variant === "drawer";
     return (
-      <div className={compact ? "space-y-1.5" : isDrawer ? "space-y-3.5" : "space-y-2.5"}>
+      <div className={compact ? "space-y-1" : isDrawer ? "space-y-3.5" : "space-y-1.5"}>
         {NAV_GROUPS.map((group, groupIdx) => (
           <div
             key={group.title}
@@ -211,7 +213,7 @@ export function AppSidebar({
                   onClick={closeOnClick ? onClose : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={`group flex items-center justify-between gap-2 px-2.5 rounded-lg font-medium transition-colors ${
-                    isDrawer ? "min-h-[44px] py-2 text-xs" : "min-h-[34px] py-1.5 text-[13px]"
+                    isDrawer ? "min-h-[44px] py-2 text-xs" : "min-h-[31px] py-1 text-[13px]"
                   } ${
                     isActive
                       ? "bg-[#8C3B2B] text-white font-semibold"

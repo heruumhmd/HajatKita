@@ -177,4 +177,49 @@ export async function ensureSchemaMigrations(): Promise<void> {
     WHERE primary_user_email IS NOT NULL AND primary_user_email != ''
       AND is_partner_connected = FALSE;
   `;
+
+  await db`
+    CREATE TABLE IF NOT EXISTS drive_connections (
+      id VARCHAR(64) PRIMARY KEY,
+      folder_id VARCHAR(128) NOT NULL,
+      folder_name VARCHAR(255),
+      connected_email VARCHAR(255),
+      encrypted_refresh_token TEXT NOT NULL,
+      connected_by_email VARCHAR(255),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `;
+
+  await db`
+    CREATE TABLE IF NOT EXISTS guest_camera_sessions (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      session_hash VARCHAR(64) UNIQUE NOT NULL,
+      guest_name VARCHAR(80),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      last_seen_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `;
+  await db`CREATE INDEX IF NOT EXISTS idx_guest_camera_sessions_last_seen ON guest_camera_sessions (last_seen_at);`;
+
+  await db`
+    CREATE TABLE IF NOT EXISTS guest_media_items (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      session_id UUID NOT NULL REFERENCES guest_camera_sessions(id) ON DELETE CASCADE,
+      media_type VARCHAR(16) NOT NULL CHECK (media_type IN ('photo', 'video')),
+      status VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'uploaded', 'deleted')),
+      drive_file_id VARCHAR(128),
+      drive_web_view_link TEXT,
+      file_name VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(100) NOT NULL,
+      byte_size INTEGER NOT NULL DEFAULT 0,
+      filter_preset VARCHAR(40) NOT NULL DEFAULT 'asli',
+      guest_name VARCHAR(80),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      deleted_at TIMESTAMPTZ
+    );
+  `;
+  await db`CREATE INDEX IF NOT EXISTS idx_guest_media_session_status_type ON guest_media_items (session_id, status, media_type);`;
+  await db`CREATE INDEX IF NOT EXISTS idx_guest_media_created_at ON guest_media_items (created_at DESC);`;
+  await db`CREATE INDEX IF NOT EXISTS idx_guest_media_drive_file_id ON guest_media_items (drive_file_id);`;
 }

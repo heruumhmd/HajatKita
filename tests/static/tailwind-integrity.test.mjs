@@ -65,6 +65,7 @@ test("Static Suite: Tailwind Production CSS Integrity", async (t) => {
       "budget",
       "ceremony",
       "guests",
+      "moments",
       "post-wedding",
       "rundown",
       "savings",

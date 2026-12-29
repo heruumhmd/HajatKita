@@ -26,6 +26,8 @@ const envSchema = z.object({
   AUTH_GOOGLE_SECRET: z.string().trim().optional(),
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  GOOGLE_DRIVE_FOLDER_ID: z.string().trim().optional(),
+  GOOGLE_DRIVE_REFRESH_TOKEN: z.string().trim().optional(),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -41,6 +43,8 @@ export function validateServerEnv(source: Record<string, string | undefined> = p
     AUTH_GOOGLE_SECRET: source.AUTH_GOOGLE_SECRET || undefined,
     GOOGLE_CLIENT_ID: source.GOOGLE_CLIENT_ID || undefined,
     GOOGLE_CLIENT_SECRET: source.GOOGLE_CLIENT_SECRET || undefined,
+    GOOGLE_DRIVE_FOLDER_ID: source.GOOGLE_DRIVE_FOLDER_ID || undefined,
+    GOOGLE_DRIVE_REFRESH_TOKEN: source.GOOGLE_DRIVE_REFRESH_TOKEN || undefined,
   };
 
   const parsed = envSchema.safeParse(normalized);
@@ -72,6 +76,13 @@ export function getGoogleOAuthCredentials(): { clientId: string; clientSecret: s
     clientId: process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID || "",
     clientSecret: process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET || "",
   };
+}
+
+export function getMomentsDriveFolderId(): string {
+  const configured = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
+  return configured && configured.length > 0
+    ? configured
+    : "19gTkLralcABCUF8tazlTnr5lGi0cInE3";
 }
 
 export function isHttpsRuntime(): boolean {

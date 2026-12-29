@@ -130,3 +130,64 @@ export const rateLimits = pgTable(
   },
   (table) => [index("idx_rate_limits_reset_at").on(table.resetAt)]
 );
+
+// 5. Google Drive Connection for Guest Moments Camera
+export const driveConnections = pgTable("drive_connections", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  folderId: varchar("folder_id", { length: 128 }).notNull(),
+  folderName: varchar("folder_name", { length: 255 }),
+  connectedEmail: varchar("connected_email", { length: 255 }),
+  encryptedRefreshToken: text("encrypted_refresh_token").notNull(),
+  connectedByEmail: varchar("connected_by_email", { length: 255 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+// 6. Anonymous Guest Camera Sessions (HttpOnly cookie SHA-256 hash)
+export const guestCameraSessions = pgTable(
+  "guest_camera_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sessionHash: varchar("session_hash", { length: 64 }).unique().notNull(),
+    guestName: varchar("guest_name", { length: 80 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [index("idx_guest_camera_sessions_last_seen").on(table.lastSeenAt)]
+);
+
+// 7. Guest Captured Media Metadata & Per-Guest Quota Tracking
+export const guestMediaItems = pgTable(
+  "guest_media_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => guestCameraSessions.id, { onDelete: "cascade" }),
+    mediaType: varchar("media_type", { length: 16 }).notNull(),
+    status: varchar("status", { length: 16 }).notNull().default("pending"),
+    driveFileId: varchar("drive_file_id", { length: 128 }),
+    driveWebViewLink: text("drive_web_view_link"),
+    fileName: varchar("file_name", { length: 255 }).notNull(),
+    mimeType: varchar("mime_type", { length: 100 }).notNull(),
+    byteSize: integer("byte_size").notNull().default(0),
+    filterPreset: varchar("filter_preset", { length: 40 }).notNull().default("asli"),
+    guestName: varchar("guest_name", { length: 80 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("idx_guest_media_session_status_type").on(
+      table.sessionId,
+      table.status,
+      table.mediaType
+    ),
+    index("idx_guest_media_created_at").on(table.createdAt.desc()),
+    index("idx_guest_media_drive_file_id").on(table.driveFileId),
+    check("chk_guest_media_type", sql`${table.mediaType} IN ('photo', 'video')`),
+    check(
+      "chk_guest_media_status",
+      sql`${table.status} IN ('pending', 'uploaded', 'deleted')`
+    ),
+  ]
+);

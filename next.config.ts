@@ -6,7 +6,8 @@ const CSP_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://lh3.googleusercontent.com https://images.unsplash.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "media-src 'self' blob:",
+  "connect-src 'self' https://www.googleapis.com",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.google.com",
@@ -51,7 +52,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value: "camera=(self), microphone=(self), geolocation=()",
           },
           {
             key: "Strict-Transport-Security",

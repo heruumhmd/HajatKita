@@ -15,6 +15,8 @@ test("Static Suite: Internal Route and Link Integrity", async (t) => {
     "/ceremony",
     "/guests",
     "/invitation",
+    "/moments",
+    "/camera",
     "/post-wedding",
     "/registry",
     "/rundown",

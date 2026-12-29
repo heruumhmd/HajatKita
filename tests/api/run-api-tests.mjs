@@ -76,6 +76,13 @@ const dbResult = runApiSuite(
 );
 if (!dbResult.ok) console.log(dbResult.output);
 
+// 6. Moments Guest Camera API & Quota/IDOR Integration Suite
+const momentsResult = runApiSuite(
+  "Moments Guest Camera (Quota 100/15, Delete Restore, IDOR, Host Auth)",
+  "npx tsx --test tests/api/moments.test.mjs"
+);
+if (!momentsResult.ok) console.log(momentsResult.output);
+
 console.log("\n=======================================================");
 if (failures === 0) {
   console.log("🎉 ALL API SECURITY SPECIFICATIONS PASSED!");

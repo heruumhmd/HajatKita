@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { encode } from "uqr";
+import {
+  CAMERA_FILTERS,
+  CAMERA_FILTER_MAP,
+  formatRetroDateStamp,
+  isValidCameraFilterId,
+} from "../../src/lib/camera-filters.ts";
+import {
+  buildMediaFileName,
+  uploadSessionRequestSchema,
+  MAX_VIDEO_BYTES,
+} from "../../src/lib/moments-constants.ts";
+import {
+  decryptSecret,
+  encryptSecret,
+  signOAuthState,
+  verifyOAuthState,
+} from "../../src/server/moments/crypto.ts";
+
+process.env.AUTH_SECRET = "unit-test-secret-key-at-least-32-chars-long";
+
+test("Camera filters define 7 valid presets with complete uniforms", () => {
+  assert.equal(CAMERA_FILTERS.length, 7);
+  for (const preset of CAMERA_FILTERS) {
+    assert.equal(isValidCameraFilterId(preset.id), true);
+    assert.equal(CAMERA_FILTER_MAP[preset.id].label, preset.label);
+    assert.equal(preset.uniforms.shadowTint.length, 3);
+    assert.equal(preset.uniforms.highlightTint.length, 3);
+  }
+  assert.equal(isValidCameraFilterId("unknown-filter"), false);
+});
+
+test("formatRetroDateStamp returns vintage YY MM DD format", () => {
+  const stamp = formatRetroDateStamp(new Date(2026, 11, 29));
+  assert.equal(stamp, "'26 12 29");
+});
+
+test("buildMediaFileName sanitizes guest names and prevents path traversal", () => {
+  const fileName = buildMediaFileName({
+    mediaType: "photo",
+    mimeType: "image/jpeg",
+    filterPreset: "portra400",
+    guestName: "../../Budi & Rina!!",
+    shortId: "abc123",
+    now: new Date(2026, 11, 29, 14, 30, 15),
+  });
+  assert.equal(fileName, "20261229_143015_Budi-Rina_portra400_abc123.jpg");
+  assert.equal(fileName.includes(".."), false);
+  assert.equal(fileName.includes("/"), false);
+});
+
+test("uploadSessionRequestSchema rejects invalid MIME and oversized videos", () => {
+  const badMime = uploadSessionRequestSchema.safeParse({
+    mediaType: "photo",
+    mimeType: "application/x-msdownload",
+    byteSize: 1024,
+  });
+  assert.equal(badMime.success, false);
+
+  const oversized = uploadSessionRequestSchema.safeParse({
+    mediaType: "video",
+    mimeType: "video/mp4",
+    byteSize: MAX_VIDEO_BYTES + 1,
+  });
+  assert.equal(oversized.success, false);
+
+  const valid = uploadSessionRequestSchema.safeParse({
+    mediaType: "photo",
+    mimeType: "image/jpeg",
+    byteSize: 2048,
+    filterPreset: "nusantara",
+    guestName: "Budi",
+  });
+  assert.equal(valid.success, true);
+});
+
+test("AES-256-GCM encryptSecret / decryptSecret round-trips and rejects tampering", () => {
+  const token = "1//0gTEST_REFRESH_TOKEN_VALUE";
+  const encrypted = encryptSecret(token);
+  assert.ok(encrypted.startsWith("v1."));
+  assert.equal(encrypted.includes(token), false);
+  assert.equal(decryptSecret(encrypted), token);
+
+  const tampered = encrypted.slice(0, -2) + (encrypted.endsWith("aa") ? "bb" : "aa");
+  assert.throws(() => decryptSecret(tampered));
+});
+
+test("OAuth state signing verifies valid state and rejects expired/tampered state", () => {
+  const state = signOAuthState({
+    nonce: "nonce123",
+    actorEmail: "host@example.com",
+    exp: Date.now() + 60_000,
+  });
+  const verified = verifyOAuthState(state);
+  assert.equal(verified?.nonce, "nonce123");
+  assert.equal(verified?.actorEmail, "host@example.com");
+
+  const expired = signOAuthState({
+    nonce: "nonce123",
+    actorEmail: "host@example.com",
+    exp: Date.now() - 1_000,
+  });
+  assert.equal(verifyOAuthState(expired), null);
+  assert.equal(verifyOAuthState(state + "x"), null);
+});
+
+test("uqr generates a valid QR matrix for /camera URL", () => {
+  const result = encode("https://hajatkita.vercel.app/camera", { ecc: "H", border: 2 });
+  assert.ok(result.data.length >= 21);
+  assert.equal(result.data.length, result.data[0].length);
+});

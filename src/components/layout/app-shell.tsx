@@ -70,7 +70,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [toggleDesktopCollapse]);
 
   const isPublicRoute =
-    pathname.startsWith("/invitation/") || pathname.startsWith("/registry/");
+    pathname.startsWith("/invitation/") ||
+    pathname.startsWith("/registry/") ||
+    pathname === "/camera" ||
+    pathname.startsWith("/camera/");
 
   const isLandingMode = pathname === "/" && !isLoggedIn && !guestEnteredWorkspace;
 

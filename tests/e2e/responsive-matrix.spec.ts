@@ -8,6 +8,7 @@ const WORKSPACE_ROUTES = [
   "/budget",
   "/ceremony",
   "/guests",
+  "/moments",
   "/post-wedding",
   "/rundown",
   "/savings",
@@ -70,7 +71,7 @@ test.describe("E2E: Multi-Device Responsive Matrix", () => {
     });
   }
 
-  test("Desktop sidebar displays all 14 menu links cleanly without vertical clipping at 1440x900", async ({
+  test("Desktop sidebar displays all 15 menu links cleanly without vertical clipping at 1440x900", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -93,7 +94,7 @@ test.describe("E2E: Multi-Device Responsive Matrix", () => {
       };
     });
 
-    expect(navStats.linkCount).toBe(14);
+    expect(navStats.linkCount).toBe(15);
     expect(navStats.firstTop).toBeGreaterThanOrEqual(navStats.navTop - 2);
     expect(navStats.lastBottom).toBeLessThanOrEqual(navStats.navBottom + 2);
     expect(navStats.scrollHeight).toBeLessThanOrEqual(navStats.clientHeight + 2);

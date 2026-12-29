@@ -10,6 +10,8 @@ test.describe("E2E: Accessibility & WCAG Compliance", () => {
     { name: "Account", path: "/account" },
     { name: "Timeline", path: "/timeline" },
     { name: "Rundown", path: "/rundown" },
+    { name: "Moments Host", path: "/moments" },
+    { name: "Guest Camera", path: "/camera" },
   ];
 
   for (const p of PAGES_TO_AUDIT) {

@@ -20,6 +20,10 @@ export default defineConfig({
           url: "http://localhost:3000",
           reuseExistingServer: !process.env.CI,
           timeout: 120 * 1000,
+          env: {
+            ...process.env,
+            MOMENTS_DRIVE_TEST_MODE: process.env.MOMENTS_DRIVE_TEST_MODE ?? "1",
+          },
         },
   projects: [
     {

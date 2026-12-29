@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
+import { completeUploadSchema, mediaIdParamSchema } from "@/lib/moments-constants";
+import { MomentsServiceError, completeGuestUpload } from "@/server/moments/media-service";
+import { resolveExistingGuestSession } from "@/server/moments/session-service";
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const parsedId = mediaIdParamSchema.safeParse(id);
+    if (!parsedId.success) {
+      return NextResponse.json(
+        { success: false, message: "ID media tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const session = await resolveExistingGuestSession(req);
+    if (!session) {
+      return NextResponse.json(
+        { success: false, message: "Sesi kamera tamu tidak ditemukan." },
+        { status: 401 }
+      );
+    }
+
+    const body = (await req.json()) as unknown;
+    const parsed = completeUploadSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: parsed.error.issues[0]?.message || "Data tidak valid." },
+        { status: 422 }
+      );
+    }
+
+    const result = await completeGuestUpload({
+      sessionId: session.sessionId,
+      mediaId: parsedId.data,
+      driveFileId: parsed.data.driveFileId,
+    });
+
+    return NextResponse.json({
+      success: true,
+      ...result,
+    });
+  } catch (err) {
+    if (err instanceof MomentsServiceError) {
+      return NextResponse.json(
+        { success: false, message: err.message },
+        { status: err.status }
+      );
+    }
+    logger.error("Failed to complete guest upload", err);
+    return NextResponse.json(
+      { success: false, message: "Gagal memverifikasi unggahan Google Drive." },
+      { status: 500 }
+    );
+  }
+}
