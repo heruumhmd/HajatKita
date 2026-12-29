@@ -64,6 +64,7 @@ export interface GuestMediaItemDto {
 
 export interface DriveConnectionStatusDto {
   connected: boolean;
+  needsReconnect?: boolean;
   source: "db" | "env" | "test" | "none";
   folderId: string;
   folderName: string | null;

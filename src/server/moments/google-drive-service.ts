@@ -202,22 +202,35 @@ export async function fetchDrivePreviewBytes(
   }
 
   const { accessToken } = await getValidDriveAccessToken();
+  const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=thumbnailLink,size&supportsAllDrives=true`;
+  const metaRes = await fetch(metaUrl, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  let fileSize = 0;
+  if (metaRes.ok) {
+    const meta = (await metaRes.json()) as { thumbnailLink?: string; size?: string };
+    fileSize = Number(meta.size || 0);
+    if (meta.thumbnailLink) {
+      const sizedThumbUrl = meta.thumbnailLink.replace(/=s\d+$/, "=s640");
+      const thumbRes = await fetch(sizedThumbUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (thumbRes.ok) {
+        return {
+          bytes: Buffer.from(await thumbRes.arrayBuffer()),
+          contentType: thumbRes.headers.get("content-type") || "image/jpeg",
+        };
+      }
+    }
+  }
+
   if (mimeType.startsWith("video/")) {
-    const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=thumbnailLink&supportsAllDrives=true`;
-    const metaRes = await fetch(metaUrl, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (!metaRes.ok) return null;
-    const meta = (await metaRes.json()) as { thumbnailLink?: string };
-    if (!meta.thumbnailLink) return null;
-    const thumbRes = await fetch(meta.thumbnailLink, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (!thumbRes.ok) return null;
-    return {
-      bytes: Buffer.from(await thumbRes.arrayBuffer()),
-      contentType: thumbRes.headers.get("content-type") || "image/jpeg",
-    };
+    return null;
+  }
+
+  // Fallback to direct media bytes only when under Vercel's 4MB safe threshold
+  if (fileSize > 4 * 1024 * 1024) {
+    return null;
   }
 
   const mediaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?alt=media&supportsAllDrives=true`;

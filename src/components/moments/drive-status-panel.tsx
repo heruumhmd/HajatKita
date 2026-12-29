@@ -104,7 +104,9 @@ export function DriveStatusPanel({
         <div className="rounded-xl bg-[#FEF3C7] border border-[#FCD34D] px-4 py-3 flex items-start gap-2.5">
           <CloudOff className="w-4 h-4 text-[#92400E] shrink-0 mt-0.5" aria-hidden="true" />
           <p className="text-xs text-[#92400E] leading-relaxed">
-            Google Drive belum terhubung. Klik tombol di bawah satu kali agar seluruh hasil jepretan tamu langsung masuk ke folder Anda.
+            {drive?.needsReconnect
+              ? "Google Drive sebelumnya terhubung di domain/environment lain. Klik Hubungkan Google Drive satu kali di domain ini agar unggahan & pratinjau aktif."
+              : "Google Drive belum terhubung. Klik tombol di bawah satu kali agar seluruh hasil jepretan tamu langsung masuk ke folder Anda."}
           </p>
         </div>
       )}

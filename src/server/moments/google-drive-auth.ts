@@ -2,10 +2,69 @@ import { getSql } from "@/db";
 import { getGoogleOAuthCredentials, getMomentsDriveFolderId } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import type { DriveConnectionStatusDto } from "@/lib/moments-constants";
-import { decryptSecret, encryptSecret } from "@/server/moments/crypto";
+import {
+  decryptSecret,
+  encryptSecret,
+  getEnvironmentDriveConnectionId,
+} from "@/server/moments/crypto";
 
-const DRIVE_CONNECTION_ID = "default";
+const LEGACY_DRIVE_CONNECTION_ID = "default";
 const ACCESS_TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
+
+interface UsableDriveRow {
+  id: string;
+  folderId: string;
+  folderName: string | null;
+  connectedEmail: string | null;
+  refreshToken: string;
+  updatedAt: string | null;
+}
+
+async function findUsableDbDriveConnection(): Promise<{
+  row: UsableDriveRow | null;
+  hasUnreadableRow: boolean;
+}> {
+  const db = getSql();
+  if (!db) return { row: null, hasUnreadableRow: false };
+
+  const envId = getEnvironmentDriveConnectionId();
+  const rows = await db`
+    SELECT id, folder_id, folder_name, connected_email, encrypted_refresh_token, updated_at
+    FROM drive_connections
+    WHERE id IN (${envId}, ${LEGACY_DRIVE_CONNECTION_ID})
+  `;
+  if (rows.length === 0) return { row: null, hasUnreadableRow: false };
+
+  const sorted = [...rows].sort((a, b) => {
+    const aIsEnv = String(a.id) === envId ? 0 : 1;
+    const bIsEnv = String(b.id) === envId ? 0 : 1;
+    return aIsEnv - bIsEnv;
+  });
+
+  const defaultFolder = getMomentsDriveFolderId();
+  for (const candidate of sorted) {
+    try {
+      const encrypted = String(candidate.encrypted_refresh_token || "");
+      const refreshToken = decryptSecret(encrypted);
+      return {
+        row: {
+          id: String(candidate.id),
+          folderId: String(candidate.folder_id || defaultFolder),
+          folderName: candidate.folder_name ? String(candidate.folder_name) : null,
+          connectedEmail: candidate.connected_email ? String(candidate.connected_email) : null,
+          refreshToken,
+          updatedAt: candidate.updated_at
+            ? new Date(String(candidate.updated_at)).toISOString()
+            : null,
+        },
+        hasUnreadableRow: false,
+      };
+    } catch {
+      // Encrypted under a different AUTH_SECRET (e.g. localhost vs production)
+    }
+  }
+  return { row: null, hasUnreadableRow: true };
+}
 
 export interface MockDriveFileRecord {
   id: string;
@@ -150,11 +209,12 @@ export async function saveDriveConnection(params: {
   const db = getSql();
   if (!db) throw new Error("DATABASE_URL is not configured");
   const encrypted = encryptSecret(params.refreshToken);
+  const connectionId = getEnvironmentDriveConnectionId();
   await db`
     INSERT INTO drive_connections (
       id, folder_id, folder_name, connected_email, encrypted_refresh_token, connected_by_email, updated_at
     ) VALUES (
-      ${DRIVE_CONNECTION_ID},
+      ${connectionId},
       ${params.folderId},
       ${params.folderName},
       ${params.connectedEmail},
@@ -176,7 +236,19 @@ export async function saveDriveConnection(params: {
 export async function disconnectDriveConnection(): Promise<void> {
   const db = getSql();
   if (db) {
-    await db`DELETE FROM drive_connections WHERE id = ${DRIVE_CONNECTION_ID}`;
+    const connectionId = getEnvironmentDriveConnectionId();
+    await db`DELETE FROM drive_connections WHERE id = ${connectionId}`;
+    const legacy = await db`
+      SELECT encrypted_refresh_token FROM drive_connections WHERE id = ${LEGACY_DRIVE_CONNECTION_ID} LIMIT 1
+    `;
+    if (legacy.length > 0) {
+      try {
+        decryptSecret(String(legacy[0].encrypted_refresh_token || ""));
+        await db`DELETE FROM drive_connections WHERE id = ${LEGACY_DRIVE_CONNECTION_ID}`;
+      } catch {
+        // Leave legacy row owned by a different environment untouched
+      }
+    }
   }
   globalForDrive.__hajatDriveAccessTokenCache = undefined;
 }
@@ -200,26 +272,18 @@ export async function getDriveConnectionStatus(): Promise<DriveConnectionStatusD
     };
   }
 
-  const db = getSql();
-  if (db) {
-    const rows = await db`
-      SELECT folder_id, folder_name, connected_email, updated_at
-      FROM drive_connections WHERE id = ${DRIVE_CONNECTION_ID} LIMIT 1
-    `;
-    if (rows.length > 0) {
-      const row = rows[0];
-      const activeFolderId = String(row.folder_id || folderId);
-      return {
-        connected: true,
-        source: "db",
-        folderId: activeFolderId,
-        folderName: row.folder_name ? String(row.folder_name) : null,
-        folderUrl: getFolderUrl(activeFolderId),
-        connectedEmail: row.connected_email ? String(row.connected_email) : null,
-        updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : null,
-        oauthConfigured,
-      };
-    }
+  const { row, hasUnreadableRow } = await findUsableDbDriveConnection();
+  if (row) {
+    return {
+      connected: true,
+      source: "db",
+      folderId: row.folderId,
+      folderName: row.folderName,
+      folderUrl: getFolderUrl(row.folderId),
+      connectedEmail: row.connectedEmail,
+      updatedAt: row.updatedAt,
+      oauthConfigured,
+    };
   }
 
   if (process.env.GOOGLE_DRIVE_REFRESH_TOKEN?.trim()) {
@@ -237,6 +301,7 @@ export async function getDriveConnectionStatus(): Promise<DriveConnectionStatusD
 
   return {
     connected: false,
+    needsReconnect: hasUnreadableRow,
     source: "none",
     folderId,
     folderName: null,
@@ -253,18 +318,13 @@ async function resolveRefreshTokenAndFolder(): Promise<{
   sourceKey: string;
 }> {
   const defaultFolder = getMomentsDriveFolderId();
-  const db = getSql();
-  if (db) {
-    const rows = await db`
-      SELECT folder_id, encrypted_refresh_token, updated_at
-      FROM drive_connections WHERE id = ${DRIVE_CONNECTION_ID} LIMIT 1
-    `;
-    if (rows.length > 0) {
-      const encrypted = String(rows[0].encrypted_refresh_token || "");
-      const folderId = String(rows[0].folder_id || defaultFolder);
-      const sourceKey = `db:${String(rows[0].updated_at || "")}`;
-      return { refreshToken: decryptSecret(encrypted), folderId, sourceKey };
-    }
+  const { row } = await findUsableDbDriveConnection();
+  if (row) {
+    return {
+      refreshToken: row.refreshToken,
+      folderId: row.folderId,
+      sourceKey: `db:${row.id}:${row.updatedAt || ""}`,
+    };
   }
   const envToken = process.env.GOOGLE_DRIVE_REFRESH_TOKEN?.trim();
   if (envToken) {

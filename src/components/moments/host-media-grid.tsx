@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import { ExternalLink, Film, Image as ImageIcon, Trash2, Users } from "lucide-react";
+import { MediaThumbnail } from "@/components/moments/media-thumbnail";
 import { CAMERA_FILTER_MAP, isValidCameraFilterId } from "@/lib/camera-filters";
 import type { GuestMediaItemDto } from "@/lib/moments-constants";
 import { showConfirmDialog, showToastError, showToastSuccess } from "@/lib/swal";
@@ -142,23 +142,12 @@ export function HostMediaGrid({
                   className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
                 >
                   <div className="aspect-[4/3] bg-[#E6DFD3] relative overflow-hidden flex items-center justify-center">
-                    {item.mediaType === "video" ? (
-                      <div className="flex flex-col items-center gap-1.5 text-[#57534E]">
-                        <Film className="w-7 h-7" aria-hidden="true" />
-                        <span className="text-[11px] font-semibold uppercase tracking-wider">
-                          Video
-                        </span>
-                      </div>
-                    ) : (
-                      <Image
-                        src={item.previewUrl}
-                        alt={item.fileName}
-                        fill
-                        unoptimized
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover"
-                      />
-                    )}
+                    <MediaThumbnail
+                      src={item.previewUrl}
+                      alt={item.fileName}
+                      mediaType={item.mediaType}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    />
                     <span className="absolute top-2 left-2 rounded-full bg-[#1C1917]/75 text-white text-[11px] font-medium px-2.5 py-0.5">
                       {filterLabel}
                     </span>

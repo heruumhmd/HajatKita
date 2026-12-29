@@ -15,6 +15,7 @@ import {
 import {
   decryptSecret,
   encryptSecret,
+  getEnvironmentDriveConnectionId,
   signOAuthState,
   verifyOAuthState,
 } from "../../src/server/moments/crypto.ts";
@@ -104,6 +105,23 @@ test("OAuth state signing verifies valid state and rejects expired/tampered stat
   });
   assert.equal(verifyOAuthState(expired), null);
   assert.equal(verifyOAuthState(state + "x"), null);
+});
+
+test("getEnvironmentDriveConnectionId is deterministic per AUTH_SECRET and isolated across secrets", () => {
+  const prev = process.env.AUTH_SECRET;
+  try {
+    process.env.AUTH_SECRET = "secret-env-alpha-at-least-32-chars-long";
+    const idAlpha1 = getEnvironmentDriveConnectionId();
+    const idAlpha2 = getEnvironmentDriveConnectionId();
+    assert.equal(idAlpha1, idAlpha2);
+    assert.ok(idAlpha1.startsWith("env_"));
+
+    process.env.AUTH_SECRET = "secret-env-beta-at-least-32-chars-long-2";
+    const idBeta = getEnvironmentDriveConnectionId();
+    assert.notEqual(idAlpha1, idBeta);
+  } finally {
+    process.env.AUTH_SECRET = prev;
+  }
 });
 
 test("uqr generates a valid QR matrix for /camera URL", () => {

@@ -8,6 +8,15 @@ function deriveAesKey(): Buffer {
     .digest();
 }
 
+export function getEnvironmentDriveConnectionId(): string {
+  const hash = crypto
+    .createHash("sha256")
+    .update(`hajatkita:drive-env:v1:${getAuthSecret()}`)
+    .digest("hex")
+    .slice(0, 16);
+  return `env_${hash}`;
+}
+
 export function encryptSecret(plaintext: string): string {
   const key = deriveAesKey();
   const iv = crypto.randomBytes(12);

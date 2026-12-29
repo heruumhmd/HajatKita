@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
-import { Film, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
+import { MediaThumbnail } from "@/components/moments/media-thumbnail";
 import { Modal } from "@/components/ui/modal";
 import { CAMERA_FILTER_MAP, isValidCameraFilterId } from "@/lib/camera-filters";
 import type { GuestMediaItemDto, GuestQuota } from "@/lib/moments-constants";
@@ -107,21 +107,12 @@ export function MyRollModal({
                   className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
                 >
                   <div className="aspect-square bg-[#E6DFD3] relative flex items-center justify-center overflow-hidden">
-                    {item.mediaType === "video" ? (
-                      <div className="flex flex-col items-center gap-1 text-[#57534E]">
-                        <Film className="w-6 h-6" aria-hidden="true" />
-                        <span className="text-[11px] font-semibold">Video</span>
-                      </div>
-                    ) : (
-                      <Image
-                        src={item.previewUrl}
-                        alt={item.fileName}
-                        fill
-                        unoptimized
-                        sizes="(max-width: 640px) 50vw, 220px"
-                        className="object-cover"
-                      />
-                    )}
+                    <MediaThumbnail
+                      src={item.previewUrl}
+                      alt={item.fileName}
+                      mediaType={item.mediaType}
+                      sizes="(max-width: 640px) 50vw, 220px"
+                    />
                     <span className="absolute top-1.5 left-1.5 rounded-full bg-[#1C1917]/75 text-white text-[10px] font-medium px-2 py-0.5">
                       {filterLabel}
                     </span>
