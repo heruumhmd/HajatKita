@@ -267,12 +267,22 @@ export function AppSidebar({
         title="Buka Akun & Pasangan"
       >
         <div className="flex -space-x-1.5 shrink-0">
-          <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
+          <CuteAvatarBadge
+            cardId={
+              currentUser?.avatarCardId ||
+              (currentUser?.role === "BRIDE" ? "champagne-melati" : "soga-kawung")
+            }
+            name={currentUser?.name}
+            role={currentUser?.role}
+            size="xs"
+          />
           <CuteAvatarBadge
             cardId={
               effectivePartner?.avatarCardId ||
-              (currentUser?.role === "BRIDE" ? "cat-prince" : "cat-princess")
+              (currentUser?.role === "BRIDE" ? "soga-kawung" : "champagne-melati")
             }
+            name={effectivePartner?.name}
+            role={effectivePartner?.role}
             size="xs"
           />
         </div>
@@ -329,12 +339,22 @@ export function AppSidebar({
 
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex -space-x-1.5 shrink-0">
-          <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
+          <CuteAvatarBadge
+            cardId={
+              currentUser?.avatarCardId ||
+              (currentUser?.role === "BRIDE" ? "champagne-melati" : "soga-kawung")
+            }
+            name={currentUser?.name}
+            role={currentUser?.role}
+            size="xs"
+          />
           <CuteAvatarBadge
             cardId={
               effectivePartner?.avatarCardId ||
-              (currentUser?.role === "BRIDE" ? "cat-prince" : "cat-princess")
+              (currentUser?.role === "BRIDE" ? "soga-kawung" : "champagne-melati")
             }
+            name={effectivePartner?.name}
+            role={effectivePartner?.role}
             size="xs"
           />
         </div>
@@ -456,14 +476,45 @@ export function AppSidebar({
           {renderGroupedLinks(false, true, "desktop")}
         </nav>
 
-        <Link
-          href="/account"
-          title="Akun & Pasangan"
-          aria-label="Akun dan Pasangan"
-          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors shrink-0"
-        >
-          <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
-        </Link>
+        <div className="flex flex-col items-center gap-1 shrink-0">
+          <Link
+            href="/account"
+            title="Akun & Pasangan"
+            aria-label="Akun dan Pasangan"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors shrink-0"
+          >
+            <CuteAvatarBadge
+              cardId={
+                currentUser?.avatarCardId ||
+                (currentUser?.role === "BRIDE" ? "champagne-melati" : "soga-kawung")
+              }
+              name={currentUser?.name}
+              role={currentUser?.role}
+              size="xs"
+            />
+          </Link>
+          {currentUser ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Keluar Akun"
+              title="Keluar Akun"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-[#57534E] hover:bg-[#FEF2F2] hover:text-[#991B1B] transition-colors shrink-0"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAuthModalOpen(true)}
+              aria-label="Masuk Akun"
+              title="Masuk Akun"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white transition-colors shrink-0"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </aside>
 
       {/* Tier 3 — Laptop & Desktop Compact Collapsible Sidebar (>= 1024px) */}
@@ -522,18 +573,49 @@ export function AppSidebar({
 
         <div
           className={`border-t border-[#E6DFD3] shrink-0 ${
-            isDesktopCollapsed ? "py-2.5 px-2 flex justify-center w-full" : "px-3 py-2.5"
+            isDesktopCollapsed ? "py-2.5 px-2 flex flex-col items-center gap-1.5 w-full" : "px-3 py-2.5"
           }`}
         >
           {isDesktopCollapsed ? (
-            <Link
-              href="/account"
-              title="Akun & Pasangan"
-              aria-label="Akun dan Pasangan"
-              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors"
-            >
-              <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="xs" />
-            </Link>
+            <>
+              <Link
+                href="/account"
+                title="Akun & Pasangan"
+                aria-label="Akun dan Pasangan"
+                className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#F3EFE8] transition-colors"
+              >
+                <CuteAvatarBadge
+                  cardId={
+                    currentUser?.avatarCardId ||
+                    (currentUser?.role === "BRIDE" ? "champagne-melati" : "soga-kawung")
+                  }
+                  name={currentUser?.name}
+                  role={currentUser?.role}
+                  size="xs"
+                />
+              </Link>
+              {currentUser ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Keluar Akun"
+                  title="Keluar Akun"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#FEF2F2] hover:text-[#991B1B] transition-colors"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsAuthModalOpen(true)}
+                  aria-label="Masuk Akun"
+                  title="Masuk Akun"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#8C3B2B] hover:bg-[#732F22] text-white transition-colors"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </>
           ) : (
             renderDesktopFooter()
           )}

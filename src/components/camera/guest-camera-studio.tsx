@@ -896,7 +896,7 @@ export function GuestCameraStudio() {
             aria-label="Atur nama tamu"
           >
             <User className="w-3.5 h-3.5 text-[#C29B52] shrink-0" aria-hidden="true" />
-            <span className="max-w-[76px] sm:max-w-[110px] truncate">
+            <span className="max-w-[112px] sm:max-w-[150px] truncate">
               {guestName || "Nama"}
             </span>
           </button>

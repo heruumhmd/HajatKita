@@ -91,7 +91,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#1C1917]/45 p-0 sm:p-4 backdrop-blur-sm animate-fade-in no-print"
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#1C1917]/50 p-0 sm:p-4 backdrop-blur-sm no-print"
       role="presentation"
       onClick={dismissible ? onClose : undefined}
     >
@@ -101,7 +101,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={`flex max-h-[92dvh] sm:max-h-[88dvh] w-full ${maxWidthClass} flex-col rounded-t-2xl sm:rounded-2xl border-t sm:border border-[#E6DFD3] bg-white shadow-editorial-lg`}
+        className={`flex max-h-[92dvh] sm:max-h-[88dvh] w-full ${maxWidthClass} flex-col rounded-t-2xl sm:rounded-2xl border-t sm:border border-[#E6DFD3] bg-[#FFFFFF] shadow-editorial-lg`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">

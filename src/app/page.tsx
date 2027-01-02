@@ -23,6 +23,7 @@ export default function DashboardPage() {
     wedding,
     lifeGoals,
     isLoggedIn,
+    isHydratingWorkspace,
     guestEnteredWorkspace,
     setGuestEnteredWorkspace,
   } = useWedding();
@@ -64,7 +65,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 min-w-0">
-      {completedOnboarding < onboardingSteps.length ? (
+      {!isHydratingWorkspace && completedOnboarding < onboardingSteps.length ? (
         <section
           aria-label="Langkah Awal Persiapan"
           className="p-4 sm:p-5 bg-white rounded-2xl border border-[#E6DFD3] shadow-editorial-sm space-y-4"

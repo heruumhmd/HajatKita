@@ -34,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     wedding,
     currentUser,
     isLoggedIn,
+    isAuthLoading,
     guestEnteredWorkspace,
     setGuestEnteredWorkspace,
     isAuthModalOpen,
@@ -143,8 +144,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="font-medium text-[#57534E] truncate">{currentRouteLabel}</span>
                 </span>
               ) : wedding.city ? (
-                <span className="text-[#57534E] text-xs hidden md:inline truncate">
-                  — {wedding.city}
+                <span className="hidden md:inline-flex items-center gap-1.5 text-[#57534E] text-xs truncate">
+                  <span className="text-[#78716C]" aria-hidden="true">·</span>
+                  <span className="truncate">{wedding.city}</span>
                 </span>
               ) : null}
             </nav>
@@ -162,14 +164,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="hidden sm:inline">Panduan</span>
             </button>
 
-            {isLoggedIn && currentUser ? (
+            {isAuthLoading ? (
+              <span
+                aria-hidden="true"
+                className="inline-block h-11 w-24 rounded-full bg-[#F3EFE8] border border-[#E6DFD3] shrink-0"
+              />
+            ) : isLoggedIn && currentUser ? (
               <button
                 type="button"
                 onClick={() => setIsProfileModalOpen(true)}
                 className="flex min-h-[44px] items-center gap-2 pl-1.5 pr-3 py-1 bg-white hover:bg-[#F3EFE8] rounded-full border border-[#D5CBB8] text-xs font-semibold transition-colors shrink-0"
                 title="Buka Profil dan Emblem"
               >
-                <CuteAvatarBadge cardId={currentUser.avatarCardId} size="xs" />
+                <CuteAvatarBadge
+                  cardId={currentUser.avatarCardId}
+                  name={currentUser.name}
+                  role={currentUser.role}
+                  size="xs"
+                />
                 <span className="text-[#1C1917] max-w-[80px] sm:max-w-[130px] truncate text-xs">
                   {currentUser.nickname || currentUser.name.split(" ")[0]}
                 </span>
@@ -187,7 +199,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {!isLoggedIn ? (
+        {!isLoggedIn && !isAuthLoading ? (
           <div className="bg-[#FBF5E8] border-b border-[#E8CF9A] px-3.5 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6B4B1B] no-print">
             <div className="flex items-start sm:items-center gap-2 min-w-0">
               <ShieldAlert className="w-4 h-4 text-[#855F22] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />

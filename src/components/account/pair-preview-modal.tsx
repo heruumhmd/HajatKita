@@ -177,6 +177,27 @@ export function PairPreviewModal({
       title="Pilih Cara Menggabungkan Data Pasangan"
       description="Kedua akun sudah memiliki data rencana. Pilih strategi paling sesuai sebelum menghubungkan."
       maxWidthClass="max-w-2xl"
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-[#1C1917] text-xs font-semibold transition-colors"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(selectedStrategy)}
+            disabled={isSubmitting}
+            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] disabled:opacity-60 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2"
+          >
+            <UserIcon className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{isSubmitting ? "Menghubungkan..." : "Hubungkan & Terapkan Pilihan"}</span>
+          </button>
+        </>
+      }
     >
       <div className="space-y-5">
         {preview.scenario === "RECONNECT" ? (
@@ -251,26 +272,6 @@ export function PairPreviewModal({
             );
           })}
         </fieldset>
-
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2 border-t border-[#E6DFD3]">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-[#1C1917] text-xs font-semibold transition-colors"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            onClick={() => onConfirm(selectedStrategy)}
-            disabled={isSubmitting}
-            className="min-h-[44px] px-5 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] disabled:opacity-60 text-white text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2"
-          >
-            <UserIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{isSubmitting ? "Menghubungkan..." : "Hubungkan & Terapkan Pilihan"}</span>
-          </button>
-        </div>
       </div>
     </Modal>
   );

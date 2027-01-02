@@ -174,14 +174,22 @@ export const CuteCardItem = memo(function CuteCardItem({
 export function CuteAvatarBadge({
   cardId,
   name,
+  role,
   size = "md",
 }: {
   cardId?: string;
   name?: string;
+  role?: "GROOM" | "BRIDE" | "COLLABORATOR";
   size?: "xs" | "sm" | "md" | "lg";
 }) {
   const card = getCuteCard(cardId);
-  const label = name ? `${name} — ${card.name}` : `${card.name} (${card.roleLabel})`;
+  const roleText =
+    role === "BRIDE" ? "Calon Istri" : role === "GROOM" ? "Calon Suami" : undefined;
+  const label = name
+    ? `${name} — ${card.name}`
+    : roleText
+    ? `${card.name} (${roleText})`
+    : card.name;
 
   if (size === "xs") {
     return (

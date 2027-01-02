@@ -91,15 +91,25 @@ export function PartnerBanner() {
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="relative shrink-0 flex items-center -space-x-2">
-            <CuteAvatarBadge cardId={currentUser?.avatarCardId || "cat-prince"} size="sm" />
+            <CuteAvatarBadge
+              cardId={
+                currentUser?.avatarCardId ||
+                (currentUser?.role === "BRIDE" ? "champagne-melati" : "soga-kawung")
+              }
+              name={currentUser?.name}
+              role={currentUser?.role}
+              size="sm"
+            />
             <div className="w-5 h-5 rounded-full bg-[#F8ECE9] border border-[#E2AFA4] flex items-center justify-center z-10">
               <Heart className="w-3 h-3 fill-[#8C3B2B] text-[#8C3B2B]" aria-hidden="true" />
             </div>
             <CuteAvatarBadge
               cardId={
                 effectivePartner?.avatarCardId ||
-                (currentUser?.role === "BRIDE" ? "cat-prince" : "cat-princess")
+                (currentUser?.role === "BRIDE" ? "soga-kawung" : "champagne-melati")
               }
+              name={effectivePartner?.name}
+              role={effectivePartner?.role}
               size="sm"
             />
           </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from "lucide-react";
 
 export type ToastVariant = "success" | "info" | "warning" | "error";
@@ -86,6 +87,8 @@ const TOAST_STYLES: Record<ToastVariant, { container: string; icon: React.ReactN
 };
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isCameraRoute = pathname === "/camera" || pathname?.startsWith("/camera/");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [dialogQueue, setDialogQueue] = useState<DialogRequest[]>([]);
   const [promptValue, setPromptValue] = useState("");
@@ -234,7 +237,11 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
       {/* Accessible Toast Stack */}
       <div
-        className="pointer-events-none fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 no-print"
+        className={`pointer-events-none fixed z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 no-print ${
+          isCameraRoute
+            ? "top-16 right-4 sm:right-6"
+            : "bottom-20 md:bottom-6 right-4 sm:right-6"
+        }`}
         aria-live="polite"
         aria-relevant="additions text"
       >
@@ -277,7 +284,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       {/* Accessible Confirm / Alert / Prompt Dialog */}
       {activeDialog ? (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1C1917]/45 p-4 backdrop-blur-sm animate-fade-in no-print"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1C1917]/50 p-4 backdrop-blur-sm no-print"
           role="presentation"
           onClick={() => {
             if (activeDialog.kind !== "alert") {
@@ -291,7 +298,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             aria-modal="true"
             aria-labelledby={dialogTitleId}
             aria-describedby={activeDialog.text ? dialogDescId : undefined}
-            className="w-full max-w-md rounded-2xl border border-[#E6DFD3] bg-white p-6 shadow-editorial-lg"
+            className="w-full max-w-md rounded-2xl border border-[#E6DFD3] bg-[#FFFFFF] p-6 shadow-editorial-lg"
             onClick={(event) => event.stopPropagation()}
           >
             <h2

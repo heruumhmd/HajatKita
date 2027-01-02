@@ -375,9 +375,13 @@ export function SpotlightTour() {
     const el = document.querySelector(step.target);
     let settleTimer: number | null = null;
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "";
+      el.scrollIntoView({ behavior: "auto", block: "start" });
+      window.scrollBy({ top: -76, behavior: "auto" });
+      document.body.style.overflow = prevOverflow;
       measureTarget();
-      settleTimer = window.setTimeout(measureTarget, 260);
+      settleTimer = window.setTimeout(measureTarget, 120);
     } else {
       setTargetRect(null);
     }
@@ -513,7 +517,9 @@ export function SpotlightTour() {
 
   const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 800;
   const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const isTargetInBottomHalf = targetRect ? targetRect.top > viewportHeight / 2 : false;
+  const spaceAboveTarget = targetRect ? targetRect.top : 0;
+  const spaceBelowTarget = targetRect ? Math.max(0, viewportHeight - targetRect.bottom) : viewportHeight;
+  const placePopoverAtTop = targetRect ? spaceAboveTarget > spaceBelowTarget : false;
   const safeWidth = targetRect ? Math.min(targetRect.width + 16, Math.max(0, viewportWidth - 16)) : 0;
   const safeLeft = targetRect ? Math.max(8, Math.min(targetRect.left - 8, Math.max(8, viewportWidth - safeWidth - 8))) : 0;
   const safeTop = targetRect ? Math.max(0, targetRect.top - 8) : 0;
@@ -567,12 +573,12 @@ export function SpotlightTour() {
         aria-modal="true"
         aria-labelledby={tourTitleId}
         className={`fixed z-50 max-w-lg w-[calc(100%-1.5rem)] sm:w-full mx-auto pointer-events-auto ${
-          isTargetInBottomHalf
-            ? "top-4 sm:top-8 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
-            : "bottom-24 md:bottom-8 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
+          placePopoverAtTop
+            ? "top-4 sm:top-6 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
+            : "bottom-24 md:bottom-6 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
         }`}
       >
-        <div className="bg-white rounded-2xl shadow-editorial-lg border border-[#E6DFD3] overflow-hidden flex flex-col max-h-[82dvh] animate-fade-in">
+        <div className="bg-[#FFFFFF] rounded-2xl shadow-editorial-lg border border-[#E6DFD3] overflow-hidden flex flex-col max-h-[82dvh]">
           <div className="p-4 sm:p-5 pb-3 border-b border-[#E6DFD3] flex items-center justify-between gap-2 bg-[#FAF8F5]">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-[#FBF5E8] flex items-center justify-center text-[#855F22] font-bold text-xs shrink-0 tabular-nums">
