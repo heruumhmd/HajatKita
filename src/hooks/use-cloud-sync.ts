@@ -178,6 +178,7 @@ export function useCloudSync({
 
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [hasLoadedRemote, setHasLoadedRemote] = useState(false);
   const lastSyncErrorRef = useRef<string | null>(null);
 
   const getLastSyncError = useCallback((): string | null => lastSyncErrorRef.current, []);
@@ -197,10 +198,22 @@ export function useCloudSync({
   const pendingWeddingPatchRef = useRef<Partial<WeddingProject> | null>(null);
   const pendingUserPatchRef = useRef<Partial<User> | null>(null);
   const authEpochRef = useRef(0);
+  const isLoggingOutRef = useRef(false);
+  const inFlightFetchPromiseRef = useRef<Promise<void> | null>(null);
+  const inFlightFetchForcedRef = useRef(false);
   const fetchAbortRef = useRef<AbortController | null>(null);
   const saveAbortRef = useRef<AbortController | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const scheduleSaveRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    if (userEmail) {
+      isLoggingOutRef.current = false;
+      setHasLoadedRemote(hasLoadedRemoteForEmailRef.current === userEmail);
+    } else {
+      setHasLoadedRemote(false);
+    }
+  }, [userEmail]);
 
   const cancelScheduledSave = useCallback(() => {
     if (saveTimeoutRef.current) {
@@ -249,7 +262,16 @@ export function useCloudSync({
       preserveLocalEdits?: boolean;
       suppressScheduleSave?: boolean;
     }) => {
-      if (!isLoggedIn || !userEmail) return;
+      if (!isLoggedIn || !userEmail || isLoggingOutRef.current) return;
+
+      // Coalesce concurrent GET /api/wedding/sync requests instead of aborting in-flight fetches
+      if (inFlightFetchPromiseRef.current) {
+        if (!options?.force || inFlightFetchForcedRef.current) {
+          return inFlightFetchPromiseRef.current;
+        }
+        await inFlightFetchPromiseRef.current;
+        if (!isLoggedIn || !userEmail || isLoggingOutRef.current) return;
+      }
 
       const reqEpoch = authEpochRef.current;
       const isInitialForEmail = hasLoadedRemoteForEmailRef.current !== userEmail;
@@ -258,134 +280,157 @@ export function useCloudSync({
         headers["If-None-Match"] = lastEtagRef.current;
       }
 
-      fetchAbortRef.current?.abort();
       const controller = new AbortController();
       fetchAbortRef.current = controller;
+      inFlightFetchForcedRef.current = Boolean(options?.force);
 
-      try {
-        const res = await fetch("/api/wedding/sync", {
-          method: "GET",
-          credentials: "same-origin",
-          headers,
-          cache: "no-store",
-          signal: controller.signal,
-        });
+      const runFetch = (async () => {
+        try {
+          const res = await fetch("/api/wedding/sync", {
+            method: "GET",
+            credentials: "same-origin",
+            headers,
+            cache: "no-store",
+            signal: controller.signal,
+          });
 
-        if (authEpochRef.current !== reqEpoch) return;
+          if (authEpochRef.current !== reqEpoch || isLoggingOutRef.current) return;
 
-        if (res.status === 304) {
-          if (localRevisionRef.current !== syncedRevisionRef.current) {
-            scheduleSaveRef.current();
-          } else {
+          if (res.status === 304) {
+            if (localRevisionRef.current !== syncedRevisionRef.current) {
+              scheduleSaveRef.current();
+            } else {
+              setSyncStatus("synced");
+            }
+            setHasLoadedRemote(true);
+            return;
+          }
+          if (!res.ok) {
+            if (res.status === 401) lastEtagRef.current = null;
+            setSyncStatus("offline");
+            setHasLoadedRemote(true);
+            return;
+          }
+
+          const etag = res.headers.get("ETag");
+          if (etag) lastEtagRef.current = etag;
+
+          const data = (await res.json()) as {
+            success?: boolean;
+            exists?: boolean;
+            version?: number;
+            wedding?: WeddingProject;
+            user?: User | null;
+            planData?: PlanData;
+          };
+          if (authEpochRef.current !== reqEpoch || isLoggingOutRef.current || !data.success) return;
+
+          if (!data.exists) {
+            const hasUnsavedProfile = profileRevisionRef.current !== syncedProfileRevisionRef.current;
+            if (!isInitialForEmail) {
+              resetLocalState(true);
+              syncedRevisionRef.current = localRevisionRef.current;
+              syncedProfileRevisionRef.current = profileRevisionRef.current;
+              syncedWeddingRevisionRef.current = weddingRevisionRef.current;
+            }
+            if (data.user && !hasUnsavedProfile) {
+              applyRemoteState(
+                snapshotRef.current.wedding,
+                snapshotToPlanData(snapshotRef.current),
+                data.user
+              );
+            }
+            prevPartnerStateRef.current = null;
+            hasLoadedRemoteForEmailRef.current = userEmail;
+            setHasLoadedRemote(true);
+            setLastSyncedAt(Date.now());
             setSyncStatus("synced");
+            return;
           }
-          return;
-        }
-        if (!res.ok) {
-          if (res.status === 401) lastEtagRef.current = null;
-          setSyncStatus("offline");
-          return;
-        }
 
-        const etag = res.headers.get("ETag");
-        if (etag) lastEtagRef.current = etag;
+          const remoteWedding = data.wedding || cleanEmptyWedding;
+          const remotePlan = data.planData || {};
+          const remoteVersion =
+            typeof data.version === "number" ? data.version : Number(remoteWedding.version ?? 0);
+          const nextSnap = buildPartnerSnapshot(remoteWedding);
+          const prevSnap = prevPartnerStateRef.current;
+          const isWorkspaceSwitch = Boolean(
+            !isInitialForEmail && prevSnap?.weddingId && nextSnap.weddingId && prevSnap.weddingId !== nextSnap.weddingId
+          );
 
-        const data = (await res.json()) as {
-          success?: boolean;
-          exists?: boolean;
-          version?: number;
-          wedding?: WeddingProject;
-          user?: User | null;
-          planData?: PlanData;
-        };
-        if (authEpochRef.current !== reqEpoch || !data.success) return;
-
-        if (!data.exists) {
-          if (!isInitialForEmail) {
-            resetLocalState(true);
-            syncedRevisionRef.current = localRevisionRef.current;
-            syncedProfileRevisionRef.current = profileRevisionRef.current;
-            syncedWeddingRevisionRef.current = weddingRevisionRef.current;
+          if (!isInitialForEmail && prevSnap) {
+            let notified = false;
+            if (!prevSnap.isConnected && nextSnap.isConnected) {
+              showToastSuccess(
+                `Pasangan Anda (${nextSnap.partnerName || "Pasangan"}) baru saja terhubung! Workspace telah diselaraskan.`
+              );
+              notified = true;
+            } else if (prevSnap.isConnected && !nextSnap.isConnected) {
+              showToastInfo("Koneksi pasangan telah dibatalkan dari perangkat lain.");
+              notified = true;
+            } else if (
+              prevSnap.isConnected &&
+              nextSnap.isConnected &&
+              (prevSnap.partnerName !== nextSnap.partnerName ||
+                prevSnap.partnerAvatar !== nextSnap.partnerAvatar ||
+                prevSnap.partnerRole !== nextSnap.partnerRole)
+            ) {
+              showToastInfo("Profil pasangan diperbarui dari perangkat lain.");
+              notified = true;
+            }
+            if (isWorkspaceSwitch && !notified) {
+              showToastInfo("Workspace diselaraskan dari perangkat lain.");
+            }
           }
-          prevPartnerStateRef.current = null;
+
+          const isDirty = localRevisionRef.current !== syncedRevisionRef.current;
+          const hasUnsavedProfile = profileRevisionRef.current !== syncedProfileRevisionRef.current;
+          const hasUnsavedWedding = weddingRevisionRef.current !== syncedWeddingRevisionRef.current;
+          const remoteUserToApply = hasUnsavedProfile && !isWorkspaceSwitch ? undefined : (data.user ?? undefined);
+          const preserveDirty = Boolean(options?.preserveLocalEdits && isDirty);
+
+          if ((isInitialForEmail && !preserveDirty) || !isDirty || isWorkspaceSwitch) {
+            baseVersionRef.current = remoteVersion;
+            applyRemoteState(remoteWedding, remotePlan, remoteUserToApply);
+            if (isWorkspaceSwitch) {
+              syncedRevisionRef.current = localRevisionRef.current;
+              syncedWeddingRevisionRef.current = weddingRevisionRef.current;
+            } else if (!isDirty) {
+              syncedRevisionRef.current = localRevisionRef.current;
+            }
+          } else {
+            const merged = mergePlanData(remotePlan, snapshotToPlanData(snapshotRef.current));
+            const mergedWedding = hasUnsavedWedding
+              ? overlayRemotePairingFields(snapshotRef.current.wedding, remoteWedding)
+              : remoteWedding;
+            baseVersionRef.current = remoteVersion;
+            applyRemoteState(mergedWedding, merged, remoteUserToApply);
+            if (!options?.suppressScheduleSave) {
+              scheduleSaveRef.current();
+            }
+          }
+
+          prevPartnerStateRef.current = nextSnap;
           hasLoadedRemoteForEmailRef.current = userEmail;
+          setHasLoadedRemote(true);
           setLastSyncedAt(Date.now());
-          setSyncStatus("synced");
-          return;
-        }
-
-        const remoteWedding = data.wedding || cleanEmptyWedding;
-        const remotePlan = data.planData || {};
-        const remoteVersion =
-          typeof data.version === "number" ? data.version : Number(remoteWedding.version ?? 0);
-        const nextSnap = buildPartnerSnapshot(remoteWedding);
-        const prevSnap = prevPartnerStateRef.current;
-        const isWorkspaceSwitch = Boolean(
-          !isInitialForEmail && prevSnap?.weddingId && nextSnap.weddingId && prevSnap.weddingId !== nextSnap.weddingId
-        );
-
-        if (!isInitialForEmail && prevSnap) {
-          let notified = false;
-          if (!prevSnap.isConnected && nextSnap.isConnected) {
-            showToastSuccess(
-              `Pasangan Anda (${nextSnap.partnerName || "Pasangan"}) baru saja terhubung! Workspace telah diselaraskan.`
-            );
-            notified = true;
-          } else if (prevSnap.isConnected && !nextSnap.isConnected) {
-            showToastInfo("Koneksi pasangan telah dibatalkan dari perangkat lain.");
-            notified = true;
-          } else if (
-            prevSnap.isConnected &&
-            nextSnap.isConnected &&
-            (prevSnap.partnerName !== nextSnap.partnerName ||
-              prevSnap.partnerAvatar !== nextSnap.partnerAvatar ||
-              prevSnap.partnerRole !== nextSnap.partnerRole)
-          ) {
-            showToastInfo("Profil pasangan diperbarui dari perangkat lain.");
-            notified = true;
-          }
-          if (isWorkspaceSwitch && !notified) {
-            showToastInfo("Workspace diselaraskan dari perangkat lain.");
+          setSyncStatus(isDirty && !isWorkspaceSwitch ? "syncing" : "synced");
+          persistCacheDebounced(userEmail);
+        } catch (err) {
+          if (controller.signal.aborted || authEpochRef.current !== reqEpoch || isLoggingOutRef.current) return;
+          setSyncStatus("offline");
+          setHasLoadedRemote(true);
+          logger.warn("Failed to fetch remote wedding workspace", err);
+        } finally {
+          if (fetchAbortRef.current === controller) {
+            inFlightFetchPromiseRef.current = null;
+            inFlightFetchForcedRef.current = false;
           }
         }
+      })();
 
-        const isDirty = localRevisionRef.current !== syncedRevisionRef.current;
-        const hasUnsavedProfile = profileRevisionRef.current !== syncedProfileRevisionRef.current;
-        const hasUnsavedWedding = weddingRevisionRef.current !== syncedWeddingRevisionRef.current;
-        const remoteUserToApply = hasUnsavedProfile && !isWorkspaceSwitch ? undefined : (data.user ?? undefined);
-        const preserveDirty = Boolean(options?.preserveLocalEdits && isDirty);
-
-        if ((isInitialForEmail && !preserveDirty) || !isDirty || isWorkspaceSwitch) {
-          baseVersionRef.current = remoteVersion;
-          applyRemoteState(remoteWedding, remotePlan, remoteUserToApply);
-          if (isWorkspaceSwitch) {
-            syncedRevisionRef.current = localRevisionRef.current;
-            syncedWeddingRevisionRef.current = weddingRevisionRef.current;
-          } else if (!isDirty) {
-            syncedRevisionRef.current = localRevisionRef.current;
-          }
-        } else {
-          const merged = mergePlanData(remotePlan, snapshotToPlanData(snapshotRef.current));
-          const mergedWedding = hasUnsavedWedding
-            ? overlayRemotePairingFields(snapshotRef.current.wedding, remoteWedding)
-            : remoteWedding;
-          baseVersionRef.current = remoteVersion;
-          applyRemoteState(mergedWedding, merged, remoteUserToApply);
-          if (!options?.suppressScheduleSave) {
-            scheduleSaveRef.current();
-          }
-        }
-
-        prevPartnerStateRef.current = nextSnap;
-        hasLoadedRemoteForEmailRef.current = userEmail;
-        setLastSyncedAt(Date.now());
-        setSyncStatus(isDirty && !isWorkspaceSwitch ? "syncing" : "synced");
-        persistCacheDebounced(userEmail);
-      } catch (err) {
-        if (controller.signal.aborted || authEpochRef.current !== reqEpoch) return;
-        setSyncStatus("offline");
-        logger.warn("Failed to fetch remote wedding workspace", err);
-      }
+      inFlightFetchPromiseRef.current = runFetch;
+      return runFetch;
     },
     [
       isLoggedIn,
@@ -866,9 +911,12 @@ export function useCloudSync({
     if (isLoggedIn && localRevisionRef.current !== syncedRevisionRef.current) {
       await syncNow();
     }
+    isLoggingOutRef.current = true;
     authEpochRef.current += 1;
     fetchAbortRef.current?.abort();
     saveAbortRef.current?.abort();
+    inFlightFetchPromiseRef.current = null;
+    inFlightFetchForcedRef.current = false;
     pendingSaveAfterFlightRef.current = false;
     pendingExplicitProfileSaveRef.current = false;
     try {
@@ -883,6 +931,7 @@ export function useCloudSync({
       logger.warn("NextAuth signOut failed", err);
     }
     hasLoadedRemoteForEmailRef.current = null;
+    setHasLoadedRemote(false);
     prevPartnerStateRef.current = null;
     lastEtagRef.current = null;
     baseVersionRef.current = 0;
@@ -947,7 +996,10 @@ export function useCloudSync({
       lastEtagRef.current = null;
       if (typeof data.version === "number") baseVersionRef.current = data.version;
       applyRemoteState(
-        data.wedding || { ...cleanEmptyWedding, targetBudget: 0, currentSavings: 0 },
+        data.wedding || {
+          ...snapshotRef.current.wedding,
+          currentSavings: 0,
+        },
         data.planData || {
           familyQuota: defaultFamilyQuota as unknown as MergeableRecord,
           adminSteps: officialAdminSteps as unknown as MergeableRecord[],
@@ -970,6 +1022,7 @@ export function useCloudSync({
     resetLocalState,
     applyRemoteState,
     fetchRemote,
+    snapshotRef,
     localRevisionRef,
     weddingRevisionRef,
     postBroadcast,
@@ -986,6 +1039,7 @@ export function useCloudSync({
     clearAllData,
     lastSyncedAt,
     syncStatus,
+    hasLoadedRemote,
     ...partnerActions,
   };
 }

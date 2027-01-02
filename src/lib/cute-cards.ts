@@ -266,6 +266,8 @@ export const LEGACY_AVATAR_ALIAS_MAP: Record<string, string> = {
   "duck-groom": "ochre-diamond",
   "tiger-groom": "charcoal-crown",
   "cat-princess": "terracotta-siger",
+  "bunny-princess": "ivory-lotus",
+  "bunny-bride": "ivory-lotus",
   "rabbit-bride": "ivory-lotus",
   "rabbit-sweet": "ivory-lotus",
   "duck-bride": "champagne-melati",

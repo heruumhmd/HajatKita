@@ -76,6 +76,8 @@ export function generateUniqueInviteCode(): string {
 
 export interface WeddingContextType {
   isInitialized: boolean;
+  isAuthLoading: boolean;
+  isHydratingWorkspace: boolean;
   wedding: WeddingProject;
   currentUser: User | null;
   isLoggedIn: boolean;
@@ -277,6 +279,7 @@ function WeddingProviderInner({
   }, [session, sessionStatus]);
 
   const isLoggedIn = Boolean(currentUser?.email);
+  const isAuthLoading = sessionStatus === "loading" || !isInitialized;
   const actorName = currentUser?.name || "Calon Pengantin";
   const actorRole: "GROOM" | "BRIDE" | "COLLABORATOR" =
     currentUser?.role === "BRIDE" ? "BRIDE" : "GROOM";
@@ -569,9 +572,13 @@ function WeddingProviderInner({
     savings.loadTemplateLifeGoals();
   }, [planning, savings]);
 
+  const isHydratingWorkspace = isLoggedIn && !sync.hasLoadedRemote;
+
   const value = useMemo<WeddingContextType>(
     () => ({
       isInitialized,
+      isAuthLoading,
+      isHydratingWorkspace,
       wedding,
       currentUser,
       isLoggedIn,
@@ -612,6 +619,8 @@ function WeddingProviderInner({
     }),
     [
       isInitialized,
+      isAuthLoading,
+      isHydratingWorkspace,
       wedding,
       currentUser,
       isLoggedIn,

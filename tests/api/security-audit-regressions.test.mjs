@@ -4,9 +4,12 @@ import { NextRequest } from "next/server";
 import { getSql, resetDbClientForTests } from "../../src/db/index.ts";
 import { ensureSchemaMigrations } from "../../src/db/migrate.ts";
 import { createWorkspaceToken } from "../../src/lib/auth-token.ts";
+import { resolveAvatarCardId } from "../../src/lib/cute-cards.ts";
 import { resolvePublicOrigin } from "../../src/lib/env.ts";
 import { GUEST_SESSION_COOKIE, MAX_DIRECT_FALLBACK_BYTES } from "../../src/lib/moments-constants.ts";
+import { POST as pairPOST } from "../../src/app/api/partner/pair/route.ts";
 import { POST as unpairPOST } from "../../src/app/api/partner/unpair/route.ts";
+import { POST as resetPOST } from "../../src/app/api/wedding/reset/route.ts";
 import { GET as syncGET, POST as syncPOST } from "../../src/app/api/wedding/sync/route.ts";
 import { GET as hostSummaryGET } from "../../src/app/api/moments/host/summary/route.ts";
 import { POST as driveDisconnectPOST } from "../../src/app/api/moments/drive/disconnect/route.ts";
@@ -287,4 +290,115 @@ test("HIGH-2, HIGH-4 & HIGH-5: Oversized IP header resilience, streaming 4MB cap
   // Verify DB still has clean schema after all checks
   const db = getSql();
   assert.ok(db);
+});
+
+test("LIVE-AUDIT REGRESSIONS: reset preserves targetBudget, human-readable pair log, private registry filter, bride emblem alias", async () => {
+  // 1. Legacy bride alias resolves to bride emblem instead of groom default
+  assert.equal(resolveAvatarCardId("bunny-princess"), "ivory-lotus");
+  assert.equal(resolveAvatarCardId("bunny-bride"), "ivory-lotus");
+
+  const emailA = "live-reg-a@example.test";
+  const emailB = "live-reg-b@example.test";
+  const tokA = createWorkspaceToken(emailA, "new", 30, 0);
+  const tokB = createWorkspaceToken(emailB, "new", 30, 0);
+
+  // Seed Partner A with targetBudget + claimable & private postWedding items
+  const resA = await syncPOST(
+    new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-hajat-token": tokA },
+      body: JSON.stringify({
+        explicitProfileSave: true,
+        user: { name: "Raka Reg", role: "GROOM", profileExplicit: true },
+        wedding: {
+          groomName: "Raka Reg",
+          brideName: "Dina Reg",
+          city: "Bandung",
+          targetBudget: 200000000,
+          slug: "live-reg-slug",
+        },
+        postWedding: [
+          {
+            id: "pw-pub-1",
+            name: "Air Fryer",
+            roomCategory: "Dapur",
+            brand: "Philips",
+            price: 1500000,
+            priority: "MUST_HAVE",
+            isAcquired: false,
+            isGiftClaimable: true,
+          },
+          {
+            id: "pw-priv-1",
+            name: "Kasur Pribadi",
+            roomCategory: "Kamar Tidur",
+            brand: "",
+            price: 8000000,
+            priority: "MUST_HAVE",
+            isAcquired: false,
+            isGiftClaimable: false,
+          },
+        ],
+      }),
+    })
+  );
+  assert.equal(resA.status, 200);
+  const bodyA = await resA.json();
+
+  // 2. Public registry MUST only expose isGiftClaimable: true items
+  const regRes = await syncGET(
+    new NextRequest("http://localhost:3000/api/wedding/sync?slug=live-reg-slug")
+  );
+  assert.equal(regRes.status, 200);
+  const regBody = await regRes.json();
+  assert.equal(regBody.planData.postWedding.length, 1);
+  assert.equal(regBody.planData.postWedding[0].id, "pw-pub-1");
+
+  // 3. Seed Partner B & merge pair -> activity log uses Indonesian labels, zero raw enum strings
+  const resB = await syncPOST(
+    new NextRequest("http://localhost:3000/api/wedding/sync", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-hajat-token": tokB },
+      body: JSON.stringify({
+        user: { name: "Dina Reg", role: "BRIDE", profileExplicit: true },
+        guests: [{ id: "g-reg-1", name: "Tamu B", side: "BRIDE", category: "Sahabat", pax: 2, rsvpStatus: "PENDING" }],
+      }),
+    })
+  );
+  assert.equal(resB.status, 200);
+
+  const pairRes = await pairPOST(
+    new NextRequest("http://localhost:3000/api/partner/pair", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-hajat-token": tokB },
+      body: JSON.stringify({
+        inviteCode: bodyA.inviteCode,
+        strategy: "MERGE_RICHEST_PRIORITY",
+        userName: "Dina Reg",
+      }),
+    })
+  );
+  assert.equal(pairRes.status, 200);
+  const pairBody = await pairRes.json();
+  const pairLog = pairBody.planData.activityLogs.find((l) =>
+    String(l.action || "").includes("Terhubung")
+  );
+  assert.ok(pairLog, "Expected pairing activity log entry");
+  assert.doesNotMatch(String(pairLog.details || ""), /MERGE_RICHEST_PRIORITY|JOINER|TARGET/);
+  assert.match(String(pairLog.details || ""), /Gabung Cerdas/);
+
+  // 4. Reset clears plan data & currentSavings while preserving wedding profile targetBudget
+  const resetRes = await resetPOST(
+    new NextRequest("http://localhost:3000/api/wedding/reset", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-hajat-token": tokA },
+      body: JSON.stringify({ baseVersion: pairBody.version }),
+    })
+  );
+  assert.equal(resetRes.status, 200);
+  const resetBody = await resetRes.json();
+  assert.equal(resetBody.wedding.targetBudget, 200000000);
+  assert.equal(resetBody.wedding.currentSavings, 0);
+  assert.equal(resetBody.planData.postWedding.length, 0);
+  assert.equal(resetBody.planData.guests.length, 0);
 });

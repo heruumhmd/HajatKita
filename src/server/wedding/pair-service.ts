@@ -480,6 +480,21 @@ export async function executePartnerPair(
     reconciled.slugSource === "JOINER" && Boolean(ctx.joinerSourceRow?.id);
   const joinerSoloId = ctx.joinerSourceRow?.id ? String(ctx.joinerSourceRow.id) : "";
 
+  const STRATEGY_LABELS: Record<string, string> = {
+    MERGE_RICHEST_PRIORITY: "Gabung Cerdas (Prioritas Isi Terbanyak)",
+    KEEP_RICHEST: "Pakai Data Terbanyak",
+    KEEP_TARGET: "Pakai Workspace Pemilik Kode",
+    KEEP_JOINER: "Pakai Workspace Bergabung",
+    AUTO: "Otomatis",
+  };
+  const PRIORITY_LABELS: Record<string, string> = {
+    JOINER: "Ruang Kerja Bergabung",
+    TARGET: "Ruang Kerja Pemilik Kode",
+    TIE: "Seimbang",
+  };
+  const strategyLabel = STRATEGY_LABELS[reconciled.resolvedStrategy] || "Otomatis";
+  const priorityLabel = PRIORITY_LABELS[reconciled.richestSide] || "Seimbang";
+
   const finalPlanWithLog = appendPairingActivity(
     reconciled.mergedPlan,
     joinerDisplayName,
@@ -487,7 +502,7 @@ export async function executePartnerPair(
     ctx.scenario === "RECONNECT"
       ? "Terhubung kembali dengan pasangan"
       : "Terhubung ke workspace pasangan",
-    `Strategi: ${reconciled.resolvedStrategy} · Prioritas: ${reconciled.richestSide} · Total ${reconciled.mergedItemCount} item`
+    `Mode: ${strategyLabel} · Prioritas: ${priorityLabel} · Total ${reconciled.mergedItemCount} item`
   );
   const planJson = JSON.stringify(finalPlanWithLog);
 

@@ -110,7 +110,6 @@ export async function POST(req: NextRequest) {
       typeof baseVersion === "number"
         ? await db`
             UPDATE weddings SET
-              target_budget = 0,
               current_savings = 0,
               plan_data = ${JSON.stringify(cleanPlanData)},
               version = version + 1,
@@ -131,7 +130,6 @@ export async function POST(req: NextRequest) {
           `
         : await db`
             UPDATE weddings SET
-              target_budget = 0,
               current_savings = 0,
               plan_data = ${JSON.stringify(cleanPlanData)},
               version = version + 1,
