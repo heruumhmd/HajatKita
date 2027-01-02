@@ -18,6 +18,7 @@ export default function PostWeddingPage() {
     claimPostWedding,
     deletePostWedding,
     wedding,
+    isHydratingWorkspace,
     requireAuth,
   } = useWedding();
 
@@ -33,6 +34,7 @@ export default function PostWeddingPage() {
   const [price, setPrice] = useState("");
   const [purchaseUrl, setPurchaseUrl] = useState("");
   const [priority, setPriority] = useState<ItemPriority>("MUST_HAVE");
+  const [isGiftClaimable, setIsGiftClaimable] = useState(true);
 
   const filterPriorityId = useId();
   const formId = useId();
@@ -42,6 +44,7 @@ export default function PostWeddingPage() {
   const priceId = useId();
   const priorityId = useId();
   const urlId = useId();
+  const claimableId = useId();
 
   const handleClaim = async (item: PostWeddingItem) => {
     if (!requireAuth()) return;
@@ -67,6 +70,7 @@ export default function PostWeddingPage() {
     setPrice("");
     setPurchaseUrl("");
     setPriority("MUST_HAVE");
+    setIsGiftClaimable(true);
     setIsModalOpen(true);
   };
 
@@ -74,11 +78,12 @@ export default function PostWeddingPage() {
     if (!requireAuth()) return;
     setEditingItem(item);
     setName(item.name);
-    setBrand(item.brand);
+    setBrand(item.brand === "Generic" ? "" : item.brand);
     setRoomCategory(item.roomCategory);
     setPrice(item.price.toString());
     setPurchaseUrl(item.purchaseUrl || "");
     setPriority(item.priority);
+    setIsGiftClaimable(Boolean(item.isGiftClaimable));
     setIsModalOpen(true);
   };
 
@@ -108,22 +113,23 @@ export default function PostWeddingPage() {
         ...editingItem,
         name: cleanName,
         roomCategory,
-        brand: brand.trim() || "Generic",
+        brand: brand.trim(),
         price: rawPrice,
         purchaseUrl: cleanUrl,
         priority,
+        isGiftClaimable,
       });
       showToastSuccess(`Wishlist "${cleanName}" berhasil diperbarui.`);
     } else {
       addPostWedding({
         name: cleanName,
         roomCategory,
-        brand: brand.trim() || "Generic",
+        brand: brand.trim(),
         price: rawPrice,
         purchaseUrl: cleanUrl,
         priority,
         isAcquired: false,
-        isGiftClaimable: true,
+        isGiftClaimable,
       });
       showToastSuccess(`Wishlist "${cleanName}" berhasil ditambahkan.`);
     }
@@ -218,7 +224,7 @@ export default function PostWeddingPage() {
               ) : (
                 <Copy className="w-4 h-4 text-[#8C3B2B]" aria-hidden="true" />
               )}
-              <span>{copiedLink ? "Link Tersalin" : "Salin Link Wishlist"}</span>
+              <span>{copiedLink ? "Tautan Tersalin" : "Salin Tautan Wishlist"}</span>
             </button>
             <button
               id="tour-postwedding-add"
@@ -277,6 +283,15 @@ export default function PostWeddingPage() {
               </a>
               <span className="text-xs text-[#57534E] block mt-1">
                 Dapat diklaim rekan &amp; kerabat
+              </span>
+            </>
+          ) : isHydratingWorkspace ? (
+            <>
+              <span className="text-sm font-semibold text-[#57534E] inline-block mt-2">
+                Memuat tautan publik...
+              </span>
+              <span className="text-xs text-[#57534E] block mt-1">
+                Menyinkronkan data registry Anda
               </span>
             </>
           ) : (
@@ -382,9 +397,20 @@ export default function PostWeddingPage() {
             >
               <div className="space-y-2 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded-md">
-                    {item.roomCategory}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-[#57534E] bg-[#F3EFE8] px-2 py-0.5 rounded-md">
+                      {item.roomCategory}
+                    </span>
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                        item.isGiftClaimable
+                          ? "bg-[#FBF5E8] text-[#855F22]"
+                          : "bg-[#F3EFE8] text-[#57534E]"
+                      }`}
+                    >
+                      {item.isGiftClaimable ? "Registry Publik" : "Pribadi"}
+                    </span>
+                  </div>
                   <span
                     className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${priorityBadge(
                       item.priority
@@ -397,9 +423,11 @@ export default function PostWeddingPage() {
                 <h3 className="font-bold text-[#1C1917] text-sm sm:text-base leading-snug break-words">
                   {item.name}
                 </h3>
-                <p className="text-xs text-[#57534E]">
-                  Merk: <strong className="text-[#1C1917]">{item.brand}</strong>
-                </p>
+                {item.brand && item.brand !== "Generic" ? (
+                  <p className="text-xs text-[#57534E]">
+                    Merk: <strong className="text-[#1C1917]">{item.brand}</strong>
+                  </p>
+                ) : null}
                 <p className="text-sm font-mono font-bold tabular-nums text-[#1C1917]">
                   {formatRupiah(item.price)}
                 </p>
@@ -463,7 +491,7 @@ export default function PostWeddingPage() {
                   </button>
                 </div>
 
-                {!item.isAcquired ? (
+                {!item.isAcquired && item.isGiftClaimable ? (
                   <button
                     type="button"
                     onClick={() => handleClaim(item)}
@@ -601,6 +629,27 @@ export default function PostWeddingPage() {
               className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3.5 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
             />
           </div>
+
+          <label
+            htmlFor={claimableId}
+            className="flex items-start gap-3 p-3.5 rounded-xl bg-[#FAF8F5] cursor-pointer"
+          >
+            <input
+              id={claimableId}
+              type="checkbox"
+              checked={isGiftClaimable}
+              onChange={(e) => setIsGiftClaimable(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#8C3B2B] rounded shrink-0"
+            />
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-[#1C1917]">
+                Tampilkan di Registry Kado Publik (bisa diklaim tamu)
+              </span>
+              <span className="block text-[11px] text-[#57534E] leading-relaxed mt-0.5">
+                Nonaktifkan jika barang ini kebutuhan pribadi pasangan dan tidak ingin muncul di tautan registry tamu.
+              </span>
+            </span>
+          </label>
         </form>
       </Modal>
     </div>

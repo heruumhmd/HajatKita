@@ -240,11 +240,11 @@ export default function TimelinePage() {
               className="w-full sm:w-56 shrink-0 min-h-[44px] text-base sm:text-sm font-medium bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
             >
               <option value="ALL">Semua Kategori</option>
-              <option value="ADMINISTRASI_KUA">Birokrasi &amp; KUA</option>
+              <option value="ADMINISTRASI_KUA">Administrasi KUA</option>
               <option value="VENUE_CATERING">Venue &amp; Katering</option>
-              <option value="BUSANA_MUA">Busana &amp; Rias Pengantin</option>
+              <option value="BUSANA_MUA">Busana &amp; Rias</option>
               <option value="UNDANGAN_SOUVENIR">Undangan &amp; Souvenir</option>
-              <option value="DEKORASI">Dekorasi &amp; Panggung</option>
+              <option value="DEKORASI">Dekorasi</option>
               <option value="DOKUMENTASI">Foto &amp; Video</option>
               <option value="LAINNYA">Lainnya</option>
             </select>
@@ -257,18 +257,41 @@ export default function TimelinePage() {
         {filteredItems.length === 0 ? (
           <div className="bg-white rounded-2xl p-10 text-center border border-dashed border-[#D5CBB8] space-y-3">
             <MapPin className="w-9 h-9 text-[#78716C] mx-auto" aria-hidden="true" />
-            <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Tugas di Filter Ini</h2>
-            <p className="text-xs text-[#57534E] max-w-sm mx-auto">
-              Tambahkan tugas baru untuk persiapan H-12 hingga hari H.
-            </p>
-            <button
-              type="button"
-              onClick={handleOpenAdd}
-              className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Tambah Tugas Pertama</span>
-            </button>
+            {checklist.length > 0 &&
+            (selectedTimeline !== "ALL" || filterCategory !== "ALL" || Boolean(trimmedQuery)) ? (
+              <>
+                <h2 className="font-bold text-[#1C1917] text-sm">Tidak Ada Tugas Sesuai Filter</h2>
+                <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+                  Ubah rentang waktu, kategori, atau kata kunci untuk melihat tugas lainnya.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTimeline("ALL");
+                    setFilterCategory("ALL");
+                    setSearchQuery("");
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs transition-colors"
+                >
+                  <span>Reset Filter</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Tugas Checklist</h2>
+                <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+                  Tambahkan tugas baru untuk persiapan H-12 hingga hari H.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleOpenAdd}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Tambah Tugas Pertama</span>
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

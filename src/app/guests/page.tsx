@@ -4,6 +4,7 @@ import React, { useState, useEffect, useId, useDeferredValue, Suspense } from "r
 import { useSearchParams, useRouter } from "next/navigation";
 import { Users, Plus, Share2, Search, ExternalLink, Trash2, Edit2 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
+import { getCoupleDisplayName } from "@/lib/partner-helper";
 import { GuestItem, GuestSide, RSVPStatus } from "@/types";
 import { formatRupiah, formatWhatsAppPhone } from "@/lib/utils";
 import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog } from "@/lib/swal";
@@ -28,9 +29,13 @@ function GuestsContent() {
     familyQuota,
     updateFamilyQuota,
     wedding,
+    currentUser,
     isLoggedIn,
+    isHydratingWorkspace,
     requireAuth,
   } = useWedding();
+
+  const { groomShort, brideShort } = getCoupleDisplayName(wedding, currentUser);
 
   const [activeTab, setActiveTab] = useState<"GUESTS" | "QUOTA" | "AMPLOP_LEDGER">(validTab);
   const [search, setSearch] = useState("");
@@ -252,9 +257,9 @@ function GuestsContent() {
 
   const sideLabel = (sideVal: GuestSide) =>
     sideVal === "GROOM"
-      ? `Pria${wedding.groomName ? ` (${wedding.groomName.split(" ")[0]})` : ""}`
+      ? `Pria${groomShort ? ` (${groomShort})` : ""}`
       : sideVal === "BRIDE"
-      ? `Wanita${wedding.brideName ? ` (${wedding.brideName.split(" ")[0]})` : ""}`
+      ? `Wanita${brideShort ? ` (${brideShort})` : ""}`
       : "Bersama";
 
   const rsvpBadgeClass = (status: RSVPStatus) =>
@@ -362,6 +367,15 @@ function GuestsContent() {
                     <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   </a>
                   <span className="text-xs text-[#57534E] block mt-1">Tautan RSVP publik untuk tamu</span>
+                </>
+              ) : isHydratingWorkspace ? (
+                <>
+                  <span className="text-sm font-semibold text-[#57534E] inline-block mt-2">
+                    Memuat tautan publik...
+                  </span>
+                  <span className="text-xs text-[#57534E] block mt-1">
+                    Menyinkronkan data undangan digital Anda
+                  </span>
                 </>
               ) : (
                 <>
@@ -500,9 +514,11 @@ function GuestsContent() {
                         <tr key={guest.id} className="hover:bg-[#FAF8F5] transition-colors">
                           <td className="py-3.5 px-3">
                             <p className="font-semibold text-[#1C1917] text-sm">{guest.name}</p>
-                            <p className="text-xs text-[#57534E] font-mono tabular-nums">
-                              {guest.phone || "-"}
-                            </p>
+                            {guest.phone && guest.phone.trim() !== "-" ? (
+                              <p className="text-xs text-[#57534E] font-mono tabular-nums">
+                                {guest.phone}
+                              </p>
+                            ) : null}
                           </td>
                           <td className="py-3.5 px-3 text-[#57534E]">{guest.category}</td>
                           <td className="py-3.5 px-3 text-[#1C1917] font-medium">
@@ -584,7 +600,9 @@ function GuestsContent() {
 
                         <h3 className="font-bold text-[#1C1917] text-sm break-words">{guest.name}</h3>
                         <p className="text-xs text-[#57534E] font-mono tabular-nums">
-                          {guest.phone || "-"} · {guest.pax} pax
+                          {guest.phone && guest.phone.trim() !== "-"
+                            ? `${guest.phone} · ${guest.pax} pax`
+                            : `${guest.pax} pax`}
                         </p>
                         {guest.notes ? (
                           <p className="text-xs text-[#57534E] italic bg-white p-2 rounded-lg break-words [overflow-wrap:anywhere]">
@@ -1039,10 +1057,10 @@ function GuestsContent() {
               >
                 <option value="BOTH">Rekan Bersama</option>
                 <option value="GROOM">
-                  Pihak Pria {wedding.groomName ? `(${wedding.groomName.split(" ")[0]})` : ""}
+                  Pihak Pria{groomShort ? ` (${groomShort})` : ""}
                 </option>
                 <option value="BRIDE">
-                  Pihak Wanita {wedding.brideName ? `(${wedding.brideName.split(" ")[0]})` : ""}
+                  Pihak Wanita{brideShort ? ` (${brideShort})` : ""}
                 </option>
               </select>
             </div>

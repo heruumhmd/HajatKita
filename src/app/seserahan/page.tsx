@@ -70,7 +70,7 @@ export default function SeserahanPage() {
     if (!requireAuth()) return;
     setEditingItem(item);
     setNewItemName(item.name);
-    setNewBrand(item.brand);
+    setNewBrand(item.brand === "Custom" ? "" : item.brand);
     setNewBoxNumber(item.boxNumber);
     setNewCategory(item.category);
     setNewPrice(String(item.estimatedPrice));
@@ -106,7 +106,7 @@ export default function SeserahanPage() {
         boxNumber: newBoxNumber,
         boxName: BOX_NAMES[newBoxNumber] || `Kotak ${newBoxNumber}`,
         name: cleanName,
-        brand: newBrand.trim() || "Custom",
+        brand: newBrand.trim(),
         category: newCategory,
         estimatedPrice: rawPrice,
         purchaseUrl: cleanUrl,
@@ -118,7 +118,7 @@ export default function SeserahanPage() {
         boxNumber: newBoxNumber,
         boxName: BOX_NAMES[newBoxNumber] || `Kotak ${newBoxNumber}`,
         name: cleanName,
-        brand: newBrand.trim() || "Custom",
+        brand: newBrand.trim(),
         category: newCategory,
         estimatedPrice: rawPrice,
         purchaseUrl: cleanUrl,
@@ -303,18 +303,39 @@ export default function SeserahanPage() {
         {filteredItems.length === 0 ? (
           <div className="bg-white rounded-2xl p-10 text-center border border-dashed border-[#D5CBB8] space-y-3">
             <Package className="w-9 h-9 text-[#78716C] mx-auto" aria-hidden="true" />
-            <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Barang Seserahan</h2>
-            <p className="text-xs text-[#57534E] max-w-sm mx-auto">
-              Susun daftar barang hantaran seperti mukena, skincare, sepatu, atau perhiasan per kotak.
-            </p>
-            <button
-              type="button"
-              onClick={handleOpenAdd}
-              className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Tambah Barang Pertama</span>
-            </button>
+            {safeSeserahanList.length > 0 && (selectedBox !== "ALL" || Boolean(searchQuery.trim())) ? (
+              <>
+                <h2 className="font-bold text-[#1C1917] text-sm">Tidak Ada Barang Sesuai Filter</h2>
+                <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+                  Coba pilih kotak hantaran lain atau hapus kata kunci pencarian untuk melihat semua barang.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedBox("ALL");
+                    setSearchQuery("");
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs transition-colors"
+                >
+                  <span>Reset Filter</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Barang Seserahan</h2>
+                <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+                  Susun daftar barang hantaran seperti mukena, skincare, sepatu, atau perhiasan per kotak.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleOpenAdd}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Tambah Barang Pertama</span>
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -347,7 +368,12 @@ export default function SeserahanPage() {
                     {item.name}
                   </h3>
                   <p className="text-xs text-[#57534E]">
-                    Merk: <strong className="text-[#1C1917]">{item.brand}</strong> · {item.category}
+                    {item.brand && item.brand !== "Custom" ? (
+                      <>
+                        Merk: <strong className="text-[#1C1917]">{item.brand}</strong> ·{" "}
+                      </>
+                    ) : null}
+                    {item.category}
                   </p>
                   {item.notes ? (
                     <p className="text-xs text-[#57534E] italic bg-[#FAF8F5] p-2.5 rounded-xl break-words">
@@ -474,7 +500,7 @@ export default function SeserahanPage() {
                 id={boxId}
                 value={newBoxNumber}
                 onChange={(e) => setNewBoxNumber(parseInt(e.target.value, 10))}
-                className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                className="w-full h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none truncate"
               >
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((num) => (
                   <option key={num} value={num}>

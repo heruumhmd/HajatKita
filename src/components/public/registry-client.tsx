@@ -103,7 +103,7 @@ export function RegistryClient({
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] px-4 py-10 sm:py-16">
-      <div className="mx-auto max-w-3xl space-y-6">
+      <main className="mx-auto max-w-3xl space-y-6">
         <Link
           href={`/invitation/${encodeURIComponent(slug)}`}
           className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#57534E] hover:text-[#1C1917]"
@@ -200,7 +200,7 @@ export function RegistryClient({
                       ) : null}
                     </div>
                     <h2 className="mt-3 font-semibold text-base text-[#1C1917]">{item.name}</h2>
-                    {item.brand ? (
+                    {item.brand && item.brand !== "Generic" ? (
                       <p className="text-xs text-[#57534E]">{item.brand}</p>
                     ) : null}
                     <p className="mt-2 font-mono text-sm font-bold text-[#8C3B2B] tabular-nums">
@@ -288,7 +288,7 @@ export function RegistryClient({
             </div>
           </form>
         </Modal>
-      </div>
+      </main>
     </div>
   );
 }

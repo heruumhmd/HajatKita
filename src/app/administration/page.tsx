@@ -129,6 +129,7 @@ export default function AdministrationPage() {
                 type="button"
                 onClick={() => toggleStep(step.id)}
                 aria-expanded={isOpen}
+                aria-label={`Tahap ${step.stepNumber}: ${step.stageName}`}
                 className="w-full min-h-[44px] text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E6DFD3] group"
               >
                 <div className="flex items-center gap-3 min-w-0">

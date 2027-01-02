@@ -440,7 +440,7 @@ export default function VendorsPage() {
                 id={serviceId}
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value)}
-                className="w-full min-h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2.5 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
+                className="w-full h-[44px] text-base sm:text-sm bg-[#FAF8F5] border border-[#D5CBB8] rounded-xl px-3 py-2 text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none truncate"
               >
                 <option value="Gedung / Venue">Gedung / Venue</option>
                 <option value="Katering Utama">Katering Utama &amp; Stall</option>
