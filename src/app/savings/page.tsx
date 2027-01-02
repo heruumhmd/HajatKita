@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import dynamic from "next/dynamic";
 import {
   TrendingUp,
   Plus,
@@ -23,17 +24,37 @@ import {
 import { formatRupiah, formatShortRupiah } from "@/lib/utils";
 import { showToastSuccess, showToastInfo, showConfirmDialog } from "@/lib/swal";
 import { DEFAULT_LIFE_GOAL_TEMPLATES } from "@/hooks/use-savings-actions";
-import confetti from "canvas-confetti";
-
-import { KprCalculator } from "@/components/savings/kpr-calculator";
-import { EducationCalculator } from "@/components/savings/education-calculator";
-import { HajjCalculator } from "@/components/savings/hajj-calculator";
-import { EmergencyFundCalculator } from "@/components/savings/emergency-fund-calculator";
 import { GoalCardsGrid } from "@/components/savings/goal-cards-grid";
 import { PageHeader } from "@/components/ui/page-header";
-import { GoalModal } from "@/components/savings/goal-modal";
-import { DepositModal } from "@/components/savings/deposit-modal";
-import { HistoryModal } from "@/components/savings/history-modal";
+
+const KprCalculator = dynamic(
+  () => import("@/components/savings/kpr-calculator").then((m) => m.KprCalculator),
+  { ssr: false }
+);
+const EducationCalculator = dynamic(
+  () => import("@/components/savings/education-calculator").then((m) => m.EducationCalculator),
+  { ssr: false }
+);
+const HajjCalculator = dynamic(
+  () => import("@/components/savings/hajj-calculator").then((m) => m.HajjCalculator),
+  { ssr: false }
+);
+const EmergencyFundCalculator = dynamic(
+  () => import("@/components/savings/emergency-fund-calculator").then((m) => m.EmergencyFundCalculator),
+  { ssr: false }
+);
+const GoalModal = dynamic(
+  () => import("@/components/savings/goal-modal").then((m) => m.GoalModal),
+  { ssr: false }
+);
+const DepositModal = dynamic(
+  () => import("@/components/savings/deposit-modal").then((m) => m.DepositModal),
+  { ssr: false }
+);
+const HistoryModal = dynamic(
+  () => import("@/components/savings/history-modal").then((m) => m.HistoryModal),
+  { ssr: false }
+);
 
 const categoryMeta: Record<
   LifeSavingsCategory,
@@ -276,21 +297,23 @@ export default function SavingsPage() {
 
     const newEstimatedTotal = depositTargetGoal.currentAmount + amountNum;
     if (newEstimatedTotal >= depositTargetGoal.targetAmount) {
-      try {
-        const fire = confetti.create(undefined, {
-          resize: true,
-          useWorker: false,
-          disableForReducedMotion: true,
+      void import("canvas-confetti")
+        .then((mod) => {
+          const fire = mod.default.create(undefined, {
+            resize: true,
+            useWorker: false,
+            disableForReducedMotion: true,
+          });
+          fire({
+            particleCount: 80,
+            spread: 80,
+            origin: { y: 0.6 },
+          });
+        })
+        .catch(() => {
+          // Confetti is decorative only
         });
-        fire({
-          particleCount: 80,
-          spread: 80,
-          origin: { y: 0.6 },
-        });
-      } catch {
-        // Confetti is decorative only
-      }
-      showToastSuccess(`Alhamdulillah! Target "${depositTargetGoal.title}" tercapai 100%.`);
+      showToastSuccess(`Target "${depositTargetGoal.title}" tercapai 100%.`);
     } else {
       showToastSuccess(`Setoran ${formatRupiah(amountNum)} berhasil dicatat.`);
     }
@@ -529,31 +552,37 @@ export default function SavingsPage() {
       )}
 
       {/* Modals */}
-      <GoalModal
-        isOpen={isGoalModalOpen}
-        editingGoal={editingGoal}
-        categoryMeta={categoryMeta}
-        initialCategory={prefillCat}
-        initialTitle={prefillTitle}
-        initialTarget={prefillTarget}
-        onClose={() => setIsGoalModalOpen(false)}
-        onSave={handleSaveGoal}
-      />
+      {isGoalModalOpen ? (
+        <GoalModal
+          isOpen={isGoalModalOpen}
+          editingGoal={editingGoal}
+          categoryMeta={categoryMeta}
+          initialCategory={prefillCat}
+          initialTitle={prefillTitle}
+          initialTarget={prefillTarget}
+          onClose={() => setIsGoalModalOpen(false)}
+          onSave={handleSaveGoal}
+        />
+      ) : null}
 
-      <DepositModal
-        isOpen={isDepositModalOpen}
-        targetGoal={depositTargetGoal}
-        defaultContributor={currentUser?.role === "BRIDE" ? "BRIDE" : "GROOM"}
-        onClose={() => setIsDepositModalOpen(false)}
-        onSubmit={handleSubmitDeposit}
-      />
+      {isDepositModalOpen ? (
+        <DepositModal
+          isOpen={isDepositModalOpen}
+          targetGoal={depositTargetGoal}
+          defaultContributor={currentUser?.role === "BRIDE" ? "BRIDE" : "GROOM"}
+          onClose={() => setIsDepositModalOpen(false)}
+          onSubmit={handleSubmitDeposit}
+        />
+      ) : null}
 
-      <HistoryModal
-        isOpen={isHistoryModalOpen}
-        targetGoal={historyTargetGoal}
-        onClose={() => setIsHistoryModalOpen(false)}
-        onDeleteDeposit={handleDeleteDeposit}
-      />
+      {isHistoryModalOpen ? (
+        <HistoryModal
+          isOpen={isHistoryModalOpen}
+          targetGoal={historyTargetGoal}
+          onClose={() => setIsHistoryModalOpen(false)}
+          onDeleteDeposit={handleDeleteDeposit}
+        />
+      ) : null}
     </div>
   );
 }

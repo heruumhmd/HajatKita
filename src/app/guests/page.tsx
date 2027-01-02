@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useId, Suspense } from "react";
+import React, { useState, useEffect, useId, useDeferredValue, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Users, Plus, Share2, Search, ExternalLink, Trash2, Edit2 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
@@ -92,7 +92,8 @@ function GuestsContent() {
     familyQuota.brideParentsQuota;
   const quotaDifference = totalAllocatedQuota - familyQuota.venueCapacity;
 
-  const s = (search || "").toLowerCase();
+  const deferredSearch = useDeferredValue(search);
+  const s = (deferredSearch || "").toLowerCase();
   const safeGuestList = Array.isArray(guests) ? guests : [];
 
   const filteredGuests = safeGuestList.filter((g) => {

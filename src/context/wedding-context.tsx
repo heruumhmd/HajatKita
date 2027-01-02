@@ -302,72 +302,6 @@ function WeddingProviderInner({
           return user;
         });
       }
-      setWedding(nextWedding);
-      setSavingContributions(
-        Array.isArray(planData.savingContributions)
-          ? (planData.savingContributions as unknown as SavingContribution[])
-          : []
-      );
-      setChecklist(
-        Array.isArray(planData.checklist)
-          ? (planData.checklist as unknown as ChecklistItem[])
-          : []
-      );
-      setSeserahan(
-        Array.isArray(planData.seserahan)
-          ? (planData.seserahan as unknown as SeserahanItem[])
-          : []
-      );
-      setPostWedding(
-        Array.isArray(planData.postWedding)
-          ? (planData.postWedding as unknown as PostWeddingItem[])
-          : []
-      );
-      setGuests(
-        Array.isArray(planData.guests)
-          ? (planData.guests as unknown as GuestItem[])
-          : []
-      );
-      setFamilyQuota(
-        planData.familyQuota
-          ? { ...defaultFamilyQuota, ...(planData.familyQuota as unknown as Partial<FamilyQuota>) }
-          : defaultFamilyQuota
-      );
-      setRundown(
-        Array.isArray(planData.rundown)
-          ? (planData.rundown as unknown as RundownItem[])
-          : []
-      );
-      setBudgetCategories(
-        Array.isArray(planData.budgetCategories)
-          ? (planData.budgetCategories as unknown as BudgetCategory[])
-          : []
-      );
-      setVendors(
-        Array.isArray(planData.vendors)
-          ? (planData.vendors as unknown as VendorMilestone[])
-          : []
-      );
-      setAlignmentTopics(
-        Array.isArray(planData.alignmentTopics)
-          ? (planData.alignmentTopics as unknown as AlignmentTopic[])
-          : []
-      );
-      setAdminSteps(
-        Array.isArray(planData.adminSteps) && planData.adminSteps.length > 0
-          ? (planData.adminSteps as unknown as AdminStep[])
-          : officialAdminSteps
-      );
-      setActivityLogs(
-        Array.isArray(planData.activityLogs)
-          ? (planData.activityLogs as unknown as ActivityLog[])
-          : []
-      );
-      setLifeGoals(
-        Array.isArray(planData.lifeGoals)
-          ? (planData.lifeGoals as unknown as LifeSavingsGoal[])
-          : []
-      );
       const nextDeleted = Array.isArray(planData.deletedItemIds) ? planData.deletedItemIds : [];
       const nextSavings = Array.isArray(planData.savingContributions)
         ? (planData.savingContributions as unknown as SavingContribution[])
@@ -410,6 +344,21 @@ function WeddingProviderInner({
         ? (planData.lifeGoals as unknown as LifeSavingsGoal[])
         : [];
       const nextResetAt = typeof planData.resetAt === "number" ? planData.resetAt : undefined;
+
+      setWedding(nextWedding);
+      setSavingContributions(nextSavings);
+      setChecklist(nextChecklist);
+      setSeserahan(nextSeserahan);
+      setPostWedding(nextPostWedding);
+      setGuests(nextGuests);
+      setFamilyQuota(nextFamilyQuota);
+      setRundown(nextRundown);
+      setBudgetCategories(nextBudget);
+      setVendors(nextVendors);
+      setAlignmentTopics(nextAlignment);
+      setAdminSteps(nextAdminSteps);
+      setActivityLogs(nextLogs);
+      setLifeGoals(nextLifeGoals);
 
       // Keep snapshotRef in sync immediately so 409 retries/syncNow never read stale pre-render data
       snapshotRef.current = {

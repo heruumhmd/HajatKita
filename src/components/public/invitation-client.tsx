@@ -54,16 +54,18 @@ function CountdownTimer({ targetDate }: { targetDate: string }) {
       return;
     }
 
-    const tick = () => {
+    let intervalId: number | null = null;
+
+    const tick = (): boolean => {
       const now = new Date();
       if (getLocalDateKey(target) === getLocalDateKey(now)) {
         setPhase("TODAY");
-        return;
+        return false;
       }
       const diff = targetMs - now.getTime();
       if (diff <= 0) {
         setPhase("PAST");
-        return;
+        return false;
       }
       setPhase("FUTURE");
       setTimeLeft({
@@ -72,11 +74,20 @@ function CountdownTimer({ targetDate }: { targetDate: string }) {
         minutes: Math.floor((diff / (1000 * 60)) % 60),
         seconds: Math.floor((diff / 1000) % 60),
       });
+      return true;
     };
 
-    tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
+    if (tick()) {
+      intervalId = window.setInterval(() => {
+        if (!tick() && intervalId !== null) {
+          window.clearInterval(intervalId);
+          intervalId = null;
+        }
+      }, 1000);
+    }
+    return () => {
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
   }, [targetDate]);
 
   if (phase === "HIDDEN") return null;

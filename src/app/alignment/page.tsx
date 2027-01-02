@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import { HeartHandshake, CheckCircle2, Plus, Edit2, Trash2, BookOpen } from "lucide-react";
 import { useWedding, defaultAlignmentTopics } from "@/context/wedding-context";
 import { AlignmentTopic } from "@/types";
@@ -30,9 +30,11 @@ export default function AlignmentPage() {
     refreshWorkspace,
   } = useWedding();
 
+  const refreshWorkspaceRef = useRef(refreshWorkspace);
+  refreshWorkspaceRef.current = refreshWorkspace;
+
   React.useEffect(() => {
-    void refreshWorkspace();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void refreshWorkspaceRef.current();
   }, []);
 
   const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);

@@ -1,15 +1,26 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { AppSidebar, ROUTE_LABELS } from "@/components/navigation/app-sidebar";
-import { SpotlightTour } from "@/components/modal/spotlight-tour";
-import { AuthModal } from "@/components/auth/auth-modal";
-import { ProfileModal } from "@/components/profile/profile-modal";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
 import { ChevronRight, HelpCircle, LogIn, Menu, ShieldAlert } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { getCoupleDisplayName } from "@/lib/partner-helper";
+
+const SpotlightTour = dynamic(
+  () => import("@/components/modal/spotlight-tour").then((m) => m.SpotlightTour),
+  { ssr: false }
+);
+const AuthModal = dynamic(
+  () => import("@/components/auth/auth-modal").then((m) => m.AuthModal),
+  { ssr: false }
+);
+const ProfileModal = dynamic(
+  () => import("@/components/profile/profile-modal").then((m) => m.ProfileModal),
+  { ssr: false }
+);
 
 const SIDEBAR_STORAGE_KEY = "hajatkita_sidebar_collapsed";
 
@@ -25,8 +36,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isLoggedIn,
     guestEnteredWorkspace,
     setGuestEnteredWorkspace,
+    isAuthModalOpen,
     setIsAuthModalOpen,
+    isProfileModalOpen,
     setIsProfileModalOpen,
+    isTourOpen,
     setIsTourOpen,
   } = useWedding();
 
@@ -70,7 +84,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [toggleDesktopCollapse]);
 
   const isPublicRoute =
+    pathname === "/invitation" ||
     pathname.startsWith("/invitation/") ||
+    pathname === "/registry" ||
     pathname.startsWith("/registry/") ||
     pathname === "/camera" ||
     pathname.startsWith("/camera/");
@@ -81,8 +97,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <>
         {children}
-        <AuthModal />
-        <ProfileModal />
+        {isAuthModalOpen ? <AuthModal /> : null}
+        {isProfileModalOpen ? <ProfileModal /> : null}
       </>
     );
   }
@@ -118,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
-              <span className="font-serif font-bold text-[#1C1917] text-sm sm:text-[15px] truncate">
+              <span className="font-bold text-[#1C1917] text-sm sm:text-[15px] truncate">
                 {coupleTitle}
               </span>
               {currentRouteLabel && pathname !== "/" ? (
@@ -186,14 +202,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setGuestEnteredWorkspace(false);
                   router.push("/");
                 }}
-                className="min-h-[36px] inline-flex items-center text-[#57534E] hover:text-[#1C1917] font-semibold underline text-xs"
+                className="min-h-[44px] inline-flex items-center text-[#57534E] hover:text-[#1C1917] font-semibold underline text-xs"
               >
                 Halaman Utama
               </button>
               <button
                 type="button"
                 onClick={() => setIsAuthModalOpen(true)}
-                className="min-h-[36px] inline-flex items-center text-[#8C3B2B] hover:text-[#732F22] font-semibold underline text-xs"
+                className="min-h-[44px] inline-flex items-center text-[#8C3B2B] hover:text-[#732F22] font-semibold underline text-xs"
               >
                 Masuk Cloud
               </button>
@@ -206,9 +222,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      <SpotlightTour />
-      <AuthModal />
-      <ProfileModal />
+      {isTourOpen ? <SpotlightTour /> : null}
+      {isAuthModalOpen ? <AuthModal /> : null}
+      {isProfileModalOpen ? <ProfileModal /> : null}
     </div>
   );
 }

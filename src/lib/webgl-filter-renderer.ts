@@ -181,6 +181,9 @@ export class CameraFilterRenderer {
   private texBuffer: WebGLBuffer | null = null;
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private usingFallback = false;
+  private texWidth = 0;
+  private texHeight = 0;
+  private lastFilterKey = "";
   private handleContextLost: (event: Event) => void;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -199,7 +202,7 @@ export class CameraFilterRenderer {
   private initWebGL(): void {
     try {
       const gl = this.canvas.getContext("webgl", {
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
         antialias: false,
         alpha: false,
       });
@@ -321,30 +324,42 @@ export class CameraFilterRenderer {
       gl.useProgram(this.program);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      if (this.texWidth !== dims.width || this.texHeight !== dims.height) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        this.texWidth = dims.width;
+        this.texHeight = dims.height;
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      }
 
       const u = preset.uniforms;
-      gl.uniform1i(this.uniforms.u_image, 0);
-      gl.uniform1f(this.uniforms.u_mirror, options.mirror ? 1 : 0);
-      gl.uniform1f(this.uniforms.u_intensity, options.intensity);
-      gl.uniform1f(this.uniforms.u_exposure, u.exposure);
-      gl.uniform1f(this.uniforms.u_contrast, u.contrast);
-      gl.uniform1f(this.uniforms.u_saturation, u.saturation);
-      gl.uniform1f(this.uniforms.u_temperature, u.temperature);
-      gl.uniform1f(this.uniforms.u_tint, u.tint);
-      gl.uniform3f(this.uniforms.u_shadowTint, u.shadowTint[0], u.shadowTint[1], u.shadowTint[2]);
-      gl.uniform3f(
-        this.uniforms.u_highlightTint,
-        u.highlightTint[0],
-        u.highlightTint[1],
-        u.highlightTint[2]
-      );
-      gl.uniform1f(this.uniforms.u_grain, u.grain);
-      gl.uniform1f(this.uniforms.u_vignette, u.vignette);
-      gl.uniform1f(this.uniforms.u_halation, u.halation);
-      gl.uniform1f(this.uniforms.u_monochrome, u.monochrome);
-      gl.uniform1f(this.uniforms.u_fade, u.fade);
-      gl.uniform1f(this.uniforms.u_time, options.timeSeconds);
+      const filterKey = `${options.filterId}:${options.intensity.toFixed(3)}:${options.mirror ? 1 : 0}`;
+      if (this.lastFilterKey !== filterKey) {
+        gl.uniform1i(this.uniforms.u_image, 0);
+        gl.uniform1f(this.uniforms.u_mirror, options.mirror ? 1 : 0);
+        gl.uniform1f(this.uniforms.u_intensity, options.intensity);
+        gl.uniform1f(this.uniforms.u_exposure, u.exposure);
+        gl.uniform1f(this.uniforms.u_contrast, u.contrast);
+        gl.uniform1f(this.uniforms.u_saturation, u.saturation);
+        gl.uniform1f(this.uniforms.u_temperature, u.temperature);
+        gl.uniform1f(this.uniforms.u_tint, u.tint);
+        gl.uniform3f(this.uniforms.u_shadowTint, u.shadowTint[0], u.shadowTint[1], u.shadowTint[2]);
+        gl.uniform3f(
+          this.uniforms.u_highlightTint,
+          u.highlightTint[0],
+          u.highlightTint[1],
+          u.highlightTint[2]
+        );
+        gl.uniform1f(this.uniforms.u_grain, u.grain);
+        gl.uniform1f(this.uniforms.u_vignette, u.vignette);
+        gl.uniform1f(this.uniforms.u_halation, u.halation);
+        gl.uniform1f(this.uniforms.u_monochrome, u.monochrome);
+        gl.uniform1f(this.uniforms.u_fade, u.fade);
+        this.lastFilterKey = filterKey;
+      }
+      if (u.grain > 0) {
+        gl.uniform1f(this.uniforms.u_time, options.timeSeconds);
+      }
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return;
@@ -402,6 +417,28 @@ export class CameraFilterRenderer {
     this.posBuffer = null;
     this.texBuffer = null;
     this.ctx2d = null;
+    this.texWidth = 0;
+    this.texHeight = 0;
+    this.lastFilterKey = "";
+  }
+}
+
+let sharedOffscreenCanvas: HTMLCanvasElement | null = null;
+let sharedOffscreenRenderer: CameraFilterRenderer | null = null;
+let sharedExportCanvas: HTMLCanvasElement | null = null;
+
+export function disposeOffscreenFilterRenderer(): void {
+  sharedOffscreenRenderer?.dispose();
+  sharedOffscreenRenderer = null;
+  if (sharedOffscreenCanvas) {
+    sharedOffscreenCanvas.width = 0;
+    sharedOffscreenCanvas.height = 0;
+    sharedOffscreenCanvas = null;
+  }
+  if (sharedExportCanvas) {
+    sharedExportCanvas.width = 0;
+    sharedExportCanvas.height = 0;
+    sharedExportCanvas = null;
   }
 }
 
@@ -420,28 +457,28 @@ export async function exportFilteredPhotoBlob(
   const outW = Math.max(1, Math.round(dims.width * scale));
   const outH = Math.max(1, Math.round(dims.height * scale));
 
-  const filterCanvas = document.createElement("canvas");
-  filterCanvas.width = outW;
-  filterCanvas.height = outH;
-  const renderer = new CameraFilterRenderer(filterCanvas);
-  renderer.renderSource(source, options);
+  if (!sharedOffscreenCanvas || !sharedOffscreenRenderer) {
+    sharedOffscreenCanvas = document.createElement("canvas");
+    sharedOffscreenRenderer = new CameraFilterRenderer(sharedOffscreenCanvas);
+  }
+  sharedOffscreenRenderer.renderSource(source, options);
 
-  const outCanvas = document.createElement("canvas");
-  outCanvas.width = outW;
-  outCanvas.height = outH;
-  const ctx = outCanvas.getContext("2d");
+  if (!sharedExportCanvas) {
+    sharedExportCanvas = document.createElement("canvas");
+  }
+  sharedExportCanvas.width = outW;
+  sharedExportCanvas.height = outH;
+  const ctx = sharedExportCanvas.getContext("2d");
   if (!ctx) {
-    renderer.dispose();
     throw new Error("Tidak dapat menyiapkan kanvas ekspor foto.");
   }
-  ctx.drawImage(filterCanvas, 0, 0, outW, outH);
+  ctx.drawImage(sharedOffscreenCanvas, 0, 0, outW, outH);
   if (options.dateStamp) {
     drawDateStampOverlay(ctx, outW, outH, formatRetroDateStamp());
   }
-  renderer.dispose();
 
   return new Promise<Blob>((resolve, reject) => {
-    outCanvas.toBlob(
+    sharedExportCanvas?.toBlob(
       (blob) => {
         if (blob) {
           resolve(blob);

@@ -40,7 +40,9 @@ export function CountdownCard() {
       return;
     }
 
-    const updateCountdown = () => {
+    let intervalId: number | null = null;
+
+    const updateCountdown = (): boolean => {
       const now = new Date();
       const targetKey = getLocalDateKey(targetDate);
       const todayKey = getLocalDateKey(now);
@@ -49,6 +51,7 @@ export function CountdownCard() {
       if (targetKey === todayKey) {
         setPhase("TODAY");
         setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        return false;
       } else if (difference > 0) {
         setPhase("FUTURE");
         setTimeLeft({
@@ -57,15 +60,25 @@ export function CountdownCard() {
           minutes: Math.floor((difference / 1000 / 60) % 60),
           seconds: Math.floor((difference / 1000) % 60),
         });
+        return true;
       } else {
         setPhase("PAST");
         setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        return false;
       }
     };
 
-    updateCountdown();
-    const interval = window.setInterval(updateCountdown, 1000);
-    return () => window.clearInterval(interval);
+    if (updateCountdown()) {
+      intervalId = window.setInterval(() => {
+        if (!updateCountdown() && intervalId !== null) {
+          window.clearInterval(intervalId);
+          intervalId = null;
+        }
+      }, 1000);
+    }
+    return () => {
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
   }, [wedding.weddingDate]);
 
   const parsedWeddingDate = wedding.weddingDate

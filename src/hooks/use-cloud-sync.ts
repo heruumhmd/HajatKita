@@ -30,13 +30,11 @@ import type {
   WeddingProject,
 } from "@/types";
 
-const STORAGE_KEY_PREFIX = "HAJAT_KITA_CACHE_V3:";
-const GUEST_STORAGE_KEY = "HAJAT_KITA_GUEST_V3";
 const SYNC_CHANNEL_NAME = "hajat_kita_sync_v2";
 const ACCOUNT_POLL_INTERVAL_MS = 3000;
 const DEFAULT_POLL_INTERVAL_MS = 6000;
+const FOCUS_REVALIDATE_COOLDOWN_MS = 1500;
 const DEBOUNCE_SAVE_MS = 450;
-const CACHE_DEBOUNCE_MS = 400;
 const MAX_409_RETRIES = 3;
 const RETRY_DELAYS_MS = [150, 400, 900];
 const MAX_KEEPALIVE_BYTES = 60 * 1024;
@@ -74,11 +72,6 @@ interface UseCloudSyncParams {
   resetLocalState: (keepUser?: boolean) => void;
   setIsAuthModalOpen: (open: boolean) => void;
   setGuestEnteredWorkspace: (entered: boolean) => void;
-}
-
-function getCacheKey(email?: string | null): string {
-  const clean = (email || "").toLowerCase().trim();
-  return clean ? `${STORAGE_KEY_PREFIX}${clean}` : GUEST_STORAGE_KEY;
 }
 
 function buildSyncBody(
@@ -197,7 +190,7 @@ export function useCloudSync({
   const hasLoadedRemoteForEmailRef = useRef<string | null>(null);
   const prevPartnerStateRef = useRef<PartnerSnapshotState | null>(null);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cacheTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastFocusFetchAtRef = useRef(0);
   const inFlightSavePromiseRef = useRef<Promise<boolean> | null>(null);
   const pendingSaveAfterFlightRef = useRef(false);
   const pendingExplicitProfileSaveRef = useRef(false);
@@ -245,20 +238,10 @@ export function useCloudSync({
     []
   );
 
-  const persistCacheDebounced = useCallback(
-    (email?: string | null) => {
-      if (typeof window === "undefined") return;
-      if (cacheTimeoutRef.current) clearTimeout(cacheTimeoutRef.current);
-      cacheTimeoutRef.current = setTimeout(() => {
-        try {
-          localStorage.setItem(getCacheKey(email), JSON.stringify(snapshotRef.current));
-        } catch (err) {
-          logger.warn("Failed to cache workspace locally", err);
-        }
-      }, CACHE_DEBOUNCE_MS);
-    },
-    [snapshotRef]
-  );
+  // Write-only localStorage snapshots are intentionally skipped to avoid main-thread JSON.stringify jank.
+  const persistCacheDebounced = useCallback((_email?: string | null) => {
+    void _email;
+  }, []);
 
   const fetchRemote = useCallback(
     async (options?: {
@@ -763,8 +746,36 @@ export function useCloudSync({
   }, [fetchRemote]);
 
   const isPublicRoute =
-    pathname.startsWith("/invitation/") || pathname.startsWith("/registry/");
+    pathname === "/invitation" ||
+    pathname.startsWith("/invitation/") ||
+    pathname === "/registry" ||
+    pathname.startsWith("/registry/") ||
+    pathname === "/camera" ||
+    pathname.startsWith("/camera/");
   const isAccountRoute = pathname === "/account";
+
+  useEffect(() => {
+    if (!isInitialized || !isLoggedIn || !userEmail || isPublicRoute) return;
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+    channelRef.current = ch;
+    ch.onmessage = (event: MessageEvent<{ type?: string; email?: string }>) => {
+      if (event.data?.email !== userEmail) return;
+      if (event.data?.type === "LOGOUT") {
+        resetLocalState(false);
+      } else if (
+        event.data?.type === "SYNCED" ||
+        event.data?.type === "PARTNER_CHANGED" ||
+        event.data?.type === "WORKSPACE_RESET"
+      ) {
+        void fetchRemote({ force: true });
+      }
+    };
+    return () => {
+      channelRef.current?.close();
+      channelRef.current = null;
+    };
+  }, [isInitialized, isLoggedIn, userEmail, isPublicRoute, fetchRemote, resetLocalState]);
 
   useEffect(() => {
     if (!isInitialized || !isLoggedIn || !userEmail || isPublicRoute) return;
@@ -777,10 +788,16 @@ export function useCloudSync({
       if (!document.hidden) void fetchRemote();
     }, pollMs);
 
-    const onVisibility = () => {
-      if (!document.hidden) void fetchRemote();
+    const triggerFocusFetch = () => {
+      const now = Date.now();
+      if (now - lastFocusFetchAtRef.current < FOCUS_REVALIDATE_COOLDOWN_MS) return;
+      lastFocusFetchAtRef.current = now;
+      void fetchRemote();
     };
-    const onFocus = () => void fetchRemote();
+    const onVisibility = () => {
+      if (!document.hidden) triggerFocusFetch();
+    };
+    const onFocus = () => triggerFocusFetch();
     const onOnline = () => void fetchRemote({ force: true });
     const onPageHide = () => {
       if (hasLoadedRemoteForEmailRef.current !== userEmail) return;
@@ -806,33 +823,14 @@ export function useCloudSync({
     window.addEventListener("online", onOnline);
     window.addEventListener("pagehide", onPageHide);
 
-    if (typeof BroadcastChannel !== "undefined") {
-      const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
-      channelRef.current = ch;
-      ch.onmessage = (event: MessageEvent<{ type?: string; email?: string }>) => {
-        if (event.data?.email !== userEmail) return;
-        if (event.data?.type === "LOGOUT") {
-          resetLocalState(false);
-        } else if (
-          event.data?.type === "SYNCED" ||
-          event.data?.type === "PARTNER_CHANGED" ||
-          event.data?.type === "WORKSPACE_RESET"
-        ) {
-          void fetchRemote({ force: true });
-        }
-      };
-    }
-
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("pagehide", onPageHide);
-      channelRef.current?.close();
-      channelRef.current = null;
     };
-  }, [isInitialized, isLoggedIn, userEmail, isPublicRoute, isAccountRoute, fetchRemote, localRevisionRef, profileRevisionRef, snapshotRef, resetLocalState]);
+  }, [isInitialized, isLoggedIn, userEmail, isPublicRoute, isAccountRoute, fetchRemote, localRevisionRef, profileRevisionRef, snapshotRef]);
 
   const partnerActions = usePartnerActions({
     isLoggedIn,
@@ -865,10 +863,6 @@ export function useCloudSync({
 
   const logout = useCallback(async (): Promise<void> => {
     cancelScheduledSave();
-    if (cacheTimeoutRef.current) {
-      clearTimeout(cacheTimeoutRef.current);
-      cacheTimeoutRef.current = null;
-    }
     if (isLoggedIn && localRevisionRef.current !== syncedRevisionRef.current) {
       await syncNow();
     }
@@ -877,10 +871,6 @@ export function useCloudSync({
     saveAbortRef.current?.abort();
     pendingSaveAfterFlightRef.current = false;
     pendingExplicitProfileSaveRef.current = false;
-    if (cacheTimeoutRef.current) {
-      clearTimeout(cacheTimeoutRef.current);
-      cacheTimeoutRef.current = null;
-    }
     try {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     } catch (err) {
@@ -924,10 +914,6 @@ export function useCloudSync({
 
   const clearAllData = useCallback(async (): Promise<boolean> => {
     cancelScheduledSave();
-    if (cacheTimeoutRef.current) {
-      clearTimeout(cacheTimeoutRef.current);
-      cacheTimeoutRef.current = null;
-    }
     pendingSaveAfterFlightRef.current = false;
     pendingExplicitProfileSaveRef.current = false;
     if (inFlightSavePromiseRef.current) {
@@ -970,11 +956,7 @@ export function useCloudSync({
       );
       syncedRevisionRef.current = localRevisionRef.current;
       syncedWeddingRevisionRef.current = weddingRevisionRef.current;
-      try {
-        localStorage.removeItem(getCacheKey(userEmail));
-      } catch {
-        // Ignore storage errors
-      }
+      clearHajatStorageKeys();
       postBroadcast("WORKSPACE_RESET", userEmail);
       return true;
     } catch (err) {

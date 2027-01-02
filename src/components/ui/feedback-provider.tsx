@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from "lucide-react";
 
 export type ToastVariant = "success" | "info" | "warning" | "error";
@@ -91,6 +91,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [promptValue, setPromptValue] = useState("");
   const [promptError, setPromptError] = useState<string | null>(null);
   const pausedIdsRef = useRef<Set<string>>(new Set());
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
   const dialogTitleId = useId();
   const dialogDescId = useId();
   const promptInputId = useId();
@@ -99,16 +100,35 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
   const activeDialog = dialogQueue[0] ?? null;
 
+  const clearToastTimer = useCallback((id: string) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+      toastTimersRef.current.delete(id);
+    }
+  }, []);
+
+  const scheduleToastDismiss = useCallback(
+    (id: string, delayMs: number) => {
+      clearToastTimer(id);
+      const timerId = window.setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        if (!pausedIdsRef.current.has(id)) {
+          setToasts((prev) => prev.filter((item) => item.id !== id));
+        }
+      }, delayMs);
+      toastTimersRef.current.set(id, timerId);
+    },
+    [clearToastTimer]
+  );
+
   useEffect(() => {
+    const timersMap = toastTimersRef.current;
     activeBridge = {
       pushToast: (toast) => {
         const id = `toast-${++pendingCounter}-${Date.now()}`;
         setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-        window.setTimeout(() => {
-          if (!pausedIdsRef.current.has(id)) {
-            setToasts((prev) => prev.filter((item) => item.id !== id));
-          }
-        }, 3600);
+        scheduleToastDismiss(id, 3600);
       },
       pushDialog: (req) => {
         const id = `dlg-${++pendingCounter}-${Date.now()}`;
@@ -117,8 +137,10 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     };
     return () => {
       activeBridge = null;
+      timersMap.forEach((timerId) => window.clearTimeout(timerId));
+      timersMap.clear();
     };
-  }, []);
+  }, [scheduleToastDismiss]);
 
   useEffect(() => {
     if (!activeDialog) return;
@@ -176,6 +198,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   }, [activeDialog]);
 
   function dismissToast(id: string) {
+    clearToastTimer(id);
     pausedIdsRef.current.delete(id);
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }
@@ -221,14 +244,13 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             <div
               key={toast.id}
               role={toast.variant === "error" ? "alert" : "status"}
-              onMouseEnter={() => pausedIdsRef.current.add(toast.id)}
+              onMouseEnter={() => {
+                pausedIdsRef.current.add(toast.id);
+                clearToastTimer(toast.id);
+              }}
               onMouseLeave={() => {
                 pausedIdsRef.current.delete(toast.id);
-                window.setTimeout(() => {
-                  if (!pausedIdsRef.current.has(toast.id)) {
-                    dismissToast(toast.id);
-                  }
-                }, 1800);
+                scheduleToastDismiss(toast.id, 1800);
               }}
               className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-3.5 py-3 shadow-editorial-md animate-fade-in ${style.container}`}
             >
@@ -242,7 +264,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}
-                className="-mr-1.5 -mt-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#F3EFE8] hover:text-[#1C1917]"
+                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#57534E] transition-colors hover:bg-[#F3EFE8] hover:text-[#1C1917]"
                 aria-label="Tutup notifikasi"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
