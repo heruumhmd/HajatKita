@@ -4,6 +4,7 @@ import { DRIVE_OAUTH_STATE_COOKIE } from "@/lib/moments-constants";
 import { resolveActor } from "@/server/auth/resolve-actor";
 import { generateOpaqueToken, signOAuthState } from "@/server/moments/crypto";
 import { buildDriveOAuthUrl } from "@/server/moments/google-drive-service";
+import { isAuthorizedMomentsHost } from "@/server/moments/host-auth";
 
 export async function GET(req: NextRequest) {
   const actor = await resolveActor(req);
@@ -11,6 +12,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       { success: false, message: "Silakan login terlebih dahulu untuk menghubungkan Google Drive." },
       { status: 401 }
+    );
+  }
+
+  const isHost = await isAuthorizedMomentsHost(actor.email);
+  if (!isHost) {
+    return NextResponse.json(
+      { success: false, message: "Akun Anda tidak diizinkan mengubah koneksi Google Drive acara ini." },
+      { status: 403 }
     );
   }
 

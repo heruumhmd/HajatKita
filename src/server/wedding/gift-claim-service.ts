@@ -15,19 +15,23 @@ export async function handlePublicGiftClaim(body: unknown): Promise<NextResponse
     return NextResponse.json({ success: false, message: errMsg || "Data klaim kado tidak valid" }, { status: 400 });
   }
 
-  const { slug, weddingId, itemId, friendName } = parseResult.data;
+  const { slug, itemId, friendName } = parseResult.data;
+  const cleanSlug = (slug || "").trim().toLowerCase();
+  if (!cleanSlug) {
+    return NextResponse.json({ success: false, message: "Tautan daftar kado tidak valid" }, { status: 400 });
+  }
   const MAX_RETRIES = 3;
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    let wRow: Record<string, unknown> | null = null;
-    if (weddingId) {
-      const rows = await db`SELECT id, plan_data, version FROM weddings WHERE id = ${weddingId}::uuid LIMIT 1`;
-      if (rows && rows.length > 0) wRow = rows[0];
-    }
-    if (!wRow && slug) {
-      const rows = await db`SELECT id, plan_data, version FROM weddings WHERE LOWER(slug) = ${slug.toLowerCase()} LIMIT 1`;
-      if (rows && rows.length > 0) wRow = rows[0];
-    }
+    const rows = await db`
+      SELECT id, plan_data, version
+      FROM weddings
+      WHERE LOWER(slug) = ${cleanSlug}
+        AND slug IS NOT NULL
+        AND slug != ''
+      LIMIT 1
+    `;
+    const wRow = rows && rows.length > 0 ? rows[0] : null;
 
     if (!wRow) {
       return NextResponse.json({ success: false, message: "Pernikahan tidak ditemukan" }, { status: 404 });
@@ -91,7 +95,22 @@ export async function handlePublicGiftClaim(body: unknown): Promise<NextResponse
       timestamp: now,
       createdAt: new Date(now).toISOString(),
     });
-    planData.activityLogs = activityLogs.slice(0, 200);
+    // Drop oldest public COLLABORATOR logs first so gift-claim spam cannot evict couple audit logs
+    while (activityLogs.length > 200) {
+      let dropIdx = -1;
+      for (let i = activityLogs.length - 1; i >= 0; i--) {
+        if (activityLogs[i]?.userRole === "COLLABORATOR") {
+          dropIdx = i;
+          break;
+        }
+      }
+      if (dropIdx >= 0) {
+        activityLogs.splice(dropIdx, 1);
+      } else {
+        activityLogs.pop();
+      }
+    }
+    planData.activityLogs = activityLogs;
 
     const updateResult = await db`
       UPDATE weddings SET

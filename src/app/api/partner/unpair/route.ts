@@ -69,17 +69,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (!targetWedding.is_partner_connected) {
-      return NextResponse.json({
-        success: true,
-        exists: true,
-        message: "Koneksi pasangan pada workspace ini sudah tidak aktif.",
-        unpairedWeddingId: targetWedding.id,
-        version: Number(targetWedding.version ?? 0),
-        inviteCode: String(targetWedding.invite_code || ""),
-      });
-    }
-
     const u1 = String(targetWedding.primary_user_email || "").toLowerCase().trim();
     const u2 = String(targetWedding.partner_user_email || targetWedding.partner_email || "")
       .toLowerCase()
@@ -101,6 +90,17 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         );
       }
+    }
+
+    if (!targetWedding.is_partner_connected) {
+      return NextResponse.json({
+        success: true,
+        exists: true,
+        message: "Koneksi pasangan pada workspace ini sudah tidak aktif.",
+        unpairedWeddingId: targetWedding.id,
+        version: Number(targetWedding.version ?? 0),
+        inviteCode: isOwner ? String(targetWedding.invite_code || "") : "",
+      });
     }
 
     let updatedOwnerRow: Record<string, unknown> | undefined;

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { neon } from "@neondatabase/serverless";
 import type { Pool as PgPool, PoolClient } from "pg";
 import type { PGlite as PGliteInstance } from "@electric-sql/pglite";
+import { logger } from "@/lib/logger";
 
 const migrationContext = new AsyncLocalStorage<boolean>();
 
@@ -112,6 +113,9 @@ async function getPgPool(connectionString: string): Promise<PgPool> {
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+  });
+  pool.on("error", (err: Error) => {
+    logger.error("Unexpected idle PostgreSQL pool error", err);
   });
   globalForDb.__hajatPgPool = pool;
   globalForDb.__hajatPgUrl = connectionString;

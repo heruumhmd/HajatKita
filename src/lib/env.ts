@@ -93,23 +93,57 @@ export function isHttpsRuntime(): boolean {
   );
 }
 
+const SAFE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+
+function isValidHostHeader(host: string): boolean {
+  return host.length > 0 && host.length <= 253 && SAFE_HOST_REGEX.test(host) && !host.includes("..");
+}
+
+function getConfiguredCanonicalOrigin(): string | null {
+  const configured = process.env.AUTH_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (!configured) return null;
+  try {
+    const parsed = new URL(configured);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    const isLocal = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    if (process.env.NODE_ENV === "production" && !isLocal) {
+      return parsed.origin;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function resolvePublicOrigin(req: {
   headers: { get(name: string): string | null };
   nextUrl: { origin: string };
 }): string {
+  const canonicalOrigin = getConfiguredCanonicalOrigin();
+  if (canonicalOrigin) {
+    return canonicalOrigin;
+  }
+
   const isLocalHost = (host: string) =>
     host.startsWith("localhost") || host.startsWith("127.0.0.1");
 
-  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  if (forwardedHost) {
-    const proto = forwardedProto || (isLocalHost(forwardedHost) ? "http" : "https");
-    return `${proto}://${forwardedHost}`;
-  }
+  const rawForwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  const safeForwardedProto =
+    rawForwardedProto === "http" || rawForwardedProto === "https" ? rawForwardedProto : undefined;
 
   const host = req.headers.get("host")?.trim();
-  if (host) {
-    const proto = forwardedProto || (isLocalHost(host) ? "http" : "https");
+  const isLocalRequest = Boolean(host && isLocalHost(host) && process.env.VERCEL !== "1");
+
+  if (!isLocalRequest) {
+    const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    if (forwardedHost && isValidHostHeader(forwardedHost)) {
+      const proto = safeForwardedProto || (isLocalHost(forwardedHost) ? "http" : "https");
+      return `${proto}://${forwardedHost}`;
+    }
+  }
+
+  if (host && isValidHostHeader(host)) {
+    const proto = safeForwardedProto || (isLocalHost(host) ? "http" : "https");
     return `${proto}://${host}`;
   }
 

@@ -1,13 +1,25 @@
 import crypto from "node:crypto";
 import { getMomentsDriveFolderId } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { fetchWithRetry } from "@/server/moments/drive-http";
+import {
+  isAllowedMimeForType,
+  normalizeMimeType,
+  type MediaType,
+} from "@/lib/moments-constants";
+import { coalesceInFlight, fetchWithRetry, safeParseJson } from "@/server/moments/drive-http";
 import {
   deleteMockDriveFile,
   getMockDriveFile,
   isTestDriveModeEnabled,
   storeMockDriveFile,
 } from "@/server/moments/drive-mock-store";
+import {
+  clearDrivePreviewCache,
+  deleteCachedDrivePreview,
+  getCachedDrivePreview,
+  getPreviewInFlightMap,
+  setCachedDrivePreview,
+} from "@/server/moments/drive-preview-cache";
 import { getValidDriveAccessToken } from "@/server/moments/google-drive-auth";
 
 export {
@@ -27,6 +39,20 @@ export {
   storeMockDriveFile,
   type MockDriveFileRecord,
 } from "@/server/moments/drive-mock-store";
+export { clearDrivePreviewCache };
+
+const SAFE_PREVIEW_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+function isTrustedGoogleThumbUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return host.endsWith(".googleusercontent.com") || host.endsWith(".google.com");
+  } catch {
+    return false;
+  }
+}
 
 export async function initiateDriveResumableUpload(params: {
   mediaId: string;
@@ -58,6 +84,7 @@ export async function initiateDriveResumableUpload(params: {
         name: params.fileName,
         mimeType: params.mimeType,
         parents: [folderId],
+        appProperties: { hajatMediaId: params.mediaId },
       }),
     },
     { maxRetries: 2, timeoutMs: 15_000 }
@@ -80,6 +107,7 @@ export async function uploadDriveMultipartDirect(params: {
     const id = `mock_${params.mediaId}`;
     storeMockDriveFile({
       id,
+      mediaId: params.mediaId,
       fileName: params.fileName,
       mimeType: params.mimeType,
       bytes: params.bytes,
@@ -99,6 +127,7 @@ export async function uploadDriveMultipartDirect(params: {
     name: params.fileName,
     mimeType: params.mimeType,
     parents: [folderId],
+    appProperties: { hajatMediaId: params.mediaId },
   });
   const partHeader = Buffer.from(
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
@@ -120,12 +149,12 @@ export async function uploadDriveMultipartDirect(params: {
     },
     { maxRetries: 1, timeoutMs: 25_000 }
   );
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     id?: string;
     size?: string;
     webViewLink?: string;
-  };
-  if (!res.ok || !data.id) {
+  }>(res);
+  if (!res.ok || !data?.id) {
     logger.warn("Direct Drive multipart upload failed", { status: res.status });
     throw new Error("Gagal mengunggah file ke Google Drive.");
   }
@@ -137,12 +166,22 @@ export async function uploadDriveMultipartDirect(params: {
 }
 
 export async function verifyDriveUploadedFile(
-  driveFileId: string
+  driveFileId: string,
+  expected?: { mediaId?: string; mediaType?: MediaType; maxBytes?: number }
 ): Promise<{ id: string; webViewLink: string; size: number }> {
   if (isTestDriveModeEnabled()) {
     const item = getMockDriveFile(driveFileId);
     if (!item) {
       throw new Error("File uji tidak ditemukan.");
+    }
+    if (expected?.mediaId && item.mediaId && item.mediaId !== expected.mediaId) {
+      throw new Error("File Drive tidak sesuai dengan sesi unggahan ini.");
+    }
+    if (expected?.mediaType && !isAllowedMimeForType(normalizeMimeType(item.mimeType), expected.mediaType)) {
+      throw new Error("Format file tidak sesuai dengan tipe unggahan.");
+    }
+    if (expected?.maxBytes && item.bytes.length > expected.maxBytes) {
+      throw new Error("Ukuran file melebihi batas yang diizinkan.");
     }
     return {
       id: item.id,
@@ -152,7 +191,7 @@ export async function verifyDriveUploadedFile(
   }
 
   const { accessToken, folderId } = await getValidDriveAccessToken();
-  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=id,name,size,parents,webViewLink,trashed&supportsAllDrives=true`;
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=id,name,mimeType,size,parents,webViewLink,trashed,appProperties&supportsAllDrives=true`;
   const res = await fetchWithRetry(
     url,
     { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -161,31 +200,46 @@ export async function verifyDriveUploadedFile(
   if (!res.ok) {
     throw new Error("File tidak ditemukan di Google Drive.");
   }
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     id?: string;
+    mimeType?: string;
     size?: string;
     parents?: string[];
     webViewLink?: string;
     trashed?: boolean;
-  };
-  if (!data.id || data.trashed) {
+    appProperties?: Record<string, string>;
+  }>(res);
+  if (!data?.id || data.trashed) {
     throw new Error("File Google Drive tidak valid atau sudah dihapus.");
   }
-  if (Array.isArray(data.parents) && !data.parents.includes(folderId)) {
+  // Fail CLOSED when parents is missing or does not match configured event folder
+  if (!Array.isArray(data.parents) || !data.parents.includes(folderId)) {
     throw new Error("File bukan berada di folder acara yang diizinkan.");
   }
+  if (expected?.mediaId && data.appProperties?.hajatMediaId !== expected.mediaId) {
+    throw new Error("File Google Drive tidak terikat dengan sesi unggahan ini.");
+  }
+  const fileSize = Number(data.size || 0);
+  if (expected?.maxBytes && fileSize > expected.maxBytes) {
+    throw new Error("Ukuran file melebihi batas maksimal yang diizinkan.");
+  }
+  if (
+    expected?.mediaType &&
+    data.mimeType &&
+    !isAllowedMimeForType(normalizeMimeType(data.mimeType), expected.mediaType)
+  ) {
+    throw new Error("Format file tidak sesuai dengan tipe unggahan.");
+  }
+
   return {
     id: data.id,
     webViewLink: data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`,
-    size: Number(data.size || 0),
+    size: fileSize,
   };
 }
 
-const MAX_THUMB_CACHE_ENTRIES = 60;
-const thumbCache = new Map<string, { bytes: Buffer; contentType: string }>();
-
 export async function deleteDriveFile(driveFileId: string): Promise<void> {
-  thumbCache.delete(driveFileId);
+  deleteCachedDrivePreview(driveFileId);
   if (isTestDriveModeEnabled()) {
     deleteMockDriveFile(driveFileId);
     return;
@@ -214,67 +268,71 @@ export async function fetchDrivePreviewBytes(
   if (isTestDriveModeEnabled()) {
     const item = getMockDriveFile(driveFileId);
     if (!item) return null;
-    return { bytes: item.bytes, contentType: item.mimeType };
+    const normalized = normalizeMimeType(item.mimeType);
+    const safeType = SAFE_PREVIEW_MIMES.has(normalized) ? normalized : "image/jpeg";
+    return { bytes: item.bytes, contentType: safeType };
   }
 
-  const cached = thumbCache.get(driveFileId);
-  if (cached) {
-    thumbCache.delete(driveFileId);
-    thumbCache.set(driveFileId, cached);
-    return cached;
-  }
+  const cached = getCachedDrivePreview(driveFileId);
+  if (cached) return cached;
 
-  const { accessToken } = await getValidDriveAccessToken();
-  const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=thumbnailLink,size&supportsAllDrives=true`;
-  const metaRes = await fetchWithRetry(
-    metaUrl,
-    { headers: { Authorization: `Bearer ${accessToken}` } },
-    { maxRetries: 1, timeoutMs: 15_000 }
-  );
-  let fileSize = 0;
-  if (metaRes.ok) {
-    const meta = (await metaRes.json()) as { thumbnailLink?: string; size?: string };
-    fileSize = Number(meta.size || 0);
-    if (meta.thumbnailLink) {
+  return coalesceInFlight(getPreviewInFlightMap(), driveFileId, async () => {
+    const rechecked = getCachedDrivePreview(driveFileId);
+    if (rechecked) return rechecked;
+
+    const { accessToken } = await getValidDriveAccessToken();
+    const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=thumbnailLink,size&supportsAllDrives=true`;
+    const metaRes = await fetchWithRetry(
+      metaUrl,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { maxRetries: 1, timeoutMs: 15_000 }
+    );
+    if (!metaRes.ok) {
+      return null;
+    }
+
+    const meta = await safeParseJson<{ thumbnailLink?: string; size?: string }>(metaRes);
+    const fileSize = Number(meta?.size || 0);
+
+    if (meta?.thumbnailLink && isTrustedGoogleThumbUrl(meta.thumbnailLink)) {
       const sizedThumbUrl = meta.thumbnailLink.replace(/=s\d+$/, "=s480");
       const thumbRes = await fetchWithRetry(
         sizedThumbUrl,
-        { headers: { Authorization: `Bearer ${accessToken}` } },
+        { headers: { Authorization: `Bearer ${accessToken}` }, redirect: "error" },
         { maxRetries: 1, timeoutMs: 15_000 }
       );
       if (thumbRes.ok) {
+        const rawCt = normalizeMimeType(thumbRes.headers.get("content-type") || "image/jpeg");
+        const contentType = SAFE_PREVIEW_MIMES.has(rawCt) ? rawCt : "image/jpeg";
         const result = {
           bytes: Buffer.from(await thumbRes.arrayBuffer()),
-          contentType: thumbRes.headers.get("content-type") || "image/jpeg",
+          contentType,
         };
-        if (thumbCache.size >= MAX_THUMB_CACHE_ENTRIES) {
-          const oldestKey = thumbCache.keys().next().value;
-          if (oldestKey) thumbCache.delete(oldestKey);
-        }
-        thumbCache.set(driveFileId, result);
+        setCachedDrivePreview(driveFileId, result);
         return result;
       }
     }
-  }
 
-  if (mimeType.startsWith("video/")) {
-    return null;
-  }
+    if (mimeType.startsWith("video/") || fileSize <= 0 || fileSize > 4 * 1024 * 1024) {
+      return null;
+    }
 
-  // Fallback to direct media bytes only when under Vercel's 4MB safe threshold
-  if (fileSize > 4 * 1024 * 1024) {
-    return null;
-  }
-
-  const mediaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?alt=media&supportsAllDrives=true`;
-  const mediaRes = await fetchWithRetry(
-    mediaUrl,
-    { headers: { Authorization: `Bearer ${accessToken}` } },
-    { maxRetries: 1, timeoutMs: 15_000 }
-  );
-  if (!mediaRes.ok) return null;
-  return {
-    bytes: Buffer.from(await mediaRes.arrayBuffer()),
-    contentType: mediaRes.headers.get("content-type") || mimeType || "image/jpeg",
-  };
+    const mediaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?alt=media&supportsAllDrives=true`;
+    const mediaRes = await fetchWithRetry(
+      mediaUrl,
+      { headers: { Authorization: `Bearer ${accessToken}` }, redirect: "error" },
+      { maxRetries: 1, timeoutMs: 15_000 }
+    );
+    if (!mediaRes.ok) return null;
+    const rawCt = normalizeMimeType(mediaRes.headers.get("content-type") || mimeType || "image/jpeg");
+    if (!SAFE_PREVIEW_MIMES.has(rawCt)) {
+      return null;
+    }
+    const result = {
+      bytes: Buffer.from(await mediaRes.arrayBuffer()),
+      contentType: rawCt,
+    };
+    setCachedDrivePreview(driveFileId, result);
+    return result;
+  });
 }

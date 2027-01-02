@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { getSql } from "@/db";
 import { rsvpSchema } from "@/lib/validation";
 
+const MAX_PUBLIC_RSVP_ENTRIES = 1000;
+const MAX_PUBLIC_PLAN_DATA_BYTES = 1_500_000;
+
 export async function handlePublicRsvp(body: unknown): Promise<NextResponse> {
   const db = getSql();
   if (!db) {
@@ -15,19 +18,23 @@ export async function handlePublicRsvp(body: unknown): Promise<NextResponse> {
     return NextResponse.json({ success: false, message: errMsg || "Data RSVP tidak valid" }, { status: 400 });
   }
 
-  const { slug, weddingId, guest } = parseResult.data;
+  const { slug, guest } = parseResult.data;
+  const cleanSlug = (slug || "").trim().toLowerCase();
+  if (!cleanSlug) {
+    return NextResponse.json({ success: false, message: "Tautan undangan tidak valid" }, { status: 400 });
+  }
   const MAX_RETRIES = 3;
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    let wRow: Record<string, unknown> | null = null;
-    if (weddingId) {
-      const rows = await db`SELECT id, plan_data, version FROM weddings WHERE id = ${weddingId}::uuid LIMIT 1`;
-      if (rows && rows.length > 0) wRow = rows[0];
-    }
-    if (!wRow && slug) {
-      const rows = await db`SELECT id, plan_data, version FROM weddings WHERE LOWER(slug) = ${slug.toLowerCase()} LIMIT 1`;
-      if (rows && rows.length > 0) wRow = rows[0];
-    }
+    const rows = await db`
+      SELECT id, plan_data, version
+      FROM weddings
+      WHERE LOWER(slug) = ${cleanSlug}
+        AND slug IS NOT NULL
+        AND slug != ''
+      LIMIT 1
+    `;
+    const wRow = rows && rows.length > 0 ? rows[0] : null;
 
     if (!wRow) {
       return NextResponse.json({ success: false, message: "Pernikahan tidak ditemukan" }, { status: 404 });
@@ -44,6 +51,16 @@ export async function handlePublicRsvp(body: unknown): Promise<NextResponse> {
     }
 
     const guests = Array.isArray(planData.guests) ? [...(planData.guests as Array<Record<string, unknown>>)] : [];
+    const publicRsvpCount = guests.filter(
+      (g) => g?.source === "PUBLIC_RSVP" || g?.category === "Undangan Digital"
+    ).length;
+    if (publicRsvpCount >= MAX_PUBLIC_RSVP_ENTRIES) {
+      return NextResponse.json(
+        { success: false, message: "Batas konfirmasi RSVP publik pada undangan ini telah tercapai." },
+        { status: 429 }
+      );
+    }
+
     const now = Date.now();
     const isDeclined = guest.rsvpStatus === "DECLINED";
     const safePax = isDeclined ? 0 : guest.pax !== undefined ? guest.pax : 2;
@@ -103,9 +120,17 @@ export async function handlePublicRsvp(body: unknown): Promise<NextResponse> {
     planData.guests = guests;
     planData.activityLogs = activityLogs;
 
+    const serializedPlan = JSON.stringify(planData);
+    if (Buffer.byteLength(serializedPlan, "utf8") > MAX_PUBLIC_PLAN_DATA_BYTES) {
+      return NextResponse.json(
+        { success: false, message: "Kapasitas data RSVP pada undangan ini telah penuh." },
+        { status: 413 }
+      );
+    }
+
     const updateResult = await db`
       UPDATE weddings SET
-        plan_data = ${JSON.stringify(planData)},
+        plan_data = ${serializedPlan},
         version = version + 1,
         updated_at = NOW()
       WHERE id = ${wRow.id}::uuid AND version = ${currentVersion}

@@ -19,7 +19,7 @@ export function middleware(req: NextRequest) {
   }
 
   const secFetchSite = req.headers.get("sec-fetch-site");
-  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "same-site" && secFetchSite !== "none") {
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
     return NextResponse.json(
       { success: false, message: "Forbidden: cross-site request rejected." },
       { status: 403 }
@@ -28,7 +28,10 @@ export function middleware(req: NextRequest) {
 
   const origin = req.headers.get("origin");
   if (origin) {
-    const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const forwardedHost =
+      process.env.VERCEL === "1"
+        ? req.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
+        : undefined;
     const reqHost = forwardedHost || req.headers.get("host") || req.nextUrl.host;
     try {
       const originUrl = new URL(origin);

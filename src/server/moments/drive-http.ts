@@ -14,6 +14,54 @@ export async function parseJsonBody(req: Request): Promise<JsonBodyResult> {
   }
 }
 
+export async function safeParseJson<T>(res: Response): Promise<T | null> {
+  try {
+    const text = await res.text();
+    if (!text) return null;
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function readRequestBodyWithCap(
+  req: Request,
+  maxBytes: number
+): Promise<{ ok: true; bytes: Buffer } | { ok: false; status: 413 }> {
+  const headerLen = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(headerLen) && headerLen > maxBytes) {
+    return { ok: false, status: 413 };
+  }
+
+  if (!req.body) {
+    const ab = await req.arrayBuffer();
+    if (ab.byteLength > maxBytes) return { ok: false, status: 413 };
+    return { ok: true, bytes: Buffer.from(ab) };
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, status: 413 };
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return { ok: true, bytes: Buffer.concat(chunks, total) };
+}
+
 export function coalesceInFlight<T>(
   map: Map<string, Promise<T>>,
   key: string,

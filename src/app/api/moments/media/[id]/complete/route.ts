@@ -4,6 +4,7 @@ import { completeUploadSchema, mediaIdParamSchema } from "@/lib/moments-constant
 import { parseJsonBody } from "@/server/moments/drive-http";
 import { MomentsServiceError, completeGuestUpload } from "@/server/moments/media-service";
 import { resolveExistingGuestSession } from "@/server/moments/session-service";
+import { checkRateLimit } from "@/server/rate-limit";
 
 export async function POST(
   req: NextRequest,
@@ -24,6 +25,14 @@ export async function POST(
       return NextResponse.json(
         { success: false, message: "Sesi kamera tamu tidak ditemukan." },
         { status: 401 }
+      );
+    }
+
+    const rl = await checkRateLimit(`moments_comp_sess:${session.sessionId}`, 60, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Terlalu banyak permintaan konfirmasi unggah." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
       );
     }
 

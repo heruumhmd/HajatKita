@@ -4,6 +4,8 @@ import {
   MAX_DIRECT_FALLBACK_BYTES,
   MAX_GUEST_PHOTOS,
   MAX_GUEST_VIDEOS,
+  MAX_PHOTO_BYTES,
+  MAX_VIDEO_BYTES,
   PENDING_UPLOAD_TTL_MINUTES,
   buildMediaFileName,
   isAllowedMimeForType,
@@ -12,6 +14,7 @@ import {
   type GuestQuota,
   type MediaType,
 } from "@/lib/moments-constants";
+import { coalesceInFlight } from "@/server/moments/drive-http";
 import {
   deleteDriveFile,
   getDriveConnectionStatus,
@@ -20,6 +23,16 @@ import {
   verifyDriveUploadedFile,
 } from "@/server/moments/google-drive-service";
 import { getGuestQuota, mapMediaRowToDto } from "@/server/moments/session-service";
+
+const directUploadInFlight = new Map<string, Promise<{ item: GuestMediaItemDto; quota: GuestQuota }>>();
+
+function isUniqueDriveFileViolation(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const e = err as { code?: unknown; constraint?: unknown; message?: unknown };
+  const code = String(e.code || "");
+  const msg = String(e.constraint || "") + " " + String(e.message || "");
+  return code === "23505" && msg.includes("drive_file_id");
+}
 
 export class MomentsServiceError extends Error {
   public readonly status: number;
@@ -191,20 +204,45 @@ export async function completeGuestUpload(params: {
     );
   }
 
-  const verified = await verifyDriveUploadedFile(params.driveFileId);
-  const updated = await db`
-    UPDATE guest_media_items
-    SET
-      status = 'uploaded',
-      drive_file_id = ${verified.id},
-      drive_web_view_link = ${verified.webViewLink},
-      byte_size = CASE WHEN ${verified.size} > 0 THEN ${verified.size} ELSE byte_size END
-    WHERE id = ${params.mediaId}::uuid
-      AND session_id = ${params.sessionId}::uuid
-      AND status = 'pending'
-    RETURNING id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
-              drive_file_id, drive_web_view_link, created_at
-  `;
+  const rowMediaType: MediaType = row.media_type === "video" ? "video" : "photo";
+  const maxBytes = rowMediaType === "video" ? MAX_VIDEO_BYTES : MAX_PHOTO_BYTES;
+  let verified: { id: string; webViewLink: string; size: number };
+  try {
+    verified = await verifyDriveUploadedFile(params.driveFileId, {
+      mediaId: params.mediaId,
+      mediaType: rowMediaType,
+      maxBytes,
+    });
+  } catch (err) {
+    throw new MomentsServiceError(
+      409,
+      err instanceof Error ? err.message : "File Google Drive tidak valid."
+    );
+  }
+
+  const ttlCutoffIso = new Date(Date.now() - PENDING_UPLOAD_TTL_MINUTES * 60 * 1000).toISOString();
+  let updated: Record<string, unknown>[];
+  try {
+    updated = await db`
+      UPDATE guest_media_items
+      SET
+        status = 'uploaded',
+        drive_file_id = ${verified.id},
+        drive_web_view_link = ${verified.webViewLink},
+        byte_size = CASE WHEN ${verified.size} > 0 THEN ${verified.size} ELSE byte_size END
+      WHERE id = ${params.mediaId}::uuid
+        AND session_id = ${params.sessionId}::uuid
+        AND status = 'pending'
+        AND created_at > ${ttlCutoffIso}::timestamptz
+      RETURNING id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
+                drive_file_id, drive_web_view_link, created_at
+    `;
+  } catch (err) {
+    if (isUniqueDriveFileViolation(err)) {
+      throw new MomentsServiceError(409, "File Drive ini sudah tertaut pada unggahan lain.");
+    }
+    throw err;
+  }
 
   if (updated.length === 0) {
     const reread = await db`
@@ -277,35 +315,40 @@ export async function handleDirectSmallUpload(params: {
     throw new MomentsServiceError(422, "Format file tidak didukung.");
   }
 
-  const uploaded = await uploadDriveMultipartDirect({
-    mediaId: params.mediaId,
-    fileName: String(row.file_name),
-    mimeType: cleanMime,
-    bytes: params.bytes,
+  return coalesceInFlight(directUploadInFlight, `${params.sessionId}:${params.mediaId}`, async () => {
+    const uploaded = await uploadDriveMultipartDirect({
+      mediaId: params.mediaId,
+      fileName: String(row.file_name),
+      mimeType: cleanMime,
+      bytes: params.bytes,
+    });
+
+    const ttlCutoffIso = new Date(Date.now() - PENDING_UPLOAD_TTL_MINUTES * 60 * 1000).toISOString();
+    const updated = await db`
+      UPDATE guest_media_items
+      SET
+        status = 'uploaded',
+        drive_file_id = ${uploaded.id},
+        drive_web_view_link = ${uploaded.webViewLink},
+        byte_size = ${uploaded.size}
+      WHERE id = ${params.mediaId}::uuid
+        AND session_id = ${params.sessionId}::uuid
+        AND status = 'pending'
+        AND created_at > ${ttlCutoffIso}::timestamptz
+      RETURNING id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
+                drive_file_id, drive_web_view_link, created_at
+    `;
+    if (updated.length === 0) {
+      await deleteDriveFile(uploaded.id).catch(() => undefined);
+      throw new MomentsServiceError(409, "Sesi unggah sudah selesai, dibatalkan, atau kedaluwarsa.");
+    }
+
+    const quota = await getGuestQuota(params.sessionId);
+    return {
+      item: mapMediaRowToDto(updated[0]),
+      quota,
+    };
   });
-
-  const updated = await db`
-    UPDATE guest_media_items
-    SET
-      status = 'uploaded',
-      drive_file_id = ${uploaded.id},
-      drive_web_view_link = ${uploaded.webViewLink},
-      byte_size = ${uploaded.size}
-    WHERE id = ${params.mediaId}::uuid
-      AND session_id = ${params.sessionId}::uuid
-      AND status = 'pending'
-    RETURNING id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
-              drive_file_id, drive_web_view_link, created_at
-  `;
-  if (updated.length === 0) {
-    throw new MomentsServiceError(409, "Sesi unggah sudah selesai atau dibatalkan.");
-  }
-
-  const quota = await getGuestQuota(params.sessionId);
-  return {
-    item: mapMediaRowToDto(updated[0]),
-    quota,
-  };
 }
 
 export async function deleteGuestMedia(params: {

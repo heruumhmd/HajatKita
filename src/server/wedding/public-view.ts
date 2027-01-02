@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { NextResponse } from "next/server";
 import { getSql } from "@/db";
 
@@ -25,7 +26,6 @@ export interface PublicRsvpWish {
 export interface PublicInvitationData {
   exists: boolean;
   wedding?: {
-    id: string;
     title: string;
     groomName: string;
     brideName: string;
@@ -46,7 +46,6 @@ export interface PublicInvitationData {
 export interface PublicRegistryData {
   exists: boolean;
   wedding?: {
-    id: string;
     groomName: string;
     brideName: string;
     weddingDate: string;
@@ -58,13 +57,13 @@ export interface PublicRegistryData {
   postWedding?: PublicGiftItem[];
 }
 
-export async function getPublicInvitationBySlug(slug: string): Promise<PublicInvitationData | null> {
+async function fetchPublicInvitationBySlug(slug: string): Promise<PublicInvitationData | null> {
   const db = getSql();
   if (!db) return null;
 
   const cleanSlug = slug.trim().toLowerCase();
   const rows = await db`
-    SELECT id, title, groom_name, bride_name, wedding_date, city, slug, venue_name, venue_address, mahar_details, plan_data
+    SELECT title, groom_name, bride_name, wedding_date, city, slug, venue_name, venue_address, mahar_details, plan_data
     FROM weddings WHERE LOWER(slug) = ${cleanSlug} LIMIT 1
   `;
   if (!rows || rows.length === 0) {
@@ -113,7 +112,6 @@ export async function getPublicInvitationBySlug(slug: string): Promise<PublicInv
   return {
     exists: true,
     wedding: {
-      id: String(row.id || ""),
       title: String(row.title || "Pernikahan Kita"),
       groomName: String(row.groom_name || ""),
       brideName: String(row.bride_name || ""),
@@ -132,13 +130,15 @@ export async function getPublicInvitationBySlug(slug: string): Promise<PublicInv
   };
 }
 
-export async function getPublicRegistryBySlug(slug: string): Promise<PublicRegistryData | null> {
+export const getPublicInvitationBySlug = cache(fetchPublicInvitationBySlug);
+
+async function fetchPublicRegistryBySlug(slug: string): Promise<PublicRegistryData | null> {
   const db = getSql();
   if (!db) return null;
 
   const cleanSlug = slug.trim().toLowerCase();
   const rows = await db`
-    SELECT id, groom_name, bride_name, wedding_date, city, slug, venue_name, venue_address, plan_data
+    SELECT groom_name, bride_name, wedding_date, city, slug, venue_name, venue_address, plan_data
     FROM weddings WHERE LOWER(slug) = ${cleanSlug} LIMIT 1
   `;
   if (!rows || rows.length === 0) {
@@ -178,7 +178,6 @@ export async function getPublicRegistryBySlug(slug: string): Promise<PublicRegis
   return {
     exists: true,
     wedding: {
-      id: String(weddingRow.id || ""),
       groomName: String(weddingRow.groom_name || ""),
       brideName: String(weddingRow.bride_name || ""),
       weddingDate: String(weddingRow.wedding_date || ""),
@@ -190,6 +189,8 @@ export async function getPublicRegistryBySlug(slug: string): Promise<PublicRegis
     postWedding: publicPostWedding,
   };
 }
+
+export const getPublicRegistryBySlug = cache(fetchPublicRegistryBySlug);
 
 export async function getPublicWeddingBySlug(slug: string): Promise<PublicRegistryData | null> {
   return getPublicRegistryBySlug(slug);

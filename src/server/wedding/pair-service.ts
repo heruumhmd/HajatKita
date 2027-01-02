@@ -505,21 +505,37 @@ export async function executePartnerPair(
       const safePartner =
         safePrimary === cleanUserEmail ? ctx.targetOwnerEmail : cleanUserEmail;
       const partnerRow = safePartner === cleanUserEmail ? joinerRow : ctx.targetOwnerRow;
+      const coupleId = ctx.coupleRecord ? String(ctx.coupleRecord.id) : "";
 
       const txnResults = await db.transaction((txn) => [
-        shouldClearJoinerSlug
-          ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
-          : txn`SELECT 1`,
         ctx.coupleRecord
           ? txn`
               UPDATE couple_history
               SET status = 'ACTIVE', unpaired_at = NULL, updated_at = NOW()
-              WHERE id = ${ctx.coupleRecord.id}::uuid
+              WHERE id = ${coupleId}::uuid
                 AND status = 'UNPAIRED'
                 AND EXISTS (
                   SELECT 1 FROM weddings WHERE id = ${activeWeddingId}::uuid AND is_partner_connected = FALSE
                 )
+                AND NOT EXISTS (
+                  SELECT 1 FROM couple_history ch
+                  WHERE ch.status = 'ACTIVE'
+                    AND (
+                      LOWER(ch.user1_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                      OR LOWER(ch.user2_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                    )
+                )
               RETURNING id
+            `
+          : txn`SELECT 1`,
+        shouldClearJoinerSlug
+          ? txn`
+              UPDATE weddings SET slug = NULL, updated_at = NOW()
+              WHERE id = ${joinerSoloId}::uuid
+                AND EXISTS (
+                  SELECT 1 FROM couple_history ch
+                  WHERE ch.wedding_id = ${activeWeddingId}::uuid AND ch.status = 'ACTIVE'
+                )
             `
           : txn`SELECT 1`,
         txn`
@@ -548,7 +564,12 @@ export async function executePartnerPair(
             plan_data = ${planJson},
             version = version + 1,
             updated_at = NOW()
-          WHERE id = ${activeWeddingId}::uuid AND is_partner_connected = FALSE
+          WHERE id = ${activeWeddingId}::uuid
+            AND is_partner_connected = FALSE
+            AND EXISTS (
+              SELECT 1 FROM couple_history ch
+              WHERE ch.wedding_id = ${activeWeddingId}::uuid AND ch.status = 'ACTIVE'
+            )
           RETURNING *
         `,
       ]);
@@ -570,7 +591,18 @@ export async function executePartnerPair(
         try {
           const txnResults = await db.transaction((txn) => [
             shouldClearJoinerSlug
-              ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
+              ? txn`
+                  UPDATE weddings SET slug = NULL, updated_at = NOW()
+                  WHERE id = ${joinerSoloId}::uuid
+                    AND NOT EXISTS (
+                      SELECT 1 FROM couple_history ch
+                      WHERE ch.status = 'ACTIVE'
+                        AND (
+                          LOWER(ch.user1_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                          OR LOWER(ch.user2_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                        )
+                    )
+                `
               : txn`SELECT 1`,
             txn`
               INSERT INTO weddings (
@@ -580,42 +612,62 @@ export async function executePartnerPair(
                 is_partner_connected, primary_user_email,
                 partner_name, partner_email, partner_user_email, partner_role, partner_avatar_card_id,
                 plan_data, version, updated_at
-              ) VALUES (
+              )
+              SELECT
                 ${newWeddingId}::uuid,
-                ${s.title},
-                ${newInviteCode},
-                ${s.groomName},
-                ${s.brideName},
-                ${s.weddingDate || null},
-                ${s.city || null},
-                ${s.targetBudget},
-                ${s.currentSavings},
-                ${s.slug || null},
-                ${s.venueName || null},
-                ${s.venueAddress || null},
-                ${s.maharDetails || null},
-                ${s.waliNikah || null},
-                ${s.penghulu || null},
-                ${s.saksiNikah || null},
+                ${s.title}::varchar,
+                ${newInviteCode}::varchar,
+                ${s.groomName}::varchar,
+                ${s.brideName}::varchar,
+                ${s.weddingDate || null}::varchar,
+                ${s.city || null}::varchar,
+                ${s.targetBudget}::numeric,
+                ${s.currentSavings}::numeric,
+                ${s.slug || null}::varchar,
+                ${s.venueName || null}::varchar,
+                ${s.venueAddress || null}::text,
+                ${s.maharDetails || null}::text,
+                ${s.waliNikah || null}::varchar,
+                ${s.penghulu || null}::varchar,
+                ${s.saksiNikah || null}::varchar,
                 TRUE,
-                ${ctx.targetOwnerEmail || null},
-                ${joinerDisplayName},
-                ${cleanUserEmail},
-                ${cleanUserEmail},
-                ${effectiveUser2Role},
-                ${effectiveUser2Avatar},
-                ${planJson},
+                ${ctx.targetOwnerEmail || null}::varchar,
+                ${joinerDisplayName}::varchar,
+                ${cleanUserEmail}::varchar,
+                ${cleanUserEmail}::varchar,
+                ${effectiveUser2Role}::varchar,
+                ${effectiveUser2Avatar}::varchar,
+                ${planJson}::text,
                 0,
                 NOW()
+              WHERE NOT EXISTS (
+                SELECT 1 FROM couple_history ch
+                WHERE ch.status = 'ACTIVE'
+                  AND (
+                    LOWER(ch.user1_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                    OR LOWER(ch.user2_email) IN (${cleanUserEmail}, ${ctx.targetOwnerEmail})
+                  )
               )
               RETURNING *
             `,
             txn`
               INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
-              VALUES (${ctx.targetOwnerEmail}, ${cleanUserEmail}, ${newWeddingId}::uuid, 'ACTIVE', NOW())
+              SELECT ${ctx.targetOwnerEmail}, ${cleanUserEmail}, id, 'ACTIVE', NOW()
+              FROM weddings
+              WHERE id = ${newWeddingId}::uuid
+              RETURNING id
             `,
           ]);
           updatedRow = txnResults[1]?.[0] || null;
+          if (!updatedRow) {
+            return {
+              status: 409,
+              body: {
+                success: false,
+                message: "Workspace atau akun ini baru saja terhubung dengan pasangan lain. Silakan muat ulang halaman.",
+              },
+            };
+          }
           activeWeddingId = newWeddingId;
           inserted = true;
           break;
@@ -633,11 +685,8 @@ export async function executePartnerPair(
         };
       }
     } else {
-      // FIRST_PAIR: atomically insert ACTIVE couple_history ONLY when wedding is unpaired and neither user has an active link
+      // FIRST_PAIR: atomically insert ACTIVE couple_history FIRST, then gate both slug release & wedding update on it
       const txnResults = await db.transaction((txn) => [
-        shouldClearJoinerSlug
-          ? txn`UPDATE weddings SET slug = NULL, updated_at = NOW() WHERE id = ${joinerSoloId}::uuid`
-          : txn`SELECT 1`,
         txn`
           INSERT INTO couple_history (user1_email, user2_email, wedding_id, status, updated_at)
           SELECT ${ctx.targetOwnerEmail}, ${cleanUserEmail}, id, 'ACTIVE', NOW()
@@ -654,6 +703,18 @@ export async function executePartnerPair(
             )
           RETURNING id
         `,
+        shouldClearJoinerSlug
+          ? txn`
+              UPDATE weddings SET slug = NULL, updated_at = NOW()
+              WHERE id = ${joinerSoloId}::uuid
+                AND EXISTS (
+                  SELECT 1 FROM couple_history ch
+                  WHERE ch.wedding_id = ${activeWeddingId}::uuid
+                    AND ch.status = 'ACTIVE'
+                    AND LOWER(ch.user2_email) = ${cleanUserEmail}
+                )
+            `
+          : txn`SELECT 1`,
         txn`
           UPDATE weddings SET
             title = ${s.title},
@@ -680,11 +741,18 @@ export async function executePartnerPair(
             plan_data = ${planJson},
             version = version + 1,
             updated_at = NOW()
-          WHERE id = ${activeWeddingId}::uuid AND is_partner_connected = FALSE
+          WHERE id = ${activeWeddingId}::uuid
+            AND is_partner_connected = FALSE
+            AND EXISTS (
+              SELECT 1 FROM couple_history ch
+              WHERE ch.wedding_id = ${activeWeddingId}::uuid
+                AND ch.status = 'ACTIVE'
+                AND LOWER(ch.user2_email) = ${cleanUserEmail}
+            )
           RETURNING *
         `,
       ]);
-      const insertedHistory = txnResults[1]?.[0];
+      const insertedHistory = txnResults[0]?.[0];
       updatedRow = txnResults[2]?.[0] || null;
       if (!insertedHistory || !updatedRow) {
         return {

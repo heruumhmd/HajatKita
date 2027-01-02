@@ -7,7 +7,8 @@ import {
   encryptSecret,
   getEnvironmentDriveConnectionId,
 } from "@/server/moments/crypto";
-import { coalesceInFlight, fetchWithRetry } from "@/server/moments/drive-http";
+import { coalesceInFlight, fetchWithRetry, safeParseJson } from "@/server/moments/drive-http";
+import { clearDrivePreviewCache } from "@/server/moments/drive-preview-cache";
 import {
   deleteMockDriveFile,
   getMockDriveFile,
@@ -28,6 +29,7 @@ export {
 
 const LEGACY_DRIVE_CONNECTION_ID = "default";
 const ACCESS_TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
+const DB_CONNECTION_CACHE_TTL_MS = 60 * 1000;
 
 interface UsableDriveRow {
   id: string;
@@ -38,57 +40,18 @@ interface UsableDriveRow {
   updatedAt: string | null;
 }
 
-async function findUsableDbDriveConnection(): Promise<{
-  row: UsableDriveRow | null;
-  hasUnreadableRow: boolean;
-}> {
-  const db = getSql();
-  if (!db) return { row: null, hasUnreadableRow: false };
-
-  const envId = getEnvironmentDriveConnectionId();
-  const rows = await db`
-    SELECT id, folder_id, folder_name, connected_email, encrypted_refresh_token, updated_at
-    FROM drive_connections
-    WHERE id IN (${envId}, ${LEGACY_DRIVE_CONNECTION_ID})
-  `;
-  if (rows.length === 0) return { row: null, hasUnreadableRow: false };
-
-  const sorted = [...rows].sort((a, b) => {
-    const aIsEnv = String(a.id) === envId ? 0 : 1;
-    const bIsEnv = String(b.id) === envId ? 0 : 1;
-    return aIsEnv - bIsEnv;
-  });
-
-  const defaultFolder = getMomentsDriveFolderId();
-  for (const candidate of sorted) {
-    try {
-      const encrypted = String(candidate.encrypted_refresh_token || "");
-      const refreshToken = decryptSecret(encrypted);
-      return {
-        row: {
-          id: String(candidate.id),
-          folderId: String(candidate.folder_id || defaultFolder),
-          folderName: candidate.folder_name ? String(candidate.folder_name) : null,
-          connectedEmail: candidate.connected_email ? String(candidate.connected_email) : null,
-          refreshToken,
-          updatedAt: candidate.updated_at
-            ? new Date(String(candidate.updated_at)).toISOString()
-            : null,
-        },
-        hasUnreadableRow: false,
-      };
-    } catch {
-      // Encrypted under a different AUTH_SECRET (e.g. localhost vs production)
-    }
-  }
-  return { row: null, hasUnreadableRow: true };
-}
-
 const globalForDrive = globalThis as typeof globalThis & {
   __hajatDriveAccessTokenCache?: {
     token: string;
+    folderId: string;
     expiresAt: number;
     sourceKey: string;
+  };
+  __hajatDriveDbConnCache?: {
+    row: UsableDriveRow | null;
+    hasUnreadableRow: boolean;
+    expiresAt: number;
+    envId: string;
   };
   __hajatDriveTokenRefreshInFlight?: Map<
     string,
@@ -106,9 +69,80 @@ function getRefreshInFlightMap(): Map<
   return globalForDrive.__hajatDriveTokenRefreshInFlight;
 }
 
-export function resetDriveAuthCacheForTests(): void {
+function invalidateDriveCaches(): void {
   globalForDrive.__hajatDriveAccessTokenCache = undefined;
+  globalForDrive.__hajatDriveDbConnCache = undefined;
   globalForDrive.__hajatDriveTokenRefreshInFlight?.clear();
+  clearDrivePreviewCache();
+}
+
+export function resetDriveAuthCacheForTests(): void {
+  invalidateDriveCaches();
+}
+
+async function findUsableDbDriveConnection(bypassCache = false): Promise<{
+  row: UsableDriveRow | null;
+  hasUnreadableRow: boolean;
+}> {
+  const db = getSql();
+  if (!db) return { row: null, hasUnreadableRow: false };
+
+  const envId = getEnvironmentDriveConnectionId();
+  const cached = globalForDrive.__hajatDriveDbConnCache;
+  if (!bypassCache && cached && cached.envId === envId && cached.expiresAt > Date.now()) {
+    return { row: cached.row, hasUnreadableRow: cached.hasUnreadableRow };
+  }
+
+  const rows = await db`
+    SELECT id, folder_id, folder_name, connected_email, encrypted_refresh_token, updated_at
+    FROM drive_connections
+    WHERE id IN (${envId}, ${LEGACY_DRIVE_CONNECTION_ID})
+  `;
+  if (rows.length === 0) {
+    globalForDrive.__hajatDriveDbConnCache = {
+      row: null,
+      hasUnreadableRow: false,
+      expiresAt: Date.now() + DB_CONNECTION_CACHE_TTL_MS,
+      envId,
+    };
+    return { row: null, hasUnreadableRow: false };
+  }
+
+  const sorted = [...rows].sort((a, b) =>
+    (String(a.id) === envId ? 0 : 1) - (String(b.id) === envId ? 0 : 1)
+  );
+  const defaultFolder = getMomentsDriveFolderId();
+  for (const candidate of sorted) {
+    try {
+      const refreshToken = decryptSecret(String(candidate.encrypted_refresh_token || ""));
+      const row: UsableDriveRow = {
+        id: String(candidate.id),
+        folderId: String(candidate.folder_id || defaultFolder),
+        folderName: candidate.folder_name ? String(candidate.folder_name) : null,
+        connectedEmail: candidate.connected_email ? String(candidate.connected_email) : null,
+        refreshToken,
+        updatedAt: candidate.updated_at
+          ? new Date(String(candidate.updated_at)).toISOString()
+          : null,
+      };
+      globalForDrive.__hajatDriveDbConnCache = {
+        row,
+        hasUnreadableRow: false,
+        expiresAt: Date.now() + DB_CONNECTION_CACHE_TTL_MS,
+        envId,
+      };
+      return { row, hasUnreadableRow: false };
+    } catch {
+      // Encrypted under a different AUTH_SECRET (e.g. localhost vs production)
+    }
+  }
+  globalForDrive.__hajatDriveDbConnCache = {
+    row: null,
+    hasUnreadableRow: true,
+    expiresAt: Date.now() + DB_CONNECTION_CACHE_TTL_MS,
+    envId,
+  };
+  return { row: null, hasUnreadableRow: true };
 }
 
 export function getFolderUrl(folderId: string): string {
@@ -117,10 +151,9 @@ export function getFolderUrl(folderId: string): string {
 
 export function buildDriveOAuthUrl(origin: string, state: string): string {
   const { clientId } = getGoogleOAuthCredentials();
-  const redirectUri = `${origin}/api/moments/drive/callback`;
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: redirectUri,
+    redirect_uri: `${origin}/api/moments/drive/callback`,
     response_type: "code",
     scope: "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email",
     access_type: "offline",
@@ -136,12 +169,11 @@ export async function exchangeDriveOAuthCode(
   origin: string
 ): Promise<{ accessToken: string; refreshToken: string | null; expiresIn: number }> {
   const { clientId, clientSecret } = getGoogleOAuthCredentials();
-  const redirectUri = `${origin}/api/moments/drive/callback`;
   const body = new URLSearchParams({
     code,
     client_id: clientId,
     client_secret: clientSecret,
-    redirect_uri: redirectUri,
+    redirect_uri: `${origin}/api/moments/drive/callback`,
     grant_type: "authorization_code",
   });
 
@@ -154,16 +186,16 @@ export async function exchangeDriveOAuthCode(
     },
     { maxRetries: 1, timeoutMs: 12_000 }
   );
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     access_token?: string;
     refresh_token?: string;
     expires_in?: number;
     error?: string;
     error_description?: string;
-  };
-  if (!res.ok || !data.access_token) {
-    logger.warn("Drive OAuth token exchange failed", { status: res.status, error: data.error });
-    throw new Error(data.error_description || data.error || "Gagal menukar kode OAuth Google.");
+  }>(res);
+  if (!res.ok || !data?.access_token) {
+    logger.warn("Drive OAuth token exchange failed", { status: res.status, error: data?.error });
+    throw new Error(data?.error_description || data?.error || "Gagal menukar kode OAuth Google.");
   }
   return {
     accessToken: data.access_token,
@@ -185,12 +217,12 @@ export async function verifyDriveFolderWritable(
   if (!res.ok) {
     throw new Error("Folder Google Drive tidak ditemukan atau tidak memiliki akses tulis.");
   }
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     id?: string;
     name?: string;
     capabilities?: { canAddChildren?: boolean };
-  };
-  if (!data.id) {
+  }>(res);
+  if (!data?.id) {
     throw new Error("Respons metadata folder Google Drive tidak lengkap.");
   }
   return {
@@ -207,8 +239,8 @@ export async function fetchGoogleAccountEmail(accessToken: string): Promise<stri
     { maxRetries: 1, timeoutMs: 12_000 }
   );
   if (!res.ok) return null;
-  const data = (await res.json()) as { email?: string };
-  return typeof data.email === "string" ? data.email : null;
+  const data = await safeParseJson<{ email?: string }>(res);
+  return typeof data?.email === "string" ? data.email : null;
 }
 
 export async function saveDriveConnection(params: {
@@ -242,11 +274,32 @@ export async function saveDriveConnection(params: {
       connected_by_email = EXCLUDED.connected_by_email,
       updated_at = NOW()
   `;
-  globalForDrive.__hajatDriveAccessTokenCache = undefined;
-  globalForDrive.__hajatDriveTokenRefreshInFlight?.clear();
+  invalidateDriveCaches();
+}
+
+async function revokeRefreshTokenBestEffort(refreshToken: string): Promise<void> {
+  if (!refreshToken || isTestDriveModeEnabled()) return;
+  try {
+    await fetchWithRetry(
+      "https://oauth2.googleapis.com/revoke",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: refreshToken }).toString(),
+      },
+      { maxRetries: 0, timeoutMs: 5_000 }
+    );
+  } catch {
+    logger.warn("Best-effort Google OAuth token revocation failed");
+  }
 }
 
 export async function disconnectDriveConnection(): Promise<void> {
+  const { row } = await findUsableDbDriveConnection(true);
+  if (row?.refreshToken) {
+    await revokeRefreshTokenBestEffort(row.refreshToken);
+  }
+
   const db = getSql();
   if (db) {
     const connectionId = getEnvironmentDriveConnectionId();
@@ -263,8 +316,7 @@ export async function disconnectDriveConnection(): Promise<void> {
       }
     }
   }
-  globalForDrive.__hajatDriveAccessTokenCache = undefined;
-  globalForDrive.__hajatDriveTokenRefreshInFlight?.clear();
+  invalidateDriveCaches();
 }
 
 export async function getDriveConnectionStatus(): Promise<DriveConnectionStatusDto> {
@@ -351,16 +403,12 @@ export async function getValidDriveAccessToken(): Promise<{
   accessToken: string;
   folderId: string;
 }> {
-  const { refreshToken, folderId, sourceKey } = await resolveRefreshTokenAndFolder();
-  const cached = globalForDrive.__hajatDriveAccessTokenCache;
-  if (
-    cached &&
-    cached.sourceKey === sourceKey &&
-    cached.expiresAt - ACCESS_TOKEN_REFRESH_MARGIN_MS > Date.now()
-  ) {
-    return { accessToken: cached.token, folderId };
+  const cachedToken = globalForDrive.__hajatDriveAccessTokenCache;
+  if (cachedToken && cachedToken.expiresAt - ACCESS_TOKEN_REFRESH_MARGIN_MS > Date.now()) {
+    return { accessToken: cachedToken.token, folderId: cachedToken.folderId };
   }
 
+  const { refreshToken, folderId, sourceKey } = await resolveRefreshTokenAndFolder();
   return coalesceInFlight(getRefreshInFlightMap(), sourceKey, async () => {
     const rechecked = globalForDrive.__hajatDriveAccessTokenCache;
     if (
@@ -372,30 +420,29 @@ export async function getValidDriveAccessToken(): Promise<{
     }
 
     const { clientId, clientSecret } = getGoogleOAuthCredentials();
-    const body = new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    });
     const res = await fetchWithRetry(
       "https://oauth2.googleapis.com/token",
       {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          refresh_token: refreshToken,
+          grant_type: "refresh_token",
+        }).toString(),
       },
       { maxRetries: 2, timeoutMs: 12_000 }
     );
-    const data = (await res.json()) as {
+    const data = await safeParseJson<{
       access_token?: string;
       expires_in?: number;
       error?: string;
-    };
-    if (!res.ok || !data.access_token) {
+    }>(res);
+    if (!res.ok || !data?.access_token) {
       logger.warn("Failed to refresh Google Drive access token", {
         status: res.status,
-        error: data.error,
+        error: data?.error,
       });
       throw new Error(
         "Sesi Google Drive kedaluwarsa. Silakan hubungkan ulang Google Drive di halaman Momen Tamu."
@@ -405,6 +452,7 @@ export async function getValidDriveAccessToken(): Promise<{
     const ttlMs = (typeof data.expires_in === "number" ? data.expires_in : 3600) * 1000;
     globalForDrive.__hajatDriveAccessTokenCache = {
       token: data.access_token,
+      folderId,
       expiresAt: Date.now() + ttlMs,
       sourceKey,
     };

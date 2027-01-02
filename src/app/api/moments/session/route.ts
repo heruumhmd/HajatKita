@@ -10,9 +10,19 @@ import {
   resolveOrCreateGuestSession,
   updateGuestSessionName,
 } from "@/server/moments/session-service";
+import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
 
 export async function GET(req: NextRequest) {
   try {
+    const ip = getSafeClientIp(req);
+    const rl = await checkRateLimit(`moments_sess_get:${ip}`, 3000, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Lalu lintas kamera tamu sedang tinggi. Coba sebentar lagi." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const session = await resolveOrCreateGuestSession(req);
     const [quota, items, drive] = await Promise.all([
       getGuestQuota(session.sessionId),
@@ -26,7 +36,6 @@ export async function GET(req: NextRequest) {
       guestName: session.guestName,
       quota,
       driveReady: drive.connected,
-      folderUrl: drive.folderUrl,
       items,
     });
     if (session.newCookieToken) {
@@ -44,6 +53,15 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const ip = getSafeClientIp(req);
+    const rl = await checkRateLimit(`moments_sess_patch:${ip}`, 600, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Terlalu banyak permintaan pembaruan nama. Coba sebentar lagi." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const parsedBody = await parseJsonBody(req);
     if (!parsedBody.ok) {
       return NextResponse.json(

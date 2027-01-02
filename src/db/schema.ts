@@ -183,9 +183,17 @@ export const guestMediaItems = pgTable(
       table.mediaType
     ),
     index("idx_guest_media_created_at").on(table.createdAt.desc()),
-    index("idx_guest_media_drive_file_id").on(table.driveFileId),
+    uniqueIndex("idx_guest_media_unique_drive_file_id")
+      .on(table.driveFileId)
+      .where(sql`${table.driveFileId} IS NOT NULL`),
     index("idx_guest_media_uploaded_created")
       .on(table.createdAt.desc())
+      .where(sql`${table.status} = 'uploaded'`),
+    index("idx_guest_media_session_uploaded_created")
+      .on(table.sessionId, table.createdAt.desc())
+      .where(sql`${table.status} = 'uploaded'`),
+    index("idx_guest_media_uploaded_stats")
+      .on(table.mediaType, table.sessionId)
       .where(sql`${table.status} = 'uploaded'`),
     index("idx_guest_media_session_active_quota")
       .on(table.sessionId, table.mediaType, table.createdAt.desc())

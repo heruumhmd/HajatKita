@@ -113,6 +113,17 @@ export async function POST(req: NextRequest) {
           { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
         );
       }
+      const actionSlug =
+        typeof body.slug === "string" ? body.slug.trim().toLowerCase().slice(0, 100) : "";
+      if (actionSlug) {
+        const slugRl = await checkRateLimit(`public-slug-write:${actionSlug}`, 60, 60 * 1000);
+        if (!slugRl.allowed) {
+          return NextResponse.json(
+            { success: false, message: "Lalu lintas undangan sedang tinggi. Silakan coba lagi sebentar." },
+            { status: 429, headers: { "Retry-After": String(slugRl.retryAfterSeconds) } }
+          );
+        }
+      }
       if (body.action === "RSVP") {
         return await handlePublicRsvp(body);
       }

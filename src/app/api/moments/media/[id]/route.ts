@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { mediaIdParamSchema } from "@/lib/moments-constants";
 import { resolveActor } from "@/server/auth/resolve-actor";
+import { isAuthorizedMomentsHost } from "@/server/moments/host-auth";
 import { MomentsServiceError, deleteGuestMedia } from "@/server/moments/media-service";
 import { resolveExistingGuestSession } from "@/server/moments/session-service";
+import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
 
 export async function DELETE(
   req: NextRequest,
@@ -31,10 +33,23 @@ export async function DELETE(
       );
     }
 
+    const rateKey = guestSession
+      ? `moments_del_sess:${guestSession.sessionId}`
+      : `moments_del_ip:${getSafeClientIp(req)}`;
+    const rl = await checkRateLimit(rateKey, 60, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Terlalu banyak permintaan penghapusan. Coba sebentar lagi." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    const isHost = actor ? await isAuthorizedMomentsHost(actor.email) : false;
+
     const result = await deleteGuestMedia({
       mediaId: parsedId.data,
       guestSessionId: guestSession?.sessionId ?? null,
-      isHost: Boolean(actor),
+      isHost,
     });
 
     return NextResponse.json({

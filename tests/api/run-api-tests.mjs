@@ -90,6 +90,13 @@ const momentsEdgeResult = runApiSuite(
 );
 if (!momentsEdgeResult.ok) console.log(momentsEdgeResult.output);
 
+// 8. Security Audit PoC Regression Suite (IDOR, Cross-Tenant Host Authz, Drive Binding, Rate-Limit/Stream Caps)
+const secRegResult = runApiSuite(
+  "Security Audit PoC Regressions (Unpair IDOR, Moments Host Authz, Drive File Binding, Stream Cap)",
+  "npx tsx --test tests/api/security-audit-regressions.test.mjs"
+);
+if (!secRegResult.ok) console.log(secRegResult.output);
+
 console.log("\n=======================================================");
 if (failures === 0) {
   console.log("🎉 ALL API SECURITY SPECIFICATIONS PASSED!");

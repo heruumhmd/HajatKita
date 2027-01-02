@@ -168,7 +168,9 @@ export async function listGuestMedia(sessionId: string): Promise<GuestMediaItemD
   return rows.map(mapMediaRowToDto);
 }
 
-export async function getHostMomentsSummary(): Promise<HostMomentsSummaryResponse> {
+export async function getHostMomentsSummary(
+  includeItems = true
+): Promise<HostMomentsSummaryResponse> {
   const db = getSql();
   if (!db) throw new Error("DATABASE_URL is not configured");
 
@@ -182,14 +184,16 @@ export async function getHostMomentsSummary(): Promise<HostMomentsSummaryRespons
       FROM guest_media_items
       WHERE status = 'uploaded'
     `,
-    db`
-      SELECT id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
-             drive_file_id, drive_web_view_link, created_at
-      FROM guest_media_items
-      WHERE status = 'uploaded'
-      ORDER BY created_at DESC
-      LIMIT 120
-    `,
+    includeItems
+      ? db`
+          SELECT id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
+                 drive_file_id, drive_web_view_link, created_at
+          FROM guest_media_items
+          WHERE status = 'uploaded'
+          ORDER BY created_at DESC
+          LIMIT 120
+        `
+      : Promise.resolve([]),
   ]);
 
   const s = statRows[0];

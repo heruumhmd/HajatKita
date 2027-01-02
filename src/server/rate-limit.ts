@@ -2,7 +2,10 @@ import { NextRequest } from "next/server";
 import { getSql } from "@/db";
 
 const memoryBuckets = new Map<string, { count: number; resetAt: number }>();
-const DB_CLEANUP_INTERVAL_MS = 30_000;
+const DB_CLEANUP_INTERVAL_MS = 300_000;
+const MAX_MEMORY_BUCKETS = 2000;
+const MAX_BUCKET_KEY_LEN = 200;
+const SAFE_IP_REGEX = /^[0-9a-fA-F:.]{2,45}$/;
 let lastDbCleanupAt = 0;
 
 export interface RateLimitResult {
@@ -10,24 +13,39 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
+function sanitizeIp(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 45 || !SAFE_IP_REGEX.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
 /**
- * Extracts a client IP safely without blindly trusting spoofed first-hop x-forwarded-for.
+ * Extracts and validates a client IP without trusting spoofed headers or allowing key overflow.
  */
 export function getSafeClientIp(req: NextRequest): string {
-  const vercelIp = req.headers.get("x-vercel-forwarded-for");
-  if (vercelIp) {
-    const first = vercelIp.split(",")[0]?.trim();
-    if (first) return first;
+  const trustVercelHeader =
+    process.env.VERCEL === "1" || process.env.NODE_ENV !== "production";
+
+  if (trustVercelHeader) {
+    const vercelIp = req.headers.get("x-vercel-forwarded-for");
+    if (vercelIp) {
+      const first = sanitizeIp(vercelIp.split(",")[0]);
+      if (first) return first;
+    }
   }
-  const realIp = req.headers.get("x-real-ip")?.trim();
+
+  const realIp = sanitizeIp(req.headers.get("x-real-ip"));
   if (realIp) return realIp;
 
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const hops = forwarded
       .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+      .map((s) => sanitizeIp(s))
+      .filter((s): s is string => s !== null);
     if (hops.length > 0) {
       return hops[hops.length - 1];
     }
@@ -36,18 +54,18 @@ export function getSafeClientIp(req: NextRequest): string {
 }
 
 /**
- * Persistent PostgreSQL rate limiter with graceful in-memory fallback when DATABASE_URL is unset.
+ * Persistent PostgreSQL rate limiter with graceful bounded in-memory fallback when DATABASE_URL is unset.
  */
 export async function checkRateLimit(
   bucketKey: string,
   limit = 10,
   windowMs = 60 * 1000
 ): Promise<RateLimitResult> {
+  const safeKey = bucketKey.slice(0, MAX_BUCKET_KEY_LEN);
   const now = Date.now();
   const db = getSql();
 
   if (db) {
-    // Timestamp-throttled TTL cleanup of expired rate-limit rows (at most once per 30s)
     if (now - lastDbCleanupAt >= DB_CLEANUP_INTERVAL_MS) {
       lastDbCleanupAt = now;
       void db`DELETE FROM rate_limits WHERE reset_at < NOW()`.catch(() => {
@@ -58,7 +76,7 @@ export async function checkRateLimit(
     const nextResetIso = new Date(now + windowMs).toISOString();
     const rows = await db`
       INSERT INTO rate_limits (key, count, reset_at)
-      VALUES (${bucketKey}, 1, ${nextResetIso}::timestamptz)
+      VALUES (${safeKey}, 1, ${nextResetIso}::timestamptz)
       ON CONFLICT (key) DO UPDATE SET
         count = CASE
           WHEN rate_limits.reset_at <= NOW() THEN 1
@@ -78,15 +96,21 @@ export async function checkRateLimit(
     return { allowed: count <= limit, retryAfterSeconds };
   }
 
-  if (memoryBuckets.size > 1000) {
+  if (memoryBuckets.size >= MAX_MEMORY_BUCKETS) {
     for (const [k, v] of memoryBuckets.entries()) {
       if (now >= v.resetAt) memoryBuckets.delete(k);
     }
+    while (memoryBuckets.size >= MAX_MEMORY_BUCKETS) {
+      const oldestKey = memoryBuckets.keys().next().value;
+      if (!oldestKey) break;
+      memoryBuckets.delete(oldestKey);
+    }
   }
 
-  const entry = memoryBuckets.get(bucketKey);
+  const entry = memoryBuckets.get(safeKey);
   if (!entry || now >= entry.resetAt) {
-    memoryBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    memoryBuckets.delete(safeKey);
+    memoryBuckets.set(safeKey, { count: 1, resetAt: now + windowMs });
     return { allowed: true, retryAfterSeconds: Math.ceil(windowMs / 1000) };
   }
   entry.count += 1;

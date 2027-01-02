@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolvePublicOrigin } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { uploadSessionRequestSchema } from "@/lib/moments-constants";
-import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
 import { parseJsonBody } from "@/server/moments/drive-http";
 import { MomentsServiceError, createGuestUploadSession } from "@/server/moments/media-service";
 import {
@@ -9,6 +9,7 @@ import {
   resolveOrCreateGuestSession,
   updateGuestSessionName,
 } from "@/server/moments/session-service";
+import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -31,9 +32,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Generous venue-safe IP flood cap so 500+ guests on 1 ballroom Wi-Fi NAT IP never collide.
     const ip = getSafeClientIp(req);
-    const ipRate = await checkRateLimit(`moments_upload_ip:${ip}`, 3000, 60 * 1000);
+    const [ipRate, session] = await Promise.all([
+      checkRateLimit(`moments_upload_ip:${ip}`, 3000, 60 * 1000),
+      resolveOrCreateGuestSession(req),
+    ]);
     if (!ipRate.allowed) {
       return NextResponse.json(
         { success: false, message: "Lalu lintas unggahan sedang tinggi. Coba sebentar lagi." },
@@ -41,7 +44,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const session = await resolveOrCreateGuestSession(req);
     const sessionRate = await checkRateLimit(
       `moments_upload_sess:${session.sessionId}`,
       30,
@@ -56,10 +58,15 @@ export async function POST(req: NextRequest) {
 
     let activeGuestName = session.guestName;
     if (parsed.data.guestName !== undefined) {
-      activeGuestName = await updateGuestSessionName(session.sessionId, parsed.data.guestName);
+      const normalizedIncoming = parsed.data.guestName
+        ? parsed.data.guestName.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 80) || null
+        : null;
+      if (normalizedIncoming !== session.guestName) {
+        activeGuestName = await updateGuestSessionName(session.sessionId, normalizedIncoming);
+      }
     }
 
-    const origin = req.headers.get("origin") || req.nextUrl.origin;
+    const origin = resolvePublicOrigin(req);
     const result = await createGuestUploadSession({
       sessionId: session.sessionId,
       mediaType: parsed.data.mediaType,

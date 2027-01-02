@@ -1,11 +1,14 @@
 export interface MockDriveFileRecord {
   id: string;
+  mediaId?: string;
   fileName: string;
   mimeType: string;
   bytes: Buffer;
   folderId: string;
   createdAt: string;
 }
+
+const MAX_MOCK_ENTRIES = 600;
 
 const globalForMockDrive = globalThis as typeof globalThis & {
   __hajatMockDriveStore?: Map<string, MockDriveFileRecord>;
@@ -23,7 +26,14 @@ function getMockStore(): Map<string, MockDriveFileRecord> {
 }
 
 export function storeMockDriveFile(record: MockDriveFileRecord): void {
-  getMockStore().set(record.id, record);
+  const store = getMockStore();
+  if (store.has(record.id)) {
+    store.delete(record.id);
+  } else if (store.size >= MAX_MOCK_ENTRIES) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey) store.delete(oldestKey);
+  }
+  store.set(record.id, record);
 }
 
 export function getMockDriveFile(driveFileId: string): MockDriveFileRecord | undefined {
