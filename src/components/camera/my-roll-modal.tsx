@@ -84,7 +84,7 @@ export function MyRollModal({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter kategori media">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter kategori media">
           {(
             [
               { id: "all", label: `Semua (${items.length})` },
@@ -95,8 +95,7 @@ export function MyRollModal({
             <button
               key={t.id}
               type="button"
-              role="tab"
-              aria-selected={tab === t.id}
+              aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
               className={`min-h-[44px] rounded-full px-4 text-xs font-semibold tabular-nums transition-colors ${
                 tab === t.id
