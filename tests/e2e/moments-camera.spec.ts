@@ -263,4 +263,134 @@ test.describe("E2E: QR Guest Camera & Host Moments", () => {
     await rollDialog.getByRole("button", { name: /Video \(15\)/i }).click();
     await expect(rollDialog.locator('[data-roll-card="true"]')).toHaveCount(15);
   });
+
+  test("Guest /camera guards double-click upload and recovers from 503/429 responses", async ({
+    page,
+  }) => {
+    let uploadAttempts = 0;
+    await page.route("**/api/moments/upload-session", async (route) => {
+      uploadAttempts += 1;
+      if (uploadAttempts === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: false,
+            message: "Google Drive acara belum terhubung.",
+          }),
+        });
+        return;
+      }
+      if (uploadAttempts === 2) {
+        await route.fulfill({
+          status: 429,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: false,
+            message: "Terlalu banyak permintaan unggah.",
+          }),
+        });
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 150));
+      await route.continue();
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/camera");
+    await page.waitForLoadState("domcontentloaded");
+
+    const fileInput = page.locator('input[type="file"]');
+    await fileInput.setInputFiles({
+      name: "retry-moment.png",
+      mimeType: "image/png",
+      buffer: TINY_PNG_BUFFER,
+    });
+
+    const reviewDialog = page.getByRole("dialog");
+    await expect(reviewDialog).toBeVisible();
+    const saveBtn = reviewDialog.getByRole("button", { name: "Simpan ke Google Drive" });
+
+    // Attempt 1 -> 503 alert keeps modal open
+    await saveBtn.click();
+    await expect(reviewDialog.getByRole("alert")).toContainText("Google Drive acara belum terhubung");
+
+    // After an error, the button label switches to "Coba Unggah Lagi"
+    const retryBtn = reviewDialog.getByRole("button", { name: "Coba Unggah Lagi" });
+
+    // Attempt 2 -> 429 busy alert keeps modal open
+    await retryBtn.click();
+    await expect(reviewDialog.getByRole("alert")).toContainText("Server sedang sibuk");
+
+    // Attempt 3 -> rapid double-click must only fire ONE upload-session request
+    await retryBtn.dblclick();
+    await expect(reviewDialog).toBeHidden();
+    expect(uploadAttempts).toBe(3);
+  });
+
+  test("Guest /camera rejects 0-byte, unsupported files, and blocks uploads at full quota", async ({
+    page,
+  }) => {
+    let uploadCalls = 0;
+    await page.route("**/api/moments/upload-session", async (route) => {
+      uploadCalls += 1;
+      await route.continue();
+    });
+
+    await page.route("**/api/moments/session", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          sessionId: "00000000-0000-4000-8000-888888888888",
+          guestName: "Budi",
+          quota: { photosUsed: 100, photosLimit: 100, videosUsed: 15, videosLimit: 15 },
+          driveReady: true,
+          folderUrl: "https://drive.google.com/drive/folders/19gTkLralcABCUF8tazlTnr5lGi0cInE3",
+          items: [],
+        }),
+      });
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/camera");
+    await page.waitForLoadState("domcontentloaded");
+    await expect(page.getByText(/Foto 100\/100 • Video 15\/15/)).toBeVisible();
+
+    const fileInput = page.locator('input[type="file"]');
+
+    // 0-byte PNG rejected
+    await fileInput.setInputFiles({
+      name: "empty.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(0),
+    });
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // Unsupported PDF rejected
+    await fileInput.setInputFiles({
+      name: "doc.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4"),
+    });
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // Full photo & video quota blocks review modal
+    await fileInput.setInputFiles({
+      name: "over-limit.png",
+      mimeType: "image/png",
+      buffer: TINY_PNG_BUFFER,
+    });
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await fileInput.setInputFiles({
+      name: "over-limit.mp4",
+      mimeType: "video/mp4",
+      buffer: Buffer.from("fake-mp4"),
+    });
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    expect(uploadCalls).toBe(0);
+  });
 });

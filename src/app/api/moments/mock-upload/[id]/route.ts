@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMomentsDriveFolderId } from "@/lib/env";
-import { mediaIdParamSchema } from "@/lib/moments-constants";
+import { MAX_VIDEO_BYTES, mediaIdParamSchema } from "@/lib/moments-constants";
 import {
   isTestDriveModeEnabled,
   storeMockDriveFile,
@@ -21,6 +21,12 @@ export async function PUT(
   }
 
   const bytes = Buffer.from(await req.arrayBuffer());
+  if (bytes.length === 0) {
+    return NextResponse.json({ error: "Empty upload body" }, { status: 400 });
+  }
+  if (bytes.length > MAX_VIDEO_BYTES) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
   const mimeType = req.headers.get("content-type") || "application/octet-stream";
   const driveFileId = `mock_${parsed.data}`;
 

@@ -14,9 +14,11 @@ import {
   buildMediaFileName,
   formatDurationClock,
   uploadSessionRequestSchema,
+  MAX_PHOTO_BYTES,
   MAX_VIDEO_BYTES,
   MAX_VIDEO_DURATION_SECONDS,
 } from "../../src/lib/moments-constants.ts";
+import { coalesceInFlight, fetchWithRetry } from "../../src/server/moments/drive-http.ts";
 import {
   decryptSecret,
   encryptSecret,
@@ -178,4 +180,137 @@ test("uqr generates a valid QR matrix for /camera URL", () => {
   const result = encode("https://hajatkita.vercel.app/camera", { ecc: "H", border: 2 });
   assert.ok(result.data.length >= 21);
   assert.equal(result.data.length, result.data[0].length);
+});
+
+test("coalesceInFlight deduplicates 500 concurrent calls and clears on error", async () => {
+  const inflight = new Map();
+  let runs = 0;
+
+  const wave = await Promise.all(
+    Array.from({ length: 500 }, () =>
+      coalesceInFlight(inflight, "token-key", async () => {
+        runs += 1;
+        await new Promise((r) => setTimeout(r, 15));
+        return "shared-value";
+      })
+    )
+  );
+  assert.equal(runs, 1);
+  assert.equal(wave.every((v) => v === "shared-value"), true);
+  assert.equal(inflight.size, 0);
+
+  let shouldFail = true;
+  await assert.rejects(() =>
+    coalesceInFlight(inflight, "err-key", async () => {
+      if (shouldFail) throw new Error("boom");
+      return "recovered";
+    })
+  );
+  assert.equal(inflight.size, 0);
+  shouldFail = false;
+  const recovered = await coalesceInFlight(inflight, "err-key", async () => "recovered");
+  assert.equal(recovered, "recovered");
+});
+
+test("fetchWithRetry retries 429/503 transient errors and does not retry 400/403/404", async () => {
+  let transientCalls = 0;
+  const sleepCalls = [];
+  const res = await fetchWithRetry(
+    "https://example.test/upload",
+    { method: "POST" },
+    {
+      maxRetries: 2,
+      baseDelayMs: 5,
+      sleepFn: async (ms) => {
+        sleepCalls.push(ms);
+      },
+      fetchImpl: async () => {
+        transientCalls += 1;
+        if (transientCalls === 1) {
+          return new Response("rate limited", {
+            status: 429,
+            headers: { "retry-after": "0" },
+          });
+        }
+        if (transientCalls === 2) {
+          return new Response("unavailable", { status: 503 });
+        }
+        return new Response("ok", { status: 200 });
+      },
+    }
+  );
+  assert.equal(res.status, 200);
+  assert.equal(transientCalls, 3);
+  assert.equal(sleepCalls.length, 2);
+
+  for (const status of [400, 403, 404]) {
+    let calls = 0;
+    const nonRetryRes = await fetchWithRetry(
+      "https://example.test/client-error",
+      { method: "GET" },
+      {
+        maxRetries: 2,
+        sleepFn: async () => undefined,
+        fetchImpl: async () => {
+          calls += 1;
+          return new Response("err", { status });
+        },
+      }
+    );
+    assert.equal(nonRetryRes.status, status);
+    assert.equal(calls, 1);
+  }
+});
+
+test("uploadSessionRequestSchema & buildMediaFileName handle boundary and unicode edge cases", () => {
+  assert.equal(
+    uploadSessionRequestSchema.safeParse({
+      mediaType: "photo",
+      mimeType: "image/jpeg",
+      byteSize: 0,
+    }).success,
+    false
+  );
+  assert.equal(
+    uploadSessionRequestSchema.safeParse({
+      mediaType: "photo",
+      mimeType: "image/jpeg",
+      byteSize: -5,
+    }).success,
+    false
+  );
+  assert.equal(
+    uploadSessionRequestSchema.safeParse({
+      mediaType: "photo",
+      mimeType: "image/jpeg",
+      byteSize: 12.5,
+    }).success,
+    false
+  );
+  assert.equal(
+    uploadSessionRequestSchema.safeParse({
+      mediaType: "photo",
+      mimeType: "image/jpeg",
+      byteSize: MAX_PHOTO_BYTES + 1,
+    }).success,
+    false
+  );
+  assert.equal(
+    uploadSessionRequestSchema.safeParse({
+      mediaType: "video",
+      mimeType: "video/webm;codecs=vp8,opus",
+      byteSize: 4096,
+    }).success,
+    true
+  );
+
+  const emojiName = buildMediaFileName({
+    mediaType: "photo",
+    mimeType: "image/jpeg",
+    filterPreset: "asli",
+    guestName: "🎉🎉🎉",
+    shortId: "ff0011",
+    now: new Date(2026, 11, 29, 10, 0, 0),
+  });
+  assert.equal(emojiName, "20261229_100000_Tamu_asli_ff0011.jpg");
 });

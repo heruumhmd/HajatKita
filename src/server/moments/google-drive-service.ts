@@ -1,12 +1,14 @@
+import crypto from "node:crypto";
 import { getMomentsDriveFolderId } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { fetchWithRetry } from "@/server/moments/drive-http";
 import {
   deleteMockDriveFile,
   getMockDriveFile,
-  getValidDriveAccessToken,
   isTestDriveModeEnabled,
   storeMockDriveFile,
-} from "@/server/moments/google-drive-auth";
+} from "@/server/moments/drive-mock-store";
+import { getValidDriveAccessToken } from "@/server/moments/google-drive-auth";
 
 export {
   buildDriveOAuthUrl,
@@ -15,14 +17,16 @@ export {
   fetchGoogleAccountEmail,
   getDriveConnectionStatus,
   getFolderUrl,
-  getMockDriveFile,
   getValidDriveAccessToken,
-  isTestDriveModeEnabled,
   saveDriveConnection,
-  storeMockDriveFile,
   verifyDriveFolderWritable,
-  type MockDriveFileRecord,
 } from "@/server/moments/google-drive-auth";
+export {
+  getMockDriveFile,
+  isTestDriveModeEnabled,
+  storeMockDriveFile,
+  type MockDriveFileRecord,
+} from "@/server/moments/drive-mock-store";
 
 export async function initiateDriveResumableUpload(params: {
   mediaId: string;
@@ -39,7 +43,7 @@ export async function initiateDriveResumableUpload(params: {
   }
 
   const { accessToken, folderId } = await getValidDriveAccessToken();
-  const res = await fetch(
+  const res = await fetchWithRetry(
     "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true",
     {
       method: "POST",
@@ -55,7 +59,8 @@ export async function initiateDriveResumableUpload(params: {
         mimeType: params.mimeType,
         parents: [folderId],
       }),
-    }
+    },
+    { maxRetries: 2, timeoutMs: 15_000 }
   );
   const location = res.headers.get("location");
   if (!res.ok || !location) {
@@ -89,7 +94,7 @@ export async function uploadDriveMultipartDirect(params: {
   }
 
   const { accessToken, folderId } = await getValidDriveAccessToken();
-  const boundary = `hajatkita_${Date.now()}`;
+  const boundary = `hajatkita_${crypto.randomBytes(6).toString("hex")}`;
   const metadata = JSON.stringify({
     name: params.fileName,
     mimeType: params.mimeType,
@@ -103,7 +108,7 @@ export async function uploadDriveMultipartDirect(params: {
   const partFooter = Buffer.from(`\r\n--${boundary}--`, "utf8");
   const body = Buffer.concat([partHeader, params.bytes, partFooter]);
 
-  const res = await fetch(
+  const res = await fetchWithRetry(
     "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,mimeType,size,webViewLink",
     {
       method: "POST",
@@ -112,7 +117,8 @@ export async function uploadDriveMultipartDirect(params: {
         "Content-Type": `multipart/related; boundary=${boundary}`,
       },
       body,
-    }
+    },
+    { maxRetries: 1, timeoutMs: 25_000 }
   );
   const data = (await res.json()) as {
     id?: string;
@@ -147,9 +153,11 @@ export async function verifyDriveUploadedFile(
 
   const { accessToken, folderId } = await getValidDriveAccessToken();
   const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=id,name,size,parents,webViewLink,trashed&supportsAllDrives=true`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await fetchWithRetry(
+    url,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { maxRetries: 2, timeoutMs: 12_000 }
+  );
   if (!res.ok) {
     throw new Error("File tidak ditemukan di Google Drive.");
   }
@@ -185,10 +193,14 @@ export async function deleteDriveFile(driveFileId: string): Promise<void> {
 
   const { accessToken } = await getValidDriveAccessToken();
   const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?supportsAllDrives=true`;
-  const res = await fetch(url, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await fetchWithRetry(
+    url,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    { maxRetries: 2, timeoutMs: 12_000 }
+  );
   if (!res.ok && res.status !== 404) {
     logger.warn("Failed to delete Drive file", { status: res.status });
     throw new Error("Gagal menghapus file dari Google Drive.");
@@ -214,18 +226,22 @@ export async function fetchDrivePreviewBytes(
 
   const { accessToken } = await getValidDriveAccessToken();
   const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=thumbnailLink,size&supportsAllDrives=true`;
-  const metaRes = await fetch(metaUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const metaRes = await fetchWithRetry(
+    metaUrl,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { maxRetries: 1, timeoutMs: 15_000 }
+  );
   let fileSize = 0;
   if (metaRes.ok) {
     const meta = (await metaRes.json()) as { thumbnailLink?: string; size?: string };
     fileSize = Number(meta.size || 0);
     if (meta.thumbnailLink) {
       const sizedThumbUrl = meta.thumbnailLink.replace(/=s\d+$/, "=s480");
-      const thumbRes = await fetch(sizedThumbUrl, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+      const thumbRes = await fetchWithRetry(
+        sizedThumbUrl,
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+        { maxRetries: 1, timeoutMs: 15_000 }
+      );
       if (thumbRes.ok) {
         const result = {
           bytes: Buffer.from(await thumbRes.arrayBuffer()),
@@ -251,9 +267,11 @@ export async function fetchDrivePreviewBytes(
   }
 
   const mediaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?alt=media&supportsAllDrives=true`;
-  const mediaRes = await fetch(mediaUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const mediaRes = await fetchWithRetry(
+    mediaUrl,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    { maxRetries: 1, timeoutMs: 15_000 }
+  );
   if (!mediaRes.ok) return null;
   return {
     bytes: Buffer.from(await mediaRes.arrayBuffer()),

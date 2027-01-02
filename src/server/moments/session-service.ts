@@ -67,7 +67,10 @@ export async function resolveOrCreateGuestSession(
     const db = getSql();
     if (db) {
       await db`
-        UPDATE guest_camera_sessions SET last_seen_at = NOW() WHERE id = ${existing.sessionId}::uuid
+        UPDATE guest_camera_sessions
+        SET last_seen_at = NOW()
+        WHERE id = ${existing.sessionId}::uuid
+          AND last_seen_at < NOW() - INTERVAL '1 minute'
       `;
     }
     return existing;
@@ -106,7 +109,10 @@ export async function updateGuestSessionName(
 ): Promise<string | null> {
   const db = getSql();
   if (!db) throw new Error("DATABASE_URL is not configured");
-  const normalized = guestName && guestName.trim().length > 0 ? guestName.trim().slice(0, 80) : null;
+  const cleaned = guestName
+    ? guestName.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 80)
+    : "";
+  const normalized = cleaned.length > 0 ? cleaned : null;
   await db`
     UPDATE guest_camera_sessions
     SET guest_name = ${normalized}, last_seen_at = NOW()

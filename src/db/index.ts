@@ -193,23 +193,18 @@ function createDynamicExecutor(): SqlExecutor {
       const client = await getPgliteClient(connectionString);
       if (typeof queriesOrFn === "function") {
         const txnItems = queriesOrFn(createDeferredTxn());
-        await client.exec("BEGIN");
-        try {
+        return await client.transaction(async (tx) => {
           const results: DbRow[][] = [];
           for (const item of txnItems) {
             if (isPendingQuery(item)) {
-              const res = await client.query(item.text, item.values);
+              const res = await tx.query(item.text, item.values);
               results.push((res.rows || []) as DbRow[]);
             } else {
               results.push(await (item as Promise<DbRow[]>));
             }
           }
-          await client.exec("COMMIT");
           return results;
-        } catch (err) {
-          await client.exec("ROLLBACK");
-          throw err;
-        }
+        });
       }
       await client.exec("BEGIN");
       try {

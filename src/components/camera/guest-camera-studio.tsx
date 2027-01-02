@@ -22,8 +22,10 @@ import {
 import {
   MAX_GUEST_PHOTOS,
   MAX_GUEST_VIDEOS,
+  MAX_VIDEO_BYTES,
   MAX_VIDEO_DURATION_SECONDS,
   formatDurationClock,
+  isAllowedMimeForType,
   type GuestMediaItemDto,
   type GuestQuota,
   type MediaType,
@@ -174,6 +176,10 @@ export function GuestCameraStudio() {
   isRecordingRef.current = isRecording;
   const isViewfinderPausedRef = useRef(false);
   isViewfinderPausedRef.current = isRollOpen || Boolean(pendingCapture) || isNameOpen;
+  const uploadInFlightRef = useRef(false);
+  const captureInFlightRef = useRef(false);
+  const cameraRequestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
   const filterRef = useRef({ activeFilter, intensity, dateStamp, facingMode });
   filterRef.current = { activeFilter, intensity, dateStamp, facingMode };
 
@@ -221,6 +227,7 @@ export function GuestCameraStudio() {
 
   const startCamera = useCallback(
     async (facing: "environment" | "user") => {
+      const requestId = ++cameraRequestIdRef.current;
       stopCameraStream();
       setCameraState("loading");
       setCameraError(null);
@@ -241,13 +248,30 @@ export function GuestCameraStudio() {
           },
           audio: true,
         });
+        if (!isMountedRef.current || requestId !== cameraRequestIdRef.current || document.hidden) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+          videoTrack.onended = () => {
+            if (!isMountedRef.current) return;
+            setCameraState("error");
+            setCameraError(
+              "Koneksi kamera terputus. Buka kembali aplikasi atau pilih foto/video dari Galeri."
+            );
+          };
+        }
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
         }
-        setCameraState("ready");
+        if (isMountedRef.current && requestId === cameraRequestIdRef.current) {
+          setCameraState("ready");
+        }
       } catch {
+        if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) return;
         setCameraState("error");
         setCameraError(
           "Izin kamera belum aktif atau tidak tersedia. Anda tetap dapat mengunggah foto/video dari Galeri."
@@ -258,8 +282,11 @@ export function GuestCameraStudio() {
   );
 
   useEffect(() => {
+    isMountedRef.current = true;
     void startCamera(facingMode);
     return () => {
+      isMountedRef.current = false;
+      cameraRequestIdRef.current += 1;
       stopCameraStream();
     };
   }, [facingMode, startCamera, stopCameraStream]);
@@ -329,6 +356,24 @@ export function GuestCameraStudio() {
   }, []);
 
   useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (isRecordingRef.current) {
+          stopRecording();
+        }
+        cameraRequestIdRef.current += 1;
+        stopCameraStream();
+      } else {
+        void startCamera(filterRef.current.facingMode);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [startCamera, stopCameraStream, stopRecording]);
+
+  useEffect(() => {
     if (!isRecording) {
       setRecordSeconds(0);
       return;
@@ -358,6 +403,7 @@ export function GuestCameraStudio() {
   };
 
   const handleCapturePhoto = async () => {
+    if (captureInFlightRef.current) return;
     if (quota.photosUsed >= quota.photosLimit) {
       showToastError(`Kuota foto penuh (${quota.photosLimit}/${quota.photosLimit}). Hapus foto di Rol Saya.`);
       return;
@@ -368,6 +414,7 @@ export function GuestCameraStudio() {
       return;
     }
 
+    captureInFlightRef.current = true;
     setFlashActive(true);
     window.setTimeout(() => setFlashActive(false), 160);
 
@@ -395,6 +442,8 @@ export function GuestCameraStudio() {
       });
     } catch {
       showToastError("Gagal memproses foto. Coba ulangi.");
+    } finally {
+      captureInFlightRef.current = false;
     }
   };
 
@@ -470,9 +519,26 @@ export function GuestCameraStudio() {
     event.target.value = "";
     if (!file) return;
 
+    if (file.size === 0) {
+      showToastError("File kosong tidak dapat diunggah.");
+      return;
+    }
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+      showToastError("Format file tidak didukung. Pilih foto atau video.");
+      return;
+    }
+
     if (file.type.startsWith("video/")) {
       if (quota.videosUsed >= quota.videosLimit) {
         showToastError(`Kuota video penuh (${quota.videosLimit}/${quota.videosLimit}).`);
+        return;
+      }
+      if (!isAllowedMimeForType(file.type, "video")) {
+        showToastError("Format video tidak didukung.");
+        return;
+      }
+      if (file.size > MAX_VIDEO_BYTES) {
+        showToastError("Ukuran video maksimal 250 MB.");
         return;
       }
       const duration = await readVideoDurationSeconds(file);
@@ -560,6 +626,13 @@ export function GuestCameraStudio() {
   };
 
   const handleSaveCapture = async (capture: PendingCapture) => {
+    if (uploadInFlightRef.current) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setUploadError("Anda sedang offline. Periksa koneksi internet lalu coba simpan lagi.");
+      return;
+    }
+
+    uploadInFlightRef.current = true;
     setIsUploading(true);
     setUploadError(null);
     setUploadProgress(5);
@@ -585,6 +658,12 @@ export function GuestCameraStudio() {
       }>(initRes);
       if (!initRes.ok || !initData?.mediaId || !initData?.uploadUrl) {
         if (initRes.status === 503) setDriveReady(false);
+        if (initRes.status === 429) {
+          setUploadError(
+            "Server sedang sibuk menerima banyak kiriman tamu. Tunggu beberapa detik lalu klik Simpan lagi."
+          );
+          return;
+        }
         setUploadError(
           initData?.message || `Gagal menyiapkan unggahan (HTTP ${initRes.status}).`
         );
@@ -674,6 +753,7 @@ export function GuestCameraStudio() {
         "Server tidak dapat dijangkau atau koneksi internet terputus. Pastikan server berjalan lalu coba lagi."
       );
     } finally {
+      uploadInFlightRef.current = false;
       setIsUploading(false);
     }
   };
@@ -688,20 +768,20 @@ export function GuestCameraStudio() {
       showToastError("Gagal menyimpan nama tamu.");
       return;
     }
-    const data = (await res.json()) as { guestName?: string | null };
-    setGuestName(data.guestName ?? null);
-    showToastSuccess(data.guestName ? `Hai, ${data.guestName}!` : "Nama tamu dikosongkan.");
+    const data = await safeJson<{ guestName?: string | null }>(res);
+    setGuestName(data?.guestName ?? null);
+    showToastSuccess(data?.guestName ? `Hai, ${data.guestName}!` : "Nama tamu dikosongkan.");
   };
 
   const handleDeleteRollItem = async (item: GuestMediaItemDto) => {
     const res = await fetch(`/api/moments/media/${item.id}`, { method: "DELETE" });
-    const data = (await res.json()) as { message?: string; quota?: GuestQuota | null };
+    const data = await safeJson<{ message?: string; quota?: GuestQuota | null }>(res);
     if (!res.ok) {
-      showToastError(data.message || "Gagal menghapus item.");
+      showToastError(data?.message || "Gagal menghapus item.");
       return;
     }
     setItems((prev) => prev.filter((it) => it.id !== item.id));
-    if (data.quota) setQuota(data.quota);
+    if (data?.quota) setQuota(data.quota);
     showToastSuccess("Item dihapus & jatah kuota kembali.");
   };
 

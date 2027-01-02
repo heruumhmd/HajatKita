@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { updateGuestNameSchema } from "@/lib/moments-constants";
+import { parseJsonBody } from "@/server/moments/drive-http";
 import { getDriveConnectionStatus } from "@/server/moments/google-drive-service";
 import {
   attachGuestSessionCookie,
@@ -43,8 +44,14 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const body = (await req.json()) as unknown;
-    const parsed = updateGuestNameSchema.safeParse(body);
+    const parsedBody = await parseJsonBody(req);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { success: false, message: "Format permintaan JSON tidak valid." },
+        { status: 400 }
+      );
+    }
+    const parsed = updateGuestNameSchema.safeParse(parsedBody.data);
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, message: "Nama tamu tidak valid (maksimal 80 karakter)." },

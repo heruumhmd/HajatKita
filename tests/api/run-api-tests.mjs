@@ -83,6 +83,13 @@ const momentsResult = runApiSuite(
 );
 if (!momentsResult.ok) console.log(momentsResult.output);
 
+// 7. Moments High-Concurrency (550+ Guests) & Edge-Case Integration Suite
+const momentsEdgeResult = runApiSuite(
+  "Moments Edge Cases (550 Concurrent Guests, Atomic Quota, Single-Flight OAuth, TTL, Idempotency)",
+  "npx tsx --test tests/api/moments-edge-cases.test.mjs"
+);
+if (!momentsEdgeResult.ok) console.log(momentsEdgeResult.output);
+
 console.log("\n=======================================================");
 if (failures === 0) {
   console.log("🎉 ALL API SECURITY SPECIFICATIONS PASSED!");

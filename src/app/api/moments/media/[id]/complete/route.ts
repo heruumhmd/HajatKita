@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { completeUploadSchema, mediaIdParamSchema } from "@/lib/moments-constants";
+import { parseJsonBody } from "@/server/moments/drive-http";
 import { MomentsServiceError, completeGuestUpload } from "@/server/moments/media-service";
 import { resolveExistingGuestSession } from "@/server/moments/session-service";
 
@@ -26,8 +27,14 @@ export async function POST(
       );
     }
 
-    const body = (await req.json()) as unknown;
-    const parsed = completeUploadSchema.safeParse(body);
+    const parsedBody = await parseJsonBody(req);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { success: false, message: "Format permintaan JSON tidak valid." },
+        { status: 400 }
+      );
+    }
+    const parsed = completeUploadSchema.safeParse(parsedBody.data);
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, message: parsed.error.issues[0]?.message || "Data tidak valid." },

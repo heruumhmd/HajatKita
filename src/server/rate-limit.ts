@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { getSql } from "@/db";
 
 const memoryBuckets = new Map<string, { count: number; resetAt: number }>();
+const DB_CLEANUP_INTERVAL_MS = 30_000;
+let lastDbCleanupAt = 0;
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -45,8 +47,9 @@ export async function checkRateLimit(
   const db = getSql();
 
   if (db) {
-    // Probabilistic TTL cleanup of expired rate-limit rows (~5% of requests)
-    if (Math.random() < 0.05) {
+    // Timestamp-throttled TTL cleanup of expired rate-limit rows (at most once per 30s)
+    if (now - lastDbCleanupAt >= DB_CLEANUP_INTERVAL_MS) {
+      lastDbCleanupAt = now;
       void db`DELETE FROM rate_limits WHERE reset_at < NOW()`.catch(() => {
         // Non-critical housekeeping; primary rate limit check proceeds
       });

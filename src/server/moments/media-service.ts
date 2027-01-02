@@ -4,7 +4,9 @@ import {
   MAX_DIRECT_FALLBACK_BYTES,
   MAX_GUEST_PHOTOS,
   MAX_GUEST_VIDEOS,
+  PENDING_UPLOAD_TTL_MINUTES,
   buildMediaFileName,
+  isAllowedMimeForType,
   normalizeMimeType,
   type GuestMediaItemDto,
   type GuestQuota,
@@ -25,6 +27,13 @@ export class MomentsServiceError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+function isPendingExpired(createdAt: unknown): boolean {
+  if (!createdAt) return false;
+  const createdMs = new Date(String(createdAt)).getTime();
+  if (!Number.isFinite(createdMs)) return false;
+  return Date.now() - createdMs > PENDING_UPLOAD_TTL_MINUTES * 60 * 1000;
 }
 
 export async function createGuestUploadSession(params: {
@@ -51,20 +60,6 @@ export async function createGuestUploadSession(params: {
     );
   }
 
-  const quota = await getGuestQuota(params.sessionId);
-  if (params.mediaType === "photo" && quota.photosUsed >= MAX_GUEST_PHOTOS) {
-    throw new MomentsServiceError(
-      409,
-      `Kuota foto penuh (${MAX_GUEST_PHOTOS}/${MAX_GUEST_PHOTOS}). Hapus beberapa foto di Rol Saya untuk memotret lagi.`
-    );
-  }
-  if (params.mediaType === "video" && quota.videosUsed >= MAX_GUEST_VIDEOS) {
-    throw new MomentsServiceError(
-      409,
-      `Kuota video penuh (${MAX_GUEST_VIDEOS}/${MAX_GUEST_VIDEOS}). Hapus beberapa video di Rol Saya untuk merekam lagi.`
-    );
-  }
-
   const db = getSql();
   if (!db) throw new Error("DATABASE_URL is not configured");
 
@@ -78,22 +73,56 @@ export async function createGuestUploadSession(params: {
     shortId,
   });
 
-  const inserted = await db`
-    INSERT INTO guest_media_items (
-      session_id, media_type, status, file_name, mime_type, byte_size, filter_preset, guest_name
-    ) VALUES (
-      ${params.sessionId}::uuid,
-      ${params.mediaType},
-      'pending',
-      ${fileName},
-      ${cleanMime},
-      ${params.byteSize},
-      ${params.filterPreset},
-      ${params.guestName}
-    )
-    RETURNING id
-  `;
-  const mediaId = String(inserted[0].id);
+  const quotaLimit = params.mediaType === "photo" ? MAX_GUEST_PHOTOS : MAX_GUEST_VIDEOS;
+  const ttlCutoffIso = new Date(Date.now() - PENDING_UPLOAD_TTL_MINUTES * 60 * 1000).toISOString();
+
+  // Lock the guest session row and conditionally insert only when active quota < limit.
+  const [lockRows, insertedRows] = await db.transaction((txn) => [
+    txn`
+      SELECT id FROM guest_camera_sessions WHERE id = ${params.sessionId}::uuid FOR UPDATE
+    `,
+    txn`
+      INSERT INTO guest_media_items (
+        session_id, media_type, status, file_name, mime_type, byte_size, filter_preset, guest_name
+      )
+      SELECT
+        ${params.sessionId}::uuid,
+        ${params.mediaType}::varchar,
+        'pending',
+        ${fileName}::varchar,
+        ${cleanMime}::varchar,
+        ${params.byteSize}::int,
+        ${params.filterPreset}::varchar,
+        ${params.guestName}::varchar
+      WHERE EXISTS (
+        SELECT 1 FROM guest_camera_sessions WHERE id = ${params.sessionId}::uuid
+      )
+      AND (
+        SELECT COUNT(*)::int
+        FROM guest_media_items
+        WHERE session_id = ${params.sessionId}::uuid
+          AND media_type = ${params.mediaType}::varchar
+          AND (
+            status = 'uploaded'
+            OR (status = 'pending' AND created_at > ${ttlCutoffIso}::timestamptz)
+          )
+      ) < ${quotaLimit}::int
+      RETURNING id
+    `,
+  ]);
+
+  if (lockRows.length === 0) {
+    throw new MomentsServiceError(401, "Sesi kamera tamu tidak valid.");
+  }
+  if (insertedRows.length === 0) {
+    throw new MomentsServiceError(
+      409,
+      params.mediaType === "photo"
+        ? `Kuota foto penuh (${MAX_GUEST_PHOTOS}/${MAX_GUEST_PHOTOS}). Hapus beberapa foto di Rol Saya untuk memotret lagi.`
+        : `Kuota video penuh (${MAX_GUEST_VIDEOS}/${MAX_GUEST_VIDEOS}). Hapus beberapa video di Rol Saya untuk merekam lagi.`
+    );
+  }
+  const mediaId = String(insertedRows[0].id);
 
   try {
     const initiated = await initiateDriveResumableUpload({
@@ -131,16 +160,35 @@ export async function completeGuestUpload(params: {
   if (!db) throw new Error("DATABASE_URL is not configured");
 
   const rows = await db`
-    SELECT id, session_id, status FROM guest_media_items WHERE id = ${params.mediaId}::uuid LIMIT 1
+    SELECT id, session_id, media_type, status, file_name, mime_type, byte_size, filter_preset,
+           guest_name, drive_file_id, drive_web_view_link, created_at
+    FROM guest_media_items
+    WHERE id = ${params.mediaId}::uuid
+    LIMIT 1
   `;
   if (rows.length === 0) {
     throw new MomentsServiceError(404, "Data media tidak ditemukan.");
   }
-  if (String(rows[0].session_id) !== params.sessionId) {
+  const row = rows[0];
+  if (String(row.session_id) !== params.sessionId) {
     throw new MomentsServiceError(403, "Anda tidak memiliki akses ke media ini.");
   }
-  if (String(rows[0].status) === "deleted") {
+  const status = String(row.status);
+  if (status === "deleted") {
     throw new MomentsServiceError(409, "Media ini sudah dihapus.");
+  }
+  if (status === "uploaded") {
+    if (String(row.drive_file_id || "") === params.driveFileId) {
+      const quota = await getGuestQuota(params.sessionId);
+      return { item: mapMediaRowToDto(row), quota };
+    }
+    throw new MomentsServiceError(409, "Media ini sudah diselesaikan dengan file lain.");
+  }
+  if (isPendingExpired(row.created_at)) {
+    throw new MomentsServiceError(
+      410,
+      "Sesi unggah sudah kedaluwarsa. Silakan ulangi proses unggah."
+    );
   }
 
   const verified = await verifyDriveUploadedFile(params.driveFileId);
@@ -151,10 +199,31 @@ export async function completeGuestUpload(params: {
       drive_file_id = ${verified.id},
       drive_web_view_link = ${verified.webViewLink},
       byte_size = CASE WHEN ${verified.size} > 0 THEN ${verified.size} ELSE byte_size END
-    WHERE id = ${params.mediaId}::uuid AND session_id = ${params.sessionId}::uuid
+    WHERE id = ${params.mediaId}::uuid
+      AND session_id = ${params.sessionId}::uuid
+      AND status = 'pending'
     RETURNING id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
               drive_file_id, drive_web_view_link, created_at
   `;
+
+  if (updated.length === 0) {
+    const reread = await db`
+      SELECT id, status, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
+             drive_file_id, drive_web_view_link, created_at
+      FROM guest_media_items
+      WHERE id = ${params.mediaId}::uuid AND session_id = ${params.sessionId}::uuid
+      LIMIT 1
+    `;
+    if (
+      reread.length > 0 &&
+      String(reread[0].status) === "uploaded" &&
+      String(reread[0].drive_file_id || "") === params.driveFileId
+    ) {
+      const quota = await getGuestQuota(params.sessionId);
+      return { item: mapMediaRowToDto(reread[0]), quota };
+    }
+    throw new MomentsServiceError(409, "Status unggahan sudah berubah.");
+  }
 
   const quota = await getGuestQuota(params.sessionId);
   return {
@@ -169,7 +238,10 @@ export async function handleDirectSmallUpload(params: {
   bytes: Buffer;
   mimeType: string;
 }): Promise<{ item: GuestMediaItemDto; quota: GuestQuota }> {
-  if (params.bytes.length === 0 || params.bytes.length > MAX_DIRECT_FALLBACK_BYTES) {
+  if (params.bytes.length === 0) {
+    throw new MomentsServiceError(400, "File kosong tidak dapat diunggah.");
+  }
+  if (params.bytes.length > MAX_DIRECT_FALLBACK_BYTES) {
     throw new MomentsServiceError(413, "Ukuran file fallback melebihi batas 4 MB.");
   }
 
@@ -177,24 +249,38 @@ export async function handleDirectSmallUpload(params: {
   if (!db) throw new Error("DATABASE_URL is not configured");
 
   const rows = await db`
-    SELECT id, session_id, status, file_name, mime_type
+    SELECT id, session_id, media_type, status, file_name, mime_type, created_at
     FROM guest_media_items
-    WHERE id = ${params.mediaId}::uuid LIMIT 1
+    WHERE id = ${params.mediaId}::uuid
+    LIMIT 1
   `;
   if (rows.length === 0) {
     throw new MomentsServiceError(404, "Data media tidak ditemukan.");
   }
-  if (String(rows[0].session_id) !== params.sessionId) {
+  const row = rows[0];
+  if (String(row.session_id) !== params.sessionId) {
     throw new MomentsServiceError(403, "Anda tidak memiliki akses ke media ini.");
   }
-  if (String(rows[0].status) !== "pending") {
+  if (String(row.status) !== "pending") {
     throw new MomentsServiceError(409, "Sesi unggah sudah selesai atau dibatalkan.");
+  }
+  if (isPendingExpired(row.created_at)) {
+    throw new MomentsServiceError(
+      410,
+      "Sesi unggah sudah kedaluwarsa. Silakan ulangi proses unggah."
+    );
+  }
+
+  const rowMediaType: MediaType = row.media_type === "video" ? "video" : "photo";
+  const cleanMime = normalizeMimeType(params.mimeType || String(row.mime_type));
+  if (!isAllowedMimeForType(cleanMime, rowMediaType)) {
+    throw new MomentsServiceError(422, "Format file tidak didukung.");
   }
 
   const uploaded = await uploadDriveMultipartDirect({
     mediaId: params.mediaId,
-    fileName: String(rows[0].file_name),
-    mimeType: normalizeMimeType(params.mimeType || String(rows[0].mime_type)),
+    fileName: String(row.file_name),
+    mimeType: cleanMime,
     bytes: params.bytes,
   });
 
@@ -205,10 +291,15 @@ export async function handleDirectSmallUpload(params: {
       drive_file_id = ${uploaded.id},
       drive_web_view_link = ${uploaded.webViewLink},
       byte_size = ${uploaded.size}
-    WHERE id = ${params.mediaId}::uuid AND session_id = ${params.sessionId}::uuid
+    WHERE id = ${params.mediaId}::uuid
+      AND session_id = ${params.sessionId}::uuid
+      AND status = 'pending'
     RETURNING id, media_type, file_name, mime_type, byte_size, filter_preset, guest_name,
               drive_file_id, drive_web_view_link, created_at
   `;
+  if (updated.length === 0) {
+    throw new MomentsServiceError(409, "Sesi unggah sudah selesai atau dibatalkan.");
+  }
 
   const quota = await getGuestQuota(params.sessionId);
   return {
@@ -228,7 +319,8 @@ export async function deleteGuestMedia(params: {
   const rows = await db`
     SELECT id, session_id, status, drive_file_id
     FROM guest_media_items
-    WHERE id = ${params.mediaId}::uuid LIMIT 1
+    WHERE id = ${params.mediaId}::uuid
+    LIMIT 1
   `;
   if (rows.length === 0) {
     throw new MomentsServiceError(404, "Media tidak ditemukan.");
@@ -249,7 +341,7 @@ export async function deleteGuestMedia(params: {
     await db`
       UPDATE guest_media_items
       SET status = 'deleted', deleted_at = NOW()
-      WHERE id = ${params.mediaId}::uuid
+      WHERE id = ${params.mediaId}::uuid AND status != 'deleted'
     `;
   }
 

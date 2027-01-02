@@ -222,4 +222,6 @@ export async function ensureSchemaMigrations(): Promise<void> {
   await db`CREATE INDEX IF NOT EXISTS idx_guest_media_session_status_type ON guest_media_items (session_id, status, media_type);`;
   await db`CREATE INDEX IF NOT EXISTS idx_guest_media_created_at ON guest_media_items (created_at DESC);`;
   await db`CREATE INDEX IF NOT EXISTS idx_guest_media_drive_file_id ON guest_media_items (drive_file_id);`;
+  await db`CREATE INDEX IF NOT EXISTS idx_guest_media_uploaded_created ON guest_media_items (created_at DESC) WHERE status = 'uploaded';`;
+  await db`CREATE INDEX IF NOT EXISTS idx_guest_media_session_active_quota ON guest_media_items (session_id, media_type, created_at DESC) WHERE status IN ('uploaded', 'pending');`;
 }

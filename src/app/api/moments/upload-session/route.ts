@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { uploadSessionRequestSchema } from "@/lib/moments-constants";
 import { checkRateLimit, getSafeClientIp } from "@/server/rate-limit";
+import { parseJsonBody } from "@/server/moments/drive-http";
 import { MomentsServiceError, createGuestUploadSession } from "@/server/moments/media-service";
 import {
   attachGuestSessionCookie,
@@ -11,17 +12,15 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = getSafeClientIp(req);
-    const rate = await checkRateLimit(`moments_upload:${ip}`, 40, 60 * 1000);
-    if (!rate.allowed) {
+    const parsedBody = await parseJsonBody(req);
+    if (!parsedBody.ok) {
       return NextResponse.json(
-        { success: false, message: "Terlalu banyak permintaan unggah. Coba sebentar lagi." },
-        { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+        { success: false, message: "Format permintaan JSON tidak valid." },
+        { status: 400 }
       );
     }
 
-    const body = (await req.json()) as unknown;
-    const parsed = uploadSessionRequestSchema.safeParse(body);
+    const parsed = uploadSessionRequestSchema.safeParse(parsedBody.data);
     if (!parsed.success) {
       return NextResponse.json(
         {
@@ -32,7 +31,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Generous venue-safe IP flood cap so 500+ guests on 1 ballroom Wi-Fi NAT IP never collide.
+    const ip = getSafeClientIp(req);
+    const ipRate = await checkRateLimit(`moments_upload_ip:${ip}`, 3000, 60 * 1000);
+    if (!ipRate.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Lalu lintas unggahan sedang tinggi. Coba sebentar lagi." },
+        { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } }
+      );
+    }
+
     const session = await resolveOrCreateGuestSession(req);
+    const sessionRate = await checkRateLimit(
+      `moments_upload_sess:${session.sessionId}`,
+      30,
+      60 * 1000
+    );
+    if (!sessionRate.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Terlalu banyak permintaan unggah. Coba sebentar lagi." },
+        { status: 429, headers: { "Retry-After": String(sessionRate.retryAfterSeconds) } }
+      );
+    }
+
     let activeGuestName = session.guestName;
     if (parsed.data.guestName !== undefined) {
       activeGuestName = await updateGuestSessionName(session.sessionId, parsed.data.guestName);
