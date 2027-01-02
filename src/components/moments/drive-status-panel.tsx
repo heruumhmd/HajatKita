@@ -5,7 +5,7 @@ import { CheckCircle2, CloudOff, ExternalLink, HardDrive, HelpCircle, Unplug } f
 import { Modal } from "@/components/ui/modal";
 import { useWedding } from "@/context/wedding-context";
 import type { DriveConnectionStatusDto } from "@/lib/moments-constants";
-import { showConfirmDialog, showToastError, showToastSuccess } from "@/lib/swal";
+import { showConfirmDialog, showToastError, showToastInfo, showToastSuccess } from "@/lib/swal";
 
 interface DriveStatusPanelProps {
   drive: DriveConnectionStatusDto | null;
@@ -59,7 +59,7 @@ export function DriveStatusPanel({
             <HardDrive className="w-5 h-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h2 className="font-serif text-lg font-bold text-[#1C1917] leading-tight">
+            <h2 className="text-base sm:text-lg font-bold text-[#1C1917] leading-tight">
               Penyimpanan Google Drive
             </h2>
             <p className="text-xs text-[#57534E] mt-0.5">
@@ -84,7 +84,7 @@ export function DriveStatusPanel({
           Memeriksa status koneksi Google Drive...
         </div>
       ) : drive?.connected ? (
-        <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3 space-y-1.5">
+        <div className="rounded-xl bg-[#ECFDF5] px-4 py-3 space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#166534]">
             <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
@@ -101,7 +101,7 @@ export function DriveStatusPanel({
           ) : null}
         </div>
       ) : (
-        <div className="rounded-xl bg-[#FEF3C7] border border-[#FCD34D] px-4 py-3 flex items-start gap-2.5">
+        <div className="rounded-xl bg-[#FEF3C7] px-4 py-3 flex items-start gap-2.5">
           <CloudOff className="w-4 h-4 text-[#92400E] shrink-0 mt-0.5" aria-hidden="true" />
           <p className="text-xs text-[#92400E] leading-relaxed">
             {drive?.needsReconnect
@@ -144,7 +144,7 @@ export function DriveStatusPanel({
           <button
             type="button"
             onClick={() => {
-              showToastSuccess("Masuk dengan Google terlebih dahulu untuk menghubungkan Google Drive.");
+              showToastInfo("Masuk dengan Google terlebih dahulu untuk menghubungkan Google Drive.");
               setIsAuthModalOpen(true);
             }}
             className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs sm:text-sm font-semibold px-4 transition-colors"
@@ -181,7 +181,7 @@ export function DriveStatusPanel({
             </li>
             <li>
               Tambahkan URL redirect berikut ke daftar <strong className="text-[#1C1917]">Authorized redirect URIs</strong> pada kredensial OAuth:
-              <code className="block mt-1.5 rounded-lg bg-[#FAF8F5] border border-[#E6DFD3] px-3 py-2 text-[11px] font-mono text-[#1C1917] break-all">
+              <code className="block mt-1.5 rounded-lg bg-[#F3EFE8] px-3 py-2 text-xs font-mono text-[#1C1917] break-all">
                 {callbackUrl}
               </code>
             </li>

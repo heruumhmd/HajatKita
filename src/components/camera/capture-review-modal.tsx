@@ -58,9 +58,10 @@ export function CaptureReviewModal({
   return (
     <Modal
       isOpen={Boolean(capture)}
-      onClose={isUploading ? () => undefined : onDiscard}
+      onClose={onDiscard}
+      dismissible={!isUploading}
       title={capture?.mediaType === "video" ? "Pratinjau Video" : "Pratinjau Foto"}
-      description="Pastikan hasilnya sudah bagus sebelum disimpan ke Google Drive acara."
+      description="Pastikan hasilnya sudah sesuai sebelum disimpan ke Google Drive acara."
       maxWidthClass="max-w-lg"
     >
       {capture ? (
@@ -99,10 +100,10 @@ export function CaptureReviewModal({
                     type="button"
                     disabled={isUploading || isRefiltering}
                     onClick={() => void handleFilterClick(preset.id)}
-                    className={`min-h-[36px] shrink-0 rounded-full px-3 text-[11px] font-semibold border transition-colors ${
+                    className={`min-h-[44px] shrink-0 rounded-full px-3.5 text-xs font-semibold transition-colors ${
                       selectedFilter === preset.id
-                        ? "bg-[#1C1917] text-white border-[#1C1917]"
-                        : "bg-[#FAF8F5] text-[#1C1917] border-[#D5CBB8] hover:border-[#8C3B2B]"
+                        ? "bg-[#1C1917] text-white"
+                        : "bg-[#F3EFE8] text-[#1C1917] hover:bg-[#E6DFD3]"
                     }`}
                   >
                     {preset.label}
@@ -115,7 +116,7 @@ export function CaptureReviewModal({
           {uploadError ? (
             <div
               role="alert"
-              className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs text-[#991B1B]"
+              className="rounded-xl bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]"
             >
               {uploadError}
             </div>

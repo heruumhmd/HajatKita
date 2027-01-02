@@ -27,7 +27,7 @@ const MODULE_LABELS: Array<{ key: keyof PairPreviewSideSummary["breakdown"]; lab
   { key: "seserahan", label: "Seserahan" },
   { key: "rundown", label: "Rundown" },
   { key: "postWedding", label: "Kado" },
-  { key: "lifeGoals", label: "Life Goals" },
+  { key: "lifeGoals", label: "Tabungan Masa Depan" },
   { key: "alignment", label: "Pojok Bicara" },
   { key: "adminDone", label: "KUA" },
 ];
@@ -54,12 +54,12 @@ function WorkspaceSummaryCard({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
             {title}
           </p>
-          <h4 className="font-serif text-sm font-bold text-[#1C1917] truncate">
+          <h4 className="text-sm font-bold text-[#1C1917] truncate">
             {summary.ownerName}
           </h4>
         </div>
         {isRichest ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF5E8] border border-[#E8CF9A] px-2.5 py-0.5 text-[11px] font-semibold text-[#855F22] shrink-0">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#EFE2BE] px-2.5 py-0.5 text-[11px] font-semibold text-[#6B4B1B] shrink-0">
             <Sparkles className="w-3 h-3" aria-hidden="true" />
             Isi Terbanyak
           </span>
@@ -96,13 +96,13 @@ function WorkspaceSummaryCard({
           {nonZeroModules.slice(0, 6).map((m) => (
             <span
               key={m.key}
-              className="rounded-lg bg-white border border-[#E6DFD3] px-2 py-0.5 text-[11px] font-medium text-[#57534E]"
+              className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-medium text-[#57534E]"
             >
-              {m.label}: <span className="font-mono font-bold text-[#1C1917]">{summary.breakdown[m.key]}</span>
+              {m.label}: <span className="font-mono font-bold tabular-nums text-[#1C1917]">{summary.breakdown[m.key]}</span>
             </span>
           ))}
           {nonZeroModules.length > 6 ? (
-            <span className="rounded-lg bg-[#F3EFE8] border border-[#E6DFD3] px-2 py-0.5 text-[11px] font-medium text-[#57534E]">
+            <span className="rounded-lg bg-[#F3EFE8] px-2 py-0.5 text-[11px] font-medium text-[#57534E] tabular-nums">
               +{nonZeroModules.length - 6} lainnya
             </span>
           ) : null}
@@ -180,17 +180,17 @@ export function PairPreviewModal({
     >
       <div className="space-y-5">
         {preview.scenario === "RECONNECT" ? (
-          <div className="flex items-start gap-2.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-xs text-[#166534]">
+          <div className="flex items-start gap-2.5 rounded-xl bg-[#ECFDF5] p-3 text-xs text-[#166534]">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               Riwayat hubungan yang sama terdeteksi. Data bersama sebelumnya akan dipulihkan dan dapat digabung dengan progres terbaru Anda.
             </span>
           </div>
         ) : preview.scenario === "NEW_PARTNER_ISOLATED" ? (
-          <div className="flex items-start gap-2.5 rounded-xl bg-[#FBF5E8] border border-[#E8CF9A] p-3 text-xs text-[#6B4B1B]">
+          <div className="flex items-start gap-2.5 rounded-xl bg-[#FBF5E8] p-3 text-xs text-[#6B4B1B]">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Data mantan pasangan pemilik kode 100% diisolasi dan tidak akan dibawa. Hanya data solo murni Anda yang akan dipakai di ruang baru ini.
+              Riwayat ruang kerja pemilik kode sebelumnya terpisah sepenuhnya dan tidak akan dibawa. Hanya data rencana pribadi Anda yang dipakai di ruang baru ini.
             </span>
           </div>
         ) : null}
@@ -215,16 +215,19 @@ export function PairPreviewModal({
           </legend>
           {STRATEGY_OPTIONS.map((opt) => {
             const active = selectedStrategy === opt.value;
+            const inputId = `pair-strategy-${opt.value.toLowerCase()}`;
             return (
               <label
                 key={opt.value}
-                className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${
+                htmlFor={inputId}
+                className={`flex items-start gap-3 rounded-xl p-3 cursor-pointer transition-colors ${
                   active
-                    ? "bg-[#F8ECE9]/70 border-[#8C3B2B]"
-                    : "bg-white border-[#E6DFD3] hover:bg-[#FAF8F5]"
+                    ? "bg-[#F8ECE9] ring-2 ring-[#8C3B2B]"
+                    : "bg-[#FAF8F5] hover:bg-[#F3EFE8]"
                 }`}
               >
                 <input
+                  id={inputId}
                   type="radio"
                   name="pair-merge-strategy"
                   value={opt.value}

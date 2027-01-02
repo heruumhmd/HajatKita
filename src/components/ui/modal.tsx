@@ -10,6 +10,7 @@ export interface ModalProps {
   title: string;
   description?: string;
   maxWidthClass?: string;
+  dismissible?: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }
@@ -23,6 +24,7 @@ export function Modal({
   title,
   description,
   maxWidthClass = "max-w-lg",
+  dismissible = true,
   children,
   footer,
 }: ModalProps) {
@@ -32,6 +34,8 @@ export function Modal({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const dismissibleRef = useRef(dismissible);
+  dismissibleRef.current = dismissible;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -50,7 +54,9 @@ export function Modal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onCloseRef.current();
+        if (dismissibleRef.current) {
+          onCloseRef.current();
+        }
         return;
       }
 
@@ -87,7 +93,7 @@ export function Modal({
     <div
       className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#1C1917]/45 p-0 sm:p-4 backdrop-blur-sm animate-fade-in no-print"
       role="presentation"
-      onClick={onClose}
+      onClick={dismissible ? onClose : undefined}
     >
       <div
         ref={dialogRef}
@@ -106,7 +112,7 @@ export function Modal({
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="font-serif text-lg font-bold tracking-tight text-[#1C1917] break-words"
+              className="text-lg font-bold tracking-tight text-[#1C1917] break-words"
             >
               {title}
             </h2>
@@ -116,14 +122,16 @@ export function Modal({
               </p>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#57534E] transition-colors hover:bg-[#F3EFE8] hover:text-[#1C1917]"
-            aria-label="Tutup dialog"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          {dismissible ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#57534E] transition-colors hover:bg-[#F3EFE8] hover:text-[#1C1917]"
+              aria-label="Tutup dialog"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 min-h-0">{children}</div>

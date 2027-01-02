@@ -84,7 +84,7 @@ export function MyRollModal({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter kategori media">
           {(
             [
               { id: "all", label: `Semua (${items.length})` },
@@ -95,11 +95,13 @@ export function MyRollModal({
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition-colors border ${
+              className={`min-h-[44px] rounded-full px-4 text-xs font-semibold tabular-nums transition-colors ${
                 tab === t.id
-                  ? "bg-[#1C1917] text-white border-[#1C1917]"
-                  : "bg-white text-[#57534E] border-[#E6DFD3] hover:border-[#8C3B2B]"
+                  ? "bg-[#1C1917] text-white"
+                  : "bg-[#F3EFE8] text-[#57534E] hover:text-[#1C1917]"
               }`}
             >
               {t.label}
@@ -109,7 +111,7 @@ export function MyRollModal({
 
         {filtered.length === 0 ? (
           <div className="rounded-xl bg-[#FAF8F5] px-4 py-10 text-center text-xs text-[#57534E]">
-            Belum ada hasil di kategori ini. Yuk abadikan momen terbaik!
+            Belum ada foto atau video di kategori ini.
           </div>
         ) : (
           <div className="space-y-3">
@@ -123,7 +125,7 @@ export function MyRollModal({
                   <div
                     key={item.id}
                     data-roll-card="true"
-                    style={{ contentVisibility: "auto" }}
+                    style={{ contentVisibility: "auto", containIntrinsicSize: "auto 180px" }}
                     className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
                   >
                     <div className="aspect-square bg-[#E6DFD3] relative flex items-center justify-center overflow-hidden">
@@ -133,7 +135,7 @@ export function MyRollModal({
                         mediaType={item.mediaType}
                         sizes="(max-width: 640px) 50vw, 220px"
                       />
-                      <span className="absolute top-1.5 left-1.5 rounded-full bg-[#1C1917]/75 text-white text-[10px] font-medium px-2 py-0.5">
+                      <span className="absolute top-1.5 left-1.5 rounded-full bg-[#1C1917]/80 text-white text-[11px] font-medium px-2 py-0.5">
                         {filterLabel}
                       </span>
                     </div>
@@ -146,7 +148,7 @@ export function MyRollModal({
                         type="button"
                         disabled={deletingId === item.id}
                         onClick={() => void handleDelete(item)}
-                        className="min-h-[36px] inline-flex items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors disabled:opacity-50"
+                        className="min-h-[44px] inline-flex items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors disabled:opacity-50"
                         aria-label={`Hapus ${item.fileName}`}
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -166,7 +168,7 @@ export function MyRollModal({
                     getNextVisibleCount(prev, filtered.length, ROLL_BATCH_SIZE)
                   )
                 }
-                className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-xs font-semibold text-[#1C1917] transition-colors"
+                className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-xs font-semibold text-[#1C1917] tabular-nums transition-colors"
               >
                 Muat Lebih Banyak (sisa {remainingCount})
               </button>

@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getEffectivePartner } from "@/lib/partner-helper";
+import { copyTextToClipboard } from "@/lib/utils";
 import {
   User,
   Heart,
@@ -24,16 +26,21 @@ import {
 import { useWedding } from "@/context/wedding-context";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
 import { PageHeader } from "@/components/ui/page-header";
-import { PairPreviewModal } from "@/components/account/pair-preview-modal";
 import type { PairPreviewResponse } from "@/hooks/use-partner-actions";
 import type { PairMergeStrategy } from "@/lib/workspace-reconciler";
 import {
   showToastSuccess,
+  showToastError,
   showToastInfo,
   showConfirmDialog,
   showSuccessAlert,
   showErrorAlert,
 } from "@/lib/swal";
+
+const PairPreviewModal = dynamic(
+  () => import("@/components/account/pair-preview-modal").then((m) => m.PairPreviewModal),
+  { ssr: false }
+);
 
 function formatSyncTime(epochMs: number | null): string {
   if (!epochMs) return "";
@@ -84,6 +91,7 @@ function AccountPageContent() {
     type: "success" | "error";
   } | null>(null);
   const [previewData, setPreviewData] = useState<PairPreviewResponse | null>(null);
+  const [pendingPairCode, setPendingPairCode] = useState("");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [hasRemoteUpdateWhileEditing, setHasRemoteUpdateWhileEditing] = useState(false);
 
@@ -191,25 +199,29 @@ function AccountPageContent() {
     return `${getOrigin()}/account?join=${inviteCode}`;
   };
 
-  const copyCode = () => {
+  const copyCode = async () => {
     if (!hasInviteCode) return;
     void syncNow();
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(inviteCode);
+    const ok = await copyTextToClipboard(inviteCode);
+    if (ok) {
       setCopiedCode(true);
       showToastSuccess("Kode pasangan berhasil disalin.");
       window.setTimeout(() => setCopiedCode(false), 2000);
+    } else {
+      showToastError("Tidak dapat menyalin kode secara otomatis.");
     }
   };
 
-  const copyLink = () => {
+  const copyLink = async () => {
     if (!hasInviteCode) return;
     void syncNow();
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(getJoinUrl());
+    const ok = await copyTextToClipboard(getJoinUrl());
+    if (ok) {
       setCopiedLink(true);
       showToastSuccess("Tautan bergabung berhasil disalin.");
       window.setTimeout(() => setCopiedLink(false), 2000);
+    } else {
+      showToastError("Tidak dapat menyalin tautan secara otomatis.");
     }
   };
 
@@ -218,7 +230,7 @@ function AccountPageContent() {
     void syncNow();
     showToastInfo("Membuka WhatsApp untuk berbagi tautan...");
     const message = encodeURIComponent(
-      `Halo! Yuk gabung ke Wedding Workspace "Hajat Kita" untuk merencanakan pernikahan kita bersama.\n\nKlik tautan ini untuk langsung terhubung:\n${getJoinUrl()}\n\natau gunakan Kode Pasangan: *${inviteCode}* di menu Akun & Pasangan.`
+      `Halo, mari bergabung ke ruang rencana pernikahan HajatKita.\n\nKlik tautan ini untuk langsung terhubung:\n${getJoinUrl()}\n\nAtau masukkan Kode Pasangan: *${inviteCode}* di menu Akun & Pasangan.`
     );
     window.open(`https://wa.me/?text=${message}`, "_blank", "noopener,noreferrer");
   };
@@ -250,14 +262,15 @@ function AccountPageContent() {
     setPairingLoading(false);
     setIsPreviewOpen(false);
     setPreviewData(null);
+    setPendingPairCode("");
 
     if (res.success) {
       const summaryText = res.reconciliation
         ? ` (${res.reconciliation.mergedItemCount} item rencana tersinkron · prioritas: ${
             res.reconciliation.richestSide === "JOINER"
-              ? "workspace Anda"
+              ? "ruang kerja Anda"
               : res.reconciliation.richestSide === "TARGET"
-              ? "workspace pemilik kode"
+              ? "ruang kerja pemilik kode"
               : "seimbang"
           })`
         : "";
@@ -266,7 +279,7 @@ function AccountPageContent() {
       setPartnerCodeInput("");
       hasUserEditedRef.current = false;
       setHasRemoteUpdateWhileEditing(false);
-      await showSuccessAlert("Berhasil Terhubung!", fullMessage);
+      await showSuccessAlert("Berhasil Terhubung", fullMessage);
     } else {
       setFeedbackMessage({ text: res.message, type: "error" });
       await showErrorAlert("Gagal Menghubungkan", res.message);
@@ -295,6 +308,7 @@ function AccountPageContent() {
 
     if (preview.requiresChoice) {
       setPairingLoading(false);
+      setPendingPairCode(code);
       setPreviewData(preview);
       setIsPreviewOpen(true);
       return;
@@ -1018,7 +1032,7 @@ function AccountPageContent() {
                 </button>
               </div>
               <p className="text-[11px] text-[#57534E] leading-relaxed">
-                Jika kedua akun berisi data, Anda dapat membandingkan dan memilih mode penggabungan sebelum dihubungkan. Data mantan pasangan selalu terisolasi.
+                Jika kedua akun berisi data, Anda dapat membandingkan dan memilih mode penggabungan sebelum dihubungkan. Riwayat ruang kerja sebelumnya selalu terpisah dan tidak pernah tercampur.
               </p>
             </form>
           </section>
@@ -1029,7 +1043,7 @@ function AccountPageContent() {
           >
             <div className="flex items-center gap-2 pb-3 border-b border-[#E6DFD3] text-[#1C1917]">
               <Database className="w-4 h-4 text-[#855F22] shrink-0" aria-hidden="true" />
-              <h2 className="text-base font-bold font-serif">Manajemen Data</h2>
+              <h2 className="text-base font-bold">Manajemen Data</h2>
             </div>
 
             <p className="text-xs text-[#57534E] leading-relaxed">
@@ -1048,15 +1062,21 @@ function AccountPageContent() {
         </div>
       </div>
 
-      <PairPreviewModal
-        isOpen={isPreviewOpen}
-        onClose={() => setIsPreviewOpen(false)}
-        preview={previewData}
-        isSubmitting={pairingLoading}
-        onConfirm={(strategy) => {
-          void executePairWithStrategy(partnerCodeInput.trim().toUpperCase(), strategy);
-        }}
-      />
+      {isPreviewOpen ? (
+        <PairPreviewModal
+          isOpen={isPreviewOpen}
+          onClose={() => {
+            setIsPreviewOpen(false);
+            setPendingPairCode("");
+          }}
+          preview={previewData}
+          isSubmitting={pairingLoading}
+          onConfirm={(strategy) => {
+            const targetCode = (pendingPairCode || partnerCodeInput).trim().toUpperCase();
+            void executePairWithStrategy(targetCode, strategy);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

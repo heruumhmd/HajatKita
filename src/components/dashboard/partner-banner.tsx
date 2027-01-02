@@ -7,6 +7,7 @@ import { useWedding } from "@/context/wedding-context";
 import { CuteAvatarBadge } from "@/components/profile/cute-card-badge";
 import { showToastSuccess, showToastError, showToastInfo, showConfirmDialog, showSuccessAlert, showErrorAlert } from "@/lib/swal";
 import { getEffectivePartner } from "@/lib/partner-helper";
+import { copyTextToClipboard } from "@/lib/utils";
 
 export function PartnerBanner() {
   const { wedding, currentUser, unpairPartner, requireAuth, setIsAuthModalOpen } = useWedding();
@@ -26,25 +27,25 @@ export function PartnerBanner() {
   };
 
   const copyCodeToClipboard = async () => {
-    if (!hasInviteCode || typeof navigator === "undefined" || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(inviteCode);
+    if (!hasInviteCode) return;
+    const ok = await copyTextToClipboard(inviteCode);
+    if (ok) {
       setCopiedCode(true);
       showToastSuccess("Kode pasangan disalin ke clipboard.");
       window.setTimeout(() => setCopiedCode(false), 2500);
-    } catch {
+    } else {
       showToastError("Gagal menyalin kode ke clipboard.");
     }
   };
 
   const copyLinkToClipboard = async () => {
-    if (!hasInviteCode || typeof navigator === "undefined" || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(getJoinUrl());
+    if (!hasInviteCode) return;
+    const ok = await copyTextToClipboard(getJoinUrl());
+    if (ok) {
       setCopiedLink(true);
       showToastSuccess("Tautan gabung disalin ke clipboard.");
       window.setTimeout(() => setCopiedLink(false), 2500);
-    } catch {
+    } else {
       showToastError("Gagal menyalin tautan ke clipboard.");
     }
   };
@@ -53,7 +54,7 @@ export function PartnerBanner() {
     if (!hasInviteCode) return;
     showToastInfo("Membuka WhatsApp untuk berbagi tautan...");
     const message = encodeURIComponent(
-      `Halo! Yuk gabung ke ruang kerja "HajatKita" untuk merencanakan pernikahan kita bersama.\n\nKlik tautan undangan ini:\n${getJoinUrl()}\n\nAtau masukkan Kode Pasangan: *${inviteCode}* di menu Akun & Pasangan.`
+      `Halo, mari bergabung ke ruang rencana pernikahan HajatKita.\n\nKlik tautan undangan ini:\n${getJoinUrl()}\n\nAtau masukkan Kode Pasangan: *${inviteCode}* di menu Akun & Pasangan.`
     );
     window.open(`https://wa.me/?text=${message}`, "_blank", "noopener,noreferrer");
   };

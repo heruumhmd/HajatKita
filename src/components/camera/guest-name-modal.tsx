@@ -7,7 +7,7 @@ interface GuestNameModalProps {
   isOpen: boolean;
   initialName: string | null;
   onClose: () => void;
-  onSave: (name: string | null) => Promise<void>;
+  onSave: (name: string | null) => Promise<boolean>;
 }
 
 export function GuestNameModal({
@@ -27,8 +27,8 @@ export function GuestNameModal({
     e.preventDefault();
     setIsSaving(true);
     try {
-      await onSave(name.trim() || null);
-      onClose();
+      const ok = await onSave(name.trim() || null);
+      if (ok) onClose();
     } finally {
       setIsSaving(false);
     }

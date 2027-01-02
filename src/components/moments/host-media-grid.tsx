@@ -8,10 +8,11 @@ import {
   getNextVisibleCount,
   isValidCameraFilterId,
 } from "@/lib/camera-filters";
-
-const HOST_GRID_BATCH_SIZE = 18;
 import type { GuestMediaItemDto } from "@/lib/moments-constants";
 import { showConfirmDialog, showToastError, showToastSuccess } from "@/lib/swal";
+import { safeUrl } from "@/lib/utils";
+
+const HOST_GRID_BATCH_SIZE = 18;
 
 interface HostMediaGridProps {
   stats: {
@@ -108,11 +109,13 @@ export function HostMediaGrid({
 
       <div className="bg-white rounded-2xl border border-[#E6DFD3] p-5 sm:p-6 space-y-4 min-w-0">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-serif text-lg font-bold text-[#1C1917]">
+          <h2 className="text-base sm:text-lg font-bold text-[#1C1917]">
             Kiriman Terbaru Tamu
           </h2>
-          <span className="text-xs font-medium text-[#57534E]">
-            {items.length} file ditampilkan
+          <span className="text-xs font-medium text-[#57534E] tabular-nums">
+            {items.length > visibleItems.length
+              ? `Menampilkan ${visibleItems.length} dari ${items.length} file`
+              : `${items.length} file ditampilkan`}
           </span>
         </div>
 
@@ -149,7 +152,7 @@ export function HostMediaGrid({
                 return (
                   <article
                     key={item.id}
-                    style={{ contentVisibility: "auto" }}
+                    style={{ contentVisibility: "auto", containIntrinsicSize: "auto 240px" }}
                     className="rounded-xl bg-[#FAF8F5] overflow-hidden flex flex-col min-w-0"
                   >
                   <div className="aspect-[4/3] bg-[#E6DFD3] relative overflow-hidden flex items-center justify-center">
@@ -175,12 +178,12 @@ export function HostMediaGrid({
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      {item.driveWebViewLink ? (
+                      {safeUrl(item.driveWebViewLink) ? (
                         <a
-                          href={item.driveWebViewLink}
+                          href={safeUrl(item.driveWebViewLink)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[36px] inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A5F] hover:underline"
+                          className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A5F] hover:underline"
                         >
                           <span>Drive</span>
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -192,7 +195,7 @@ export function HostMediaGrid({
                       <button
                         type="button"
                         onClick={() => handleDelete(item)}
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#57534E] hover:bg-[#FEF2F2] hover:text-[#991B1B] transition-colors"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#57534E] hover:bg-[#FEF2F2] hover:text-[#991B1B] transition-colors"
                         aria-label={`Hapus ${item.fileName}`}
                         title="Hapus dari Google Drive"
                       >
@@ -212,7 +215,7 @@ export function HostMediaGrid({
                     getNextVisibleCount(prev, items.length, HOST_GRID_BATCH_SIZE)
                   )
                 }
-                className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-xs font-semibold text-[#1C1917] transition-colors"
+                className="w-full min-h-[44px] rounded-xl border border-[#D5CBB8] bg-white hover:bg-[#F3EFE8] text-xs font-semibold text-[#1C1917] tabular-nums transition-colors"
               >
                 Muat Lebih Banyak (sisa {remainingCount})
               </button>

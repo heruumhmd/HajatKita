@@ -26,6 +26,11 @@ export function MediaThumbnail({
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
+    setIsLoaded(false);
+    setHasError(false);
+  }, [src]);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     if (typeof IntersectionObserver === "undefined") {

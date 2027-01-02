@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   Camera,
@@ -33,18 +34,24 @@ import {
 } from "@/lib/moments-constants";
 import {
   CameraFilterRenderer,
+  disposeOffscreenFilterRenderer,
   drawDateStampOverlay,
   exportFilteredPhotoBlob,
 } from "@/lib/webgl-filter-renderer";
 import { showToastError, showToastSuccess } from "@/lib/swal";
-import {
-  CaptureReviewModal,
-  type PendingCapture,
-} from "@/components/camera/capture-review-modal";
+import type { PendingCapture } from "@/components/camera/capture-review-modal";
 import { FilterStrip } from "@/components/camera/filter-strip";
 import { GuestNameModal } from "@/components/camera/guest-name-modal";
 import { LiveClockBadge } from "@/components/camera/live-clock-badge";
-import { MyRollModal } from "@/components/camera/my-roll-modal";
+
+const CaptureReviewModal = dynamic(
+  () => import("@/components/camera/capture-review-modal").then((m) => m.CaptureReviewModal),
+  { ssr: false }
+);
+const MyRollModal = dynamic(
+  () => import("@/components/camera/my-roll-modal").then((m) => m.MyRollModal),
+  { ssr: false }
+);
 
 const INITIAL_QUOTA: GuestQuota = {
   photosUsed: 0,
@@ -246,7 +253,7 @@ export function GuestCameraStudio() {
             width: { ideal: profile.idealWidth },
             height: { ideal: profile.idealHeight },
           },
-          audio: true,
+          audio: false,
         });
         if (!isMountedRef.current || requestId !== cameraRequestIdRef.current || document.hidden) {
           stream.getTracks().forEach((t) => t.stop());
@@ -345,6 +352,7 @@ export function GuestCameraStudio() {
       compositeCtxRef.current = null;
       renderer.dispose();
       rendererRef.current = null;
+      disposeOffscreenFilterRenderer();
     };
   }, []);
 
@@ -389,6 +397,17 @@ export function GuestCameraStudio() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [isRecording, stopRecording]);
+
+  const pendingPreviewUrlRef = useRef<string | null>(null);
+  pendingPreviewUrlRef.current = pendingCapture?.previewUrl ?? null;
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrlRef.current) {
+        URL.revokeObjectURL(pendingPreviewUrlRef.current);
+      }
+    };
+  }, []);
 
   const setReviewWithUrl = (capture: Omit<PendingCapture, "previewUrl">) => {
     setUploadError(null);
@@ -447,21 +466,51 @@ export function GuestCameraStudio() {
     }
   };
 
-  const handleStartRecording = () => {
+  const handleStartRecording = async () => {
     if (quota.videosUsed >= quota.videosLimit) {
       showToastError(`Kuota video penuh (${quota.videosLimit}/${quota.videosLimit}). Hapus video di Rol Saya.`);
       return;
     }
-    const sourceCanvas = compositeCanvasRef.current || canvasRef.current;
+    const viewCanvas = canvasRef.current;
+    const compCanvas = compositeCanvasRef.current;
+    if (!viewCanvas || viewCanvas.width === 0 || viewCanvas.height === 0) {
+      showToastError("Kamera belum siap untuk merekam video.");
+      return;
+    }
+    const sourceCanvas = compCanvas || viewCanvas;
     if (!sourceCanvas || typeof sourceCanvas.captureStream !== "function") {
       showToastError("Browser ini tidak mendukung perekaman video berfilter. Gunakan tombol Galeri.");
       return;
     }
 
+    let micStream: MediaStream | null = null;
     try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+    } catch {
+      micStream = null;
+    }
+
+    try {
+      // Synchronously prime the composite canvas with the current frame before captureStream()
+      if (compCanvas) {
+        compCanvas.width = viewCanvas.width;
+        compCanvas.height = viewCanvas.height;
+        const compCtx = compCanvas.getContext("2d");
+        if (compCtx) {
+          compositeCtxRef.current = compCtx;
+          compCtx.drawImage(viewCanvas, 0, 0);
+          if (filterRef.current.dateStamp) {
+            drawDateStampOverlay(compCtx, compCanvas.width, compCanvas.height, formatRetroDateStamp());
+          }
+        }
+      }
+
+      isRecordingRef.current = true;
       const profile = profileRef.current;
       const canvasStream = sourceCanvas.captureStream(profile.targetFps);
-      const audioTracks = streamRef.current?.getAudioTracks() ?? [];
+      const audioTracks = micStream?.getAudioTracks() ?? [];
       const combined = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
 
       const mimeType = getSupportedVideoMimeType();
@@ -486,6 +535,9 @@ export function GuestCameraStudio() {
         if (evt.data && evt.data.size > 0) chunksRef.current.push(evt.data);
       };
       recorder.onstop = () => {
+        isRecordingRef.current = false;
+        canvasStream.getVideoTracks().forEach((t) => t.stop());
+        micStream?.getTracks().forEach((t) => t.stop());
         const finalMime = (mimeType || recorder.mimeType || "video/webm").split(";")[0];
         const blob = new Blob(chunksRef.current, { type: finalMime });
         chunksRef.current = [];
@@ -510,6 +562,8 @@ export function GuestCameraStudio() {
       recorder.start(1000);
       setIsRecording(true);
     } catch {
+      isRecordingRef.current = false;
+      micStream?.getTracks().forEach((t) => t.stop());
       showToastError("Gagal memulai perekaman video.");
     }
   };
@@ -592,27 +646,31 @@ export function GuestCameraStudio() {
 
   const handleRefilterPhoto = async (filterId: CameraFilterId) => {
     if (!rawPickedImage) return;
-    const profile = profileRef.current;
-    const blob = await exportFilteredPhotoBlob(
-      rawPickedImage,
-      {
-        filterId,
-        intensity,
-        dateStamp,
-        mirror: false,
-        timeSeconds: 0,
-      },
-      profile.jpegQuality,
-      profile.maxExportEdge
-    );
-    setActiveFilter(filterId);
-    setReviewWithUrl({
-      mediaType: "photo",
-      blob,
-      mimeType: "image/jpeg",
-      filterPreset: filterId,
-      allowRefilter: true,
-    });
+    try {
+      const profile = profileRef.current;
+      const blob = await exportFilteredPhotoBlob(
+        rawPickedImage,
+        {
+          filterId,
+          intensity,
+          dateStamp,
+          mirror: false,
+          timeSeconds: 0,
+        },
+        profile.jpegQuality,
+        profile.maxExportEdge
+      );
+      setActiveFilter(filterId);
+      setReviewWithUrl({
+        mediaType: "photo",
+        blob,
+        mimeType: "image/jpeg",
+        filterPreset: filterId,
+        allowRefilter: true,
+      });
+    } catch {
+      showToastError("Gagal menerapkan filter baru. Coba ulangi.");
+    }
   };
 
   const handleDiscardCapture = () => {
@@ -745,12 +803,12 @@ export function GuestCameraStudio() {
       handleDiscardCapture();
       showToastSuccess(
         capture.mediaType === "video"
-          ? "Video berhasil disimpan ke Google Drive!"
-          : "Foto berhasil disimpan ke Google Drive!"
+          ? "Video berhasil disimpan ke Google Drive."
+          : "Foto berhasil disimpan ke Google Drive."
       );
     } catch {
       setUploadError(
-        "Server tidak dapat dijangkau atau koneksi internet terputus. Pastikan server berjalan lalu coba lagi."
+        "Server tidak dapat dijangkau atau koneksi internet terputus. Pastikan koneksi aktif lalu coba lagi."
       );
     } finally {
       uploadInFlightRef.current = false;
@@ -758,31 +816,41 @@ export function GuestCameraStudio() {
     }
   };
 
-  const handleSaveGuestName = async (name: string | null) => {
-    const res = await fetch("/api/moments/session", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ guestName: name }),
-    });
-    if (!res.ok) {
-      showToastError("Gagal menyimpan nama tamu.");
-      return;
+  const handleSaveGuestName = async (name: string | null): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/moments/session", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ guestName: name }),
+      });
+      if (!res.ok) {
+        showToastError("Gagal menyimpan nama tamu.");
+        return false;
+      }
+      const data = await safeJson<{ guestName?: string | null }>(res);
+      setGuestName(data?.guestName ?? null);
+      showToastSuccess(data?.guestName ? `Nama tamu diatur ke ${data.guestName}.` : "Nama tamu dikosongkan.");
+      return true;
+    } catch {
+      showToastError("Koneksi terputus saat menyimpan nama tamu.");
+      return false;
     }
-    const data = await safeJson<{ guestName?: string | null }>(res);
-    setGuestName(data?.guestName ?? null);
-    showToastSuccess(data?.guestName ? `Hai, ${data.guestName}!` : "Nama tamu dikosongkan.");
   };
 
   const handleDeleteRollItem = async (item: GuestMediaItemDto) => {
-    const res = await fetch(`/api/moments/media/${item.id}`, { method: "DELETE" });
-    const data = await safeJson<{ message?: string; quota?: GuestQuota | null }>(res);
-    if (!res.ok) {
-      showToastError(data?.message || "Gagal menghapus item.");
-      return;
+    try {
+      const res = await fetch(`/api/moments/media/${item.id}`, { method: "DELETE" });
+      const data = await safeJson<{ message?: string; quota?: GuestQuota | null }>(res);
+      if (!res.ok) {
+        showToastError(data?.message || "Gagal menghapus item.");
+        return;
+      }
+      setItems((prev) => prev.filter((it) => it.id !== item.id));
+      if (data?.quota) setQuota(data.quota);
+      showToastSuccess("Item dihapus dan kuota kembali.");
+    } catch {
+      showToastError("Koneksi terputus saat menghapus item.");
     }
-    setItems((prev) => prev.filter((it) => it.id !== item.id));
-    if (data?.quota) setQuota(data.quota);
-    showToastSuccess("Item dihapus & jatah kuota kembali.");
   };
 
   const lastThumb = items.find((i) => i.mediaType === "photo");
@@ -796,7 +864,7 @@ export function GuestCameraStudio() {
     <div className="fixed inset-0 h-[100dvh] w-full overflow-hidden overscroll-none bg-[#141210] text-[#FAF8F5] flex flex-col select-none">
       <header className="px-3 sm:px-5 py-2 flex items-center justify-between gap-2 border-b border-[#2C2620] shrink-0">
         <div className="min-w-0">
-          <h1 className="font-serif text-base sm:text-lg font-bold tracking-tight text-[#FAF8F5] leading-tight truncate">
+          <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#FAF8F5] leading-tight truncate">
             Kamera Tamu
           </h1>
           <p className="text-[11px] font-mono tabular-nums text-[#E6DFD3] truncate">
@@ -811,7 +879,7 @@ export function GuestCameraStudio() {
             aria-pressed={dateStamp}
             aria-label="Toggle cap waktu"
             title="Cap Waktu (Jam)"
-            className={`h-10 w-10 sm:w-auto sm:h-11 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold border transition-colors shrink-0 ${
+            className={`h-11 w-11 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-full text-xs font-semibold border transition-colors shrink-0 ${
               dateStamp
                 ? "bg-[#8C3B2B] text-white border-[#8C3B2B]"
                 : "bg-[#221E1A] text-[#E6DFD3] border-[#3A332C] hover:border-[#C29B52]"
@@ -824,7 +892,7 @@ export function GuestCameraStudio() {
           <button
             type="button"
             onClick={() => setIsNameOpen(true)}
-            className="h-10 sm:h-11 inline-flex items-center gap-1.5 rounded-full bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] px-3 text-xs font-semibold text-[#FAF8F5] transition-colors shrink-0"
+            className="h-11 inline-flex items-center gap-1.5 rounded-full bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] px-3 text-xs font-semibold text-[#FAF8F5] transition-colors shrink-0"
             aria-label="Atur nama tamu"
           >
             <User className="w-3.5 h-3.5 text-[#C29B52] shrink-0" aria-hidden="true" />
@@ -836,8 +904,8 @@ export function GuestCameraStudio() {
       </header>
 
       {!driveReady ? (
-        <div className="bg-[#92400E] text-[#FEF3C7] text-[11px] px-3 py-1.5 text-center shrink-0 truncate">
-          Drive belum terhubung. Anda tetap bisa mencoba filter &amp; pratinjau kamera.
+        <div className="bg-[#92400E] text-[#FEF3C7] text-xs px-3 py-1.5 text-center shrink-0 leading-snug">
+          Drive belum terhubung. Anda tetap bisa mencoba filter dan pratinjau kamera.
         </div>
       ) : null}
 
@@ -891,7 +959,7 @@ export function GuestCameraStudio() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] px-4 text-xs sm:text-sm font-semibold text-white transition-colors"
+                    className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] px-4 text-xs sm:text-sm font-semibold text-white transition-colors"
                   >
                     <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Pilih dari Galeri</span>
@@ -943,7 +1011,7 @@ export function GuestCameraStudio() {
                 type="button"
                 disabled={isRecording}
                 onClick={() => setMode("photo")}
-                className={`min-h-[30px] inline-flex items-center gap-1 rounded-full px-3 text-[11px] sm:text-xs font-semibold transition-colors ${
+                className={`min-h-[38px] sm:min-h-[40px] inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
                   mode === "photo"
                     ? "bg-[#C29B52] text-[#141210]"
                     : "bg-[#221E1A] text-[#E6DFD3] hover:bg-[#312B25]"
@@ -956,7 +1024,7 @@ export function GuestCameraStudio() {
                 type="button"
                 disabled={isRecording}
                 onClick={() => setMode("video")}
-                className={`min-h-[30px] inline-flex items-center gap-1 rounded-full px-3 text-[11px] sm:text-xs font-semibold transition-colors ${
+                className={`min-h-[38px] sm:min-h-[40px] inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
                   mode === "video"
                     ? "bg-[#C29B52] text-[#141210]"
                     : "bg-[#221E1A] text-[#E6DFD3] hover:bg-[#312B25]"
@@ -974,7 +1042,7 @@ export function GuestCameraStudio() {
                 className="justify-self-start [@media(max-height:500px)_and_(orientation:landscape)]:order-2 inline-flex flex-col items-center gap-0.5 text-[#E6DFD3] hover:text-white transition-colors"
                 aria-label={`Buka Rol Saya (${items.length} file)`}
               >
-                <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center overflow-hidden relative">
+                <span className="h-11 w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center overflow-hidden relative">
                   {lastThumb && !thumbFailed ? (
                     <Image
                       src={lastThumb.previewUrl}
@@ -989,12 +1057,12 @@ export function GuestCameraStudio() {
                     <Images className="w-4 h-4 sm:w-5 sm:h-5 text-[#E6DFD3]" aria-hidden="true" />
                   )}
                   {items.length > 0 ? (
-                    <span className="absolute top-0.5 right-0.5 rounded-full bg-[#8C3B2B] text-white text-[10px] font-bold px-1.5 leading-tight">
+                    <span className="absolute top-0.5 right-0.5 rounded-full bg-[#8C3B2B] text-white text-[11px] font-bold font-mono tabular-nums px-1.5 leading-tight">
                       {items.length}
                     </span>
                   ) : null}
                 </span>
-                <span className="text-[10px] font-medium leading-none">Rol</span>
+                <span className="text-[11px] font-medium leading-none">Rol</span>
               </button>
 
               <button
@@ -1005,7 +1073,7 @@ export function GuestCameraStudio() {
                   } else if (isRecording) {
                     stopRecording();
                   } else {
-                    handleStartRecording();
+                    void handleStartRecording();
                   }
                 }}
                 aria-label={
@@ -1034,10 +1102,10 @@ export function GuestCameraStudio() {
                   aria-label="Pilih foto atau video dari galeri"
                   title="Pilih dari Galeri"
                 >
-                  <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center">
+                  <span className="h-11 w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center">
                     <ImagePlus className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                   </span>
-                  <span className="text-[10px] font-medium leading-none">Galeri</span>
+                  <span className="text-[11px] font-medium leading-none">Galeri</span>
                 </button>
                 <button
                   type="button"
@@ -1049,10 +1117,10 @@ export function GuestCameraStudio() {
                   aria-label="Ganti kamera depan atau belakang"
                   title="Balik Kamera"
                 >
-                  <span className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center">
+                  <span className="h-11 w-11 rounded-xl bg-[#221E1A] hover:bg-[#312B25] border border-[#3A332C] flex items-center justify-center">
                     <SwitchCamera className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                   </span>
-                  <span className="text-[10px] font-medium leading-none">Balik</span>
+                  <span className="text-[11px] font-medium leading-none">Balik</span>
                 </button>
               </div>
             </div>
@@ -1076,23 +1144,27 @@ export function GuestCameraStudio() {
         onSave={handleSaveGuestName}
       />
 
-      <CaptureReviewModal
-        capture={pendingCapture}
-        isUploading={isUploading}
-        uploadProgress={uploadProgress}
-        uploadError={uploadError}
-        onDiscard={handleDiscardCapture}
-        onSave={handleSaveCapture}
-        onRefilterPhoto={handleRefilterPhoto}
-      />
+      {pendingCapture ? (
+        <CaptureReviewModal
+          capture={pendingCapture}
+          isUploading={isUploading}
+          uploadProgress={uploadProgress}
+          uploadError={uploadError}
+          onDiscard={handleDiscardCapture}
+          onSave={handleSaveCapture}
+          onRefilterPhoto={handleRefilterPhoto}
+        />
+      ) : null}
 
-      <MyRollModal
-        isOpen={isRollOpen}
-        onClose={() => setIsRollOpen(false)}
-        items={items}
-        quota={quota}
-        onDeleteItem={handleDeleteRollItem}
-      />
+      {isRollOpen ? (
+        <MyRollModal
+          isOpen={isRollOpen}
+          onClose={() => setIsRollOpen(false)}
+          items={items}
+          quota={quota}
+          onDeleteItem={handleDeleteRollItem}
+        />
+      ) : null}
     </div>
   );
 }
