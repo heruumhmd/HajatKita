@@ -72,7 +72,7 @@ export default function DashboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-[#1C1917] text-sm sm:text-base font-serif">
+                <h2 className="font-bold text-[#1C1917] text-sm sm:text-base">
                   Langkah Awal Persiapan
                 </h2>
                 <span className="text-[11px] font-semibold font-mono tabular-nums text-[#855F22] bg-[#FBF5E8] px-2.5 py-0.5 rounded-full">
@@ -178,11 +178,11 @@ export default function DashboardPage() {
             </span>
           </div>
           <div>
-            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Tabungan Masa Depan</h2>
+            <h2 className="font-bold text-[#1C1917] text-sm">Tabungan Masa Depan</h2>
             <p className="text-xs text-[#57534E] mt-0.5">DP KPR, kendaraan, haji, dan anak</p>
           </div>
-          <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#166534]">
-            <span>Buka Life Goals ({lifeGoals.length})</span>
+          <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#166534] tabular-nums">
+            <span>Buka Target Masa Depan ({lifeGoals.length})</span>
             <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </div>
         </Link>
@@ -200,7 +200,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <div>
-            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Seserahan &amp; Hantaran</h2>
+            <h2 className="font-bold text-[#1C1917] text-sm">Seserahan &amp; Hantaran</h2>
             <p className="text-xs text-[#57534E] mt-0.5">Merk, estimasi harga, dan kotak</p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#8C3B2B]">
@@ -222,7 +222,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <div>
-            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Barang Pasca-Nikah</h2>
+            <h2 className="font-bold text-[#1C1917] text-sm">Barang Pasca-Nikah</h2>
             <p className="text-xs text-[#57534E] mt-0.5">Perabotan dan registry kado</p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#855F22]">
@@ -244,7 +244,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <div>
-            <h2 className="font-bold text-[#1C1917] text-sm font-serif">Tamu &amp; Buku Amplop</h2>
+            <h2 className="font-bold text-[#1C1917] text-sm">Tamu &amp; Buku Amplop</h2>
             <p className="text-xs text-[#57534E] mt-0.5">Kuota 4 pilar dan undangan WA</p>
           </div>
           <div className="mt-4 pt-3 border-t border-[#E6DFD3] flex items-center justify-between text-xs font-semibold text-[#1E3A5F]">

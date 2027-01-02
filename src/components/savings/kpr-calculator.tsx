@@ -130,7 +130,7 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
           </div>
           <div>
             <label htmlFor={incomeId} className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-              Total Gaji Berdua (Joint Income)
+              Total Pendapatan Gabungan
             </label>
             <input
               id={incomeId}
@@ -144,7 +144,7 @@ export function KprCalculator({ onSetGoal }: KprCalculatorProps) {
         </div>
       </div>
 
-      <div className="lg:col-span-6 bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl border border-[#E6DFD3] space-y-4">
+      <div className="lg:col-span-6 bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22]">
             Hasil Simulasi KPR

@@ -21,11 +21,11 @@ export default function GlobalError({
     <html lang="id">
       <body className="min-h-screen bg-[#FAF8F5] flex items-center justify-center p-4 font-sans antialiased text-[#1C1917]">
         <div className="max-w-md w-full bg-white rounded-2xl p-6 sm:p-8 border border-[#E6DFD3] shadow-editorial-md text-center">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-800">
+          <div className="w-14 h-14 mx-auto mb-4 rounded-xl bg-[#FEF3C7] flex items-center justify-center text-[#92400E]">
             <AlertTriangle className="w-7 h-7" aria-hidden="true" />
           </div>
 
-          <h1 className="font-serif text-xl font-bold text-[#1C1917] tracking-tight mb-2">
+          <h1 className="font-serif text-2xl font-bold text-[#1C1917] tracking-tight mb-2">
             Pemulihan Sistem HajatKita
           </h1>
 

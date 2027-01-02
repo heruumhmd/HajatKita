@@ -354,7 +354,7 @@ export default function BudgetPage() {
                   return (
                     <div
                       key={cat.id}
-                      className="p-4 bg-[#FAF8F5] rounded-2xl border border-[#E6DFD3] flex flex-col justify-between gap-3"
+                      className="p-4 bg-[#FAF8F5] rounded-2xl flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -392,7 +392,7 @@ export default function BudgetPage() {
                             }`}
                           >
                             {diff < 0
-                              ? `Overbudget +${formatRupiah(Math.abs(diff))}`
+                              ? `Melebihi Alokasi +${formatRupiah(Math.abs(diff))}`
                               : `Sisa ${formatRupiah(diff)}`}
                           </span>
                         </div>
@@ -436,7 +436,7 @@ export default function BudgetPage() {
                 })}
               </div>
 
-              <div className="p-4 bg-[#F3EFE8] rounded-2xl border border-[#E6DFD3] text-xs space-y-2">
+              <div className="p-4 bg-[#F3EFE8] rounded-2xl text-xs space-y-2">
                 <div className="flex justify-between gap-2 text-[#1C1917] font-semibold">
                   <span>Total Anggaran ({budgetCategories.length} Pos)</span>
                   <span className="font-mono tabular-nums">{formatRupiah(totalAllocated)}</span>
@@ -450,7 +450,7 @@ export default function BudgetPage() {
                     netRemainingBudget < 0 ? "text-[#991B1B]" : "text-[#92400E]"
                   }`}
                 >
-                  <span>{netRemainingBudget < 0 ? "Overbudget" : "Total Sisa Tagihan"}</span>
+                  <span>{netRemainingBudget < 0 ? "Melebihi Alokasi" : "Total Sisa Tagihan"}</span>
                   <span className="font-mono tabular-nums">
                     {netRemainingBudget < 0
                       ? `+${formatRupiah(Math.abs(netRemainingBudget))}`

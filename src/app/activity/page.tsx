@@ -33,7 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { useWedding, autoDetectTypeAndModule } from "@/context/wedding-context";
-import { formatExactDateTime, formatRelativeTime, parseActivityDate } from "@/lib/utils";
+import { copyTextToClipboard, formatExactDateTime, formatRelativeTime, parseActivityDate } from "@/lib/utils";
 import { buildCsvDocument } from "@/lib/csv";
 import { ActivityLog, ActivityActionType, ActivityModule } from "@/types";
 import { showToastSuccess, showToastError, showToastInfo } from "@/lib/swal";
@@ -340,15 +340,13 @@ export default function ActivityHistoryPage() {
       "id-ID",
       { timeZone: "Asia/Jakarta" }
     )} WIB\n----------------------------------------\n\n`;
-    if (navigator?.clipboard) {
-      try {
-        await navigator.clipboard.writeText(header + lines.join("\n"));
-        setCopiedAudit(true);
-        showToastSuccess("Ringkasan jejak audit berhasil disalin.");
-        window.setTimeout(() => setCopiedAudit(false), 2000);
-      } catch {
-        showToastError("Gagal menyalin ringkasan audit ke clipboard.");
-      }
+    const ok = await copyTextToClipboard(header + lines.join("\n"));
+    if (ok) {
+      setCopiedAudit(true);
+      showToastSuccess("Ringkasan jejak aktivitas berhasil disalin.");
+      window.setTimeout(() => setCopiedAudit(false), 2000);
+    } else {
+      showToastError("Gagal menyalin ringkasan aktivitas ke clipboard.");
     }
   };
 

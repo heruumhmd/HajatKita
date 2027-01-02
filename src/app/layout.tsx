@@ -26,7 +26,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Hajat Kita - Perencana Pernikahan Kolaboratif",
+  title: "HajatKita - Perencana Pernikahan Kolaboratif",
   description:
     "Platform perencana pernikahan kolaboratif Indonesia. Kelola target tabungan, anggaran, checklist KUA, seserahan, tamu, dan sinkronisasi dengan pasangan Anda.",
 };

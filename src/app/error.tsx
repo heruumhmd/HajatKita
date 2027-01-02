@@ -24,16 +24,16 @@ export default function ErrorBoundary({
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-4 bg-[#FAF8F5]">
       <div className="max-w-md w-full bg-white rounded-2xl p-6 sm:p-8 border border-[#E6DFD3] shadow-editorial-md text-center">
-        <div className="w-14 h-14 mx-auto mb-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-700">
+        <div className="w-14 h-14 mx-auto mb-4 rounded-xl bg-[#FEF2F2] flex items-center justify-center text-[#991B1B]">
           <AlertCircle className="w-7 h-7" aria-hidden="true" />
         </div>
 
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 mb-3">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#ECFDF5] text-[#166534] mb-3">
           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
           Data Anda Tetap Aman
         </span>
 
-        <h1 className="font-serif text-xl font-bold text-[#1C1917] tracking-tight mb-2">
+        <h1 className="font-serif text-2xl font-bold text-[#1C1917] tracking-tight mb-2">
           Terjadi Kendala Sementara
         </h1>
 
@@ -68,7 +68,7 @@ export default function ErrorBoundary({
             <button
               type="button"
               onClick={() => setShowDetails((prev) => !prev)}
-              className="w-full flex items-center justify-between text-xs font-medium text-[#57534E] hover:text-[#1C1917]"
+              className="w-full min-h-[44px] flex items-center justify-between text-xs font-medium text-[#57534E] hover:text-[#1C1917]"
             >
               <span>Detail Teknis</span>
               {showDetails ? (
@@ -78,7 +78,7 @@ export default function ErrorBoundary({
               )}
             </button>
             {showDetails ? (
-              <pre className="mt-2 p-3 rounded-lg bg-[#FAF8F5] border border-[#E6DFD3] text-[11px] font-mono text-[#57534E] overflow-x-auto whitespace-pre-wrap">
+              <pre className="mt-2 p-3 rounded-lg bg-[#F3EFE8] text-xs font-mono text-[#57534E] overflow-x-auto whitespace-pre-wrap">
                 {error.digest ? `Digest: ${error.digest}\n` : ""}
                 {!isProd ? error.message : "Silakan hubungi pengelola dengan kode digest di atas."}
               </pre>

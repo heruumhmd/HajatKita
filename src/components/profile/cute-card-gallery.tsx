@@ -101,7 +101,7 @@ export function CuteCardGallery({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[360px] overflow-y-auto p-1 pr-1.5 border border-[#E6DFD3] rounded-2xl bg-[#FAF8F5]">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[360px] overflow-y-auto p-2 rounded-2xl bg-[#FAF8F5]">
         {filteredCards.length === 0 ? (
           <div className="col-span-full py-8 text-center text-xs text-[#57534E]">
             Tidak ditemukan emblem dengan kata kunci &ldquo;{search}&rdquo;.

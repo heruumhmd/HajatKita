@@ -382,13 +382,15 @@ export function InvitationClient({
               </legend>
               <div className="grid grid-cols-2 gap-2.5">
                 <label
-                  className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                  htmlFor="rsvp-status-attending"
+                  className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-[#8C3B2B] focus-within:ring-offset-2 ${
                     rsvpStatus === "CONFIRMED_ATTENDING"
                       ? "border-[#8C3B2B] bg-[#F8ECE9] text-[#8C3B2B]"
                       : "border-[#D5CBB8] bg-white text-[#57534E]"
                   }`}
                 >
                   <input
+                    id="rsvp-status-attending"
                     type="radio"
                     name="rsvpStatus"
                     value="CONFIRMED_ATTENDING"
@@ -399,13 +401,15 @@ export function InvitationClient({
                   Hadir
                 </label>
                 <label
-                  className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                  htmlFor="rsvp-status-declined"
+                  className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-[#8C3B2B] focus-within:ring-offset-2 ${
                     rsvpStatus === "DECLINED"
                       ? "border-[#1C1917] bg-[#F3EFE8] text-[#1C1917]"
                       : "border-[#D5CBB8] bg-white text-[#57534E]"
                   }`}
                 >
                   <input
+                    id="rsvp-status-declined"
                     type="radio"
                     name="rsvpStatus"
                     value="DECLINED"

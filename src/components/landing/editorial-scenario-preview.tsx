@@ -8,7 +8,7 @@ const TABS = [
     id: "finance",
     label: "Tabungan & Anggaran",
     icon: Wallet,
-    title: "Setiap rupiah rencana terpantau rapi",
+    title: "Setiap pos tabungan dan anggaran terpantau jelas",
     description:
       "Catat kontribusi tabungan bersama, alokasikan pos anggaran venue hingga dokumentasi, dan lihat sisa dana secara transparan.",
     bullets: [
@@ -70,7 +70,7 @@ function ScenarioIllustration({ tabId }: { tabId: (typeof TABS)[number]["id"] })
           <div className="space-y-1">
             <div className="flex justify-between">
               <span className="font-medium text-[#1C1917]">Resepsi &amp; Vendor</span>
-              <span className="font-mono font-semibold text-[#8C3B2B]">Maks. 70%</span>
+              <span className="font-mono font-semibold tabular-nums text-[#8C3B2B]">Maks. 70%</span>
             </div>
             <div className="h-2 rounded-full bg-[#E6DFD3] overflow-hidden">
               <div className="h-full w-[70%] rounded-full bg-[#8C3B2B]" />
@@ -79,7 +79,7 @@ function ScenarioIllustration({ tabId }: { tabId: (typeof TABS)[number]["id"] })
           <div className="space-y-1">
             <div className="flex justify-between">
               <span className="font-medium text-[#1C1917]">Dana Pasca-Nikah</span>
-              <span className="font-mono font-semibold text-[#166534]">Min. 30%</span>
+              <span className="font-mono font-semibold tabular-nums text-[#166534]">Min. 30%</span>
             </div>
             <div className="h-2 rounded-full bg-[#E6DFD3] overflow-hidden">
               <div className="h-full w-[30%] rounded-full bg-[#166534]" />
@@ -88,7 +88,7 @@ function ScenarioIllustration({ tabId }: { tabId: (typeof TABS)[number]["id"] })
         </div>
         <div className="pt-2 border-t border-[#E6DFD3] flex items-center justify-between text-xs text-[#57534E]">
           <span>Simulasi KPR · Pendidikan · Haji · Darurat</span>
-          <span className="font-semibold text-[#1C1917]">4 Kalkulator</span>
+          <span className="font-semibold tabular-nums text-[#1C1917]">4 Kalkulator</span>
         </div>
       </div>
     );
@@ -203,16 +203,25 @@ export function EditorialScenarioPreview() {
         aria-label="Modul HajatKita"
         className="mt-8 flex flex-wrap gap-2 border-b border-[#E6DFD3] pb-3"
       >
-        {TABS.map((tab) => {
+        {TABS.map((tab, idx) => {
           const TabIcon = tab.icon;
           const isActive = tab.id === activeId;
           return (
             <button
               key={tab.id}
+              id={`scenario-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={isActive}
+              aria-controls="scenario-tabpanel"
               onClick={() => setActiveId(tab.id)}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                e.preventDefault();
+                const delta = e.key === "ArrowRight" ? 1 : -1;
+                const next = TABS[(idx + delta + TABS.length) % TABS.length];
+                setActiveId(next.id);
+              }}
               className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center sm:justify-start gap-2 rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
                 isActive
                   ? "bg-[#8C3B2B] text-white"
@@ -227,7 +236,9 @@ export function EditorialScenarioPreview() {
       </div>
 
       <div
+        id="scenario-tabpanel"
         role="tabpanel"
+        aria-labelledby={`scenario-tab-${active.id}`}
         className="mt-6 rounded-2xl border border-[#E6DFD3] bg-white p-5 sm:p-8 shadow-editorial-sm"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
@@ -236,7 +247,7 @@ export function EditorialScenarioPreview() {
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F8ECE9] text-[#8C3B2B]">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </div>
-              <h3 className="font-serif text-lg sm:text-xl font-bold text-[#1C1917]">{active.title}</h3>
+              <h3 className="text-lg sm:text-xl font-bold text-[#1C1917]">{active.title}</h3>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-[#57534E]">
               {active.description}

@@ -63,7 +63,7 @@ export function FullLandingPage() {
               </p>
 
               <h1 className="mt-5 font-serif text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.15] tracking-tight text-[#1C1917] min-w-0 break-words">
-                Biar rencana menikah lebih terarah, tenang, dan selaras berdua.
+                Rencanakan pernikahan lebih terarah dan selaras berdua.
               </h1>
 
               <p className="mt-5 max-w-2xl text-sm sm:text-base leading-relaxed text-[#57534E]">

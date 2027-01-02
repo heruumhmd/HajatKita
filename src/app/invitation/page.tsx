@@ -18,8 +18,8 @@ export default function InvitationIndexPage() {
   }, [isInitialized, wedding.slug, router]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm text-center text-xs text-slate-600">
+    <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center p-4">
+      <div className="p-6 bg-white rounded-2xl border border-[#E6DFD3] shadow-editorial-sm text-center text-xs text-[#57534E]">
         Membuka undangan digital pernikahan...
       </div>
     </div>

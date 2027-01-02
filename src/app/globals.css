@@ -28,7 +28,6 @@
     overflow-x: clip;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -110,6 +109,8 @@
   nav,
   footer,
   [data-nav-chrome],
+  [role="dialog"],
+  [role="alertdialog"],
   .no-print,
   button {
     display: none !important;

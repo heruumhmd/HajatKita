@@ -12,7 +12,7 @@ const CATEGORY_LABELS: Record<AlignmentTopic["category"], string> = {
   FINANCIAL: "Finansial",
   LIVING: "Tempat Tinggal",
   PARENTS: "Orang Tua & Mertua",
-  CAREER: "Karir & Peran",
+  CAREER: "Karier & Peran",
 };
 
 export default function AlignmentPage() {

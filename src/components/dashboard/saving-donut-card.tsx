@@ -291,18 +291,18 @@ export function SavingDonutCard() {
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(item.id || idx)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-white hover:text-[#1C1917]"
+                        className="flex h-11 w-11 items-center justify-center rounded-xl text-[#57534E] transition-colors hover:bg-white hover:text-[#1C1917]"
                         aria-label={`Ubah setoran ${item.label}`}
                       >
-                        <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Edit2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteDeposit(item.id || idx)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-red-50 hover:text-red-700"
+                        className="flex h-11 w-11 items-center justify-center rounded-xl text-[#57534E] transition-colors hover:bg-[#FEF2F2] hover:text-[#991B1B]"
                         aria-label={`Hapus setoran ${item.label}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </li>

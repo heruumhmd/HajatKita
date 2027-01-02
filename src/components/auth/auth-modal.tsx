@@ -19,7 +19,7 @@ export function AuthModal() {
     <Modal
       isOpen={isAuthModalOpen}
       onClose={() => setIsAuthModalOpen(false)}
-      title="Masuk ke Hajat Kita"
+      title="Masuk ke HajatKita"
       description="Simpan rencana pernikahan Anda secara aman dan sinkron di setiap perangkat."
       maxWidthClass="max-w-md"
     >

@@ -74,7 +74,7 @@ export function HajjCalculator({ onSetGoal }: HajjCalculatorProps) {
         </div>
       </div>
 
-      <div className="lg:col-span-6 bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl border border-[#E6DFD3] space-y-4">
+      <div className="lg:col-span-6 bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl space-y-4">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22] block">
           Target Tabungan Porsi Haji / Umroh
         </span>

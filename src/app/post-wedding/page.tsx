@@ -4,7 +4,7 @@ import React, { useId, useState } from "react";
 import { Home, Plus, ExternalLink, Gift, Check, Trash2, Copy, Edit2 } from "lucide-react";
 import { useWedding } from "@/context/wedding-context";
 import { PostWeddingItem, ItemPriority } from "@/types";
-import { formatRupiah, safeUrl } from "@/lib/utils";
+import { formatRupiah, safeUrl, copyTextToClipboard } from "@/lib/utils";
 import { showToastSuccess, showToastWarning, showToastInfo, showConfirmDialog, showPromptDialog } from "@/lib/swal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Modal } from "@/components/ui/modal";
@@ -171,23 +171,20 @@ export default function PostWeddingPage() {
     .reduce((acc, curr) => acc + curr.price, 0);
   const acquiredCount = postWedding.filter((i) => i.isAcquired).length;
 
-  const copyShareLink = () => {
+  const copyShareLink = async () => {
     if (!wedding.slug) {
       showToastWarning("Atur slug tautan publik di menu Akun & Pasangan terlebih dahulu.");
       return;
     }
-    if (typeof window !== "undefined" && navigator.clipboard) {
-      const url = `${window.location.origin}/registry/${wedding.slug}`;
-      void navigator.clipboard
-        .writeText(url)
-        .then(() => {
-          setCopiedLink(true);
-          showToastSuccess("Tautan wishlist kado berhasil disalin.");
-          window.setTimeout(() => setCopiedLink(false), 2500);
-        })
-        .catch(() => {
-          showToastWarning("Gagal menyalin tautan ke clipboard.");
-        });
+    if (typeof window === "undefined") return;
+    const url = `${window.location.origin}/registry/${wedding.slug}`;
+    const ok = await copyTextToClipboard(url);
+    if (ok) {
+      setCopiedLink(true);
+      showToastSuccess("Tautan wishlist kado berhasil disalin.");
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } else {
+      showToastWarning("Gagal menyalin tautan ke clipboard.");
     }
   };
 
@@ -338,18 +335,39 @@ export default function PostWeddingPage() {
       {filteredItems.length === 0 ? (
         <div className="bg-white rounded-2xl p-10 text-center border border-dashed border-[#D5CBB8] space-y-3">
           <Home className="w-9 h-9 text-[#78716C] mx-auto" aria-hidden="true" />
-          <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Barang Pasca-Nikah</h2>
-          <p className="text-xs text-[#57534E] max-w-sm mx-auto">
-            Tambahkan kebutuhan awal rumah seperti kasur, kulkas, mesin cuci, atau alat masak.
-          </p>
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Tambah Kebutuhan Pertama</span>
-          </button>
+          {postWedding.length > 0 && (selectedRoom !== "ALL" || selectedPriority !== "ALL") ? (
+            <>
+              <h2 className="font-bold text-[#1C1917] text-sm">Tidak Ada Barang Sesuai Filter</h2>
+              <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+                Coba ubah kategori ruangan atau skala prioritas untuk melihat daftar kebutuhan lainnya.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRoom("ALL");
+                  setSelectedPriority("ALL");
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] hover:bg-[#F3EFE8] text-[#1C1917] font-semibold text-xs transition-colors"
+              >
+                <span>Reset Filter</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 className="font-bold text-[#1C1917] text-sm">Belum Ada Barang Pasca-Nikah</h2>
+              <p className="text-xs text-[#57534E] max-w-sm mx-auto">
+                Tambahkan kebutuhan awal rumah seperti kasur, kulkas, mesin cuci, atau alat masak.
+              </p>
+              <button
+                type="button"
+                onClick={handleOpenAdd}
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8C3B2B] hover:bg-[#732F22] text-white font-semibold text-xs transition-colors"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Tambah Kebutuhan Pertama</span>
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -544,6 +562,7 @@ export default function PostWeddingPage() {
               <input
                 id={priceId}
                 type="number"
+                min="0"
                 required
                 placeholder="3500000"
                 value={price}

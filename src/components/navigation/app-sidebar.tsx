@@ -114,6 +114,10 @@ export function AppSidebar({
 
   useEffect(() => {
     if (!isMobileOpen) return;
+    const prevFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -121,7 +125,11 @@ export function AppSidebar({
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      prevFocus?.focus();
+    };
   }, [isMobileOpen, onClose]);
 
   const handleLogout = async () => {
@@ -378,6 +386,8 @@ export function AppSidebar({
       {/* Mobile & Tablet Slide-Over Grouped Drawer (< lg) */}
       <aside
         data-nav-chrome="mobile-drawer"
+        role={isMobileOpen ? "dialog" : undefined}
+        aria-modal={isMobileOpen ? true : undefined}
         aria-label="Menu navigasi lengkap"
         aria-hidden={!isMobileOpen}
         className={`fixed inset-y-0 left-0 z-[60] w-72 max-w-[86vw] bg-white border-r border-[#E6DFD3] flex flex-col transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden ${
@@ -544,7 +554,7 @@ export function AppSidebar({
               key={tab.href}
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex flex-col items-center justify-center min-h-[52px] min-w-0 flex-1 py-1 px-0.5 rounded-xl text-[10px] xs:text-[11px] leading-tight transition-colors ${
+              className={`flex flex-col items-center justify-center min-h-[52px] min-w-0 flex-1 py-1 px-0.5 rounded-xl text-[11px] leading-tight transition-colors ${
                 isActive
                   ? "text-[#8C3B2B] font-bold"
                   : "text-[#57534E] hover:text-[#1C1917] font-medium"

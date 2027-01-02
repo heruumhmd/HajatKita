@@ -146,7 +146,7 @@ export function ProfileModal() {
             role="tab"
             aria-selected={activeTab === "BIODATA"}
             onClick={() => setActiveTab("BIODATA")}
-            className={`flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
+            className={`flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === "BIODATA"
                 ? "bg-white text-[#1C1917] shadow-editorial-sm"
                 : "text-[#57534E] hover:text-[#1C1917]"
@@ -161,7 +161,7 @@ export function ProfileModal() {
             role="tab"
             aria-selected={activeTab === "AVATAR"}
             onClick={() => setActiveTab("AVATAR")}
-            className={`flex-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
+            className={`flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === "AVATAR"
                 ? "bg-white text-[#1C1917] shadow-editorial-sm"
                 : "text-[#57534E] hover:text-[#1C1917]"
@@ -176,9 +176,9 @@ export function ProfileModal() {
           {savedSuccess ? (
             <div
               role="status"
-              className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2"
+              className="p-3 bg-[#ECFDF5] text-[#166534] rounded-xl text-xs font-semibold flex items-center gap-2"
             >
-              <Check className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+              <Check className="w-4 h-4 text-[#166534] shrink-0" aria-hidden="true" />
               <span>Profil dan emblem berhasil diperbarui.</span>
             </div>
           ) : null}
@@ -188,7 +188,7 @@ export function ProfileModal() {
               <button
                 type="button"
                 onClick={() => setActiveTab("AVATAR")}
-                className={`w-full text-left p-3.5 rounded-2xl border ${currentCard.theme.border} ${currentCard.theme.bgClass} flex items-center justify-between gap-3 transition-colors hover:border-[#8C3B2B]`}
+                className={`w-full text-left p-3.5 rounded-2xl ${currentCard.theme.bgClass} flex items-center justify-between gap-3 transition-colors hover:bg-[#F3EFE8]`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <CuteAvatarBadge cardId={avatarCardId} name={name} size="md" />

@@ -95,6 +95,24 @@ test("Static Suite: Tailwind Production CSS Integrity", async (t) => {
       if (/bg-gradient-to-/.test(content)) gradients.push(`savings/${entry}`);
     }
 
+    const modalDir = path.resolve(process.cwd(), "src/components/modal");
+    for (const entry of fs.readdirSync(modalDir)) {
+      if (!entry.endsWith(".tsx")) continue;
+      const content = fs.readFileSync(path.join(modalDir, entry), "utf8");
+      if (/bg-gradient-to-/.test(content)) gradients.push(`modal/${entry}`);
+      if (/\b(?:bg|text|border)-slate-\d{2,3}\b/.test(content)) {
+        gradients.push(`modal/${entry} (off-palette slate)`);
+      }
+    }
+
+    for (const idxRoute of ["invitation", "registry"]) {
+      const idxPath = path.resolve(process.cwd(), "src/app", idxRoute, "page.tsx");
+      const content = fs.readFileSync(idxPath, "utf8");
+      if (/\b(?:bg|text|border)-slate-\d{2,3}\b/.test(content)) {
+        gradients.push(`${idxRoute}/page.tsx (off-palette slate)`);
+      }
+    }
+
     assert.deepEqual(missingPageHeader, [], `Pages missing <PageHeader>: ${missingPageHeader.join(", ")}`);
     assert.deepEqual(rawModals, [], `Pages/components with raw fixed inset-0 modal: ${rawModals.join(", ")}`);
     assert.deepEqual(gradients, [], `Workspace pages with legacy bg-gradient-to-*: ${gradients.join(", ")}`);

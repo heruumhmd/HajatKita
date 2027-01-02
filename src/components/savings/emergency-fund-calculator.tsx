@@ -56,15 +56,15 @@ export function EmergencyFundCalculator({ onSetGoal }: EmergencyFundCalculatorPr
             onChange={(e) => setEmgMultiplier(e.target.value)}
             className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D5CBB8] bg-[#FAF8F5] text-base sm:text-sm font-medium text-[#1C1917] focus:border-[#8C3B2B] focus:outline-none"
           >
-            <option value="3">3 Bulan (Pasangan baru, belum punya anak, 2 income)</option>
+            <option value="3">3 Bulan (Pasangan baru, belum punya anak, 2 penghasilan)</option>
             <option value="6">6 Bulan (Standar ideal pasangan berkeluarga)</option>
-            <option value="9">9 Bulan (1 anak, income tunggal)</option>
-            <option value="12">12 Bulan (Pekerja lepas / freelancer / wirausaha)</option>
+            <option value="9">9 Bulan (1 anak, penghasilan tunggal)</option>
+            <option value="12">12 Bulan (Pekerja lepas atau wirausaha)</option>
           </select>
         </div>
       </div>
 
-      <div className="lg:col-span-6 bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl border border-[#E6DFD3] space-y-4">
+      <div className="lg:col-span-6 bg-[#FAF8F5] p-5 sm:p-6 rounded-2xl space-y-4">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-[#855F22] block">
           Target Dana Darurat Ideal
         </span>

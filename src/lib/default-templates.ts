@@ -132,7 +132,7 @@ export const defaultAlignmentTopics: AlignmentTopic[] = [
   {
     id: "top-5",
     category: "CAREER",
-    question: "Bagaimana pembagian peran domestik dan kelanjutan karir bersama?",
+    question: "Bagaimana pembagian peran domestik dan kelanjutan karier bersama?",
     groomAnswer: "",
     brideAnswer: "",
     isAgreed: false,
@@ -156,6 +156,13 @@ export function autoDetectTypeAndModule(action: string): {
   } else if (lower.startsWith("menghapus") || lower.includes("dihapus")) {
     actionType = "DELETE";
   } else if (
+    lower.includes("bayar") ||
+    lower.includes("termin") ||
+    lower.includes("amplop") ||
+    lower.includes("setoran")
+  ) {
+    actionType = "PAYMENT";
+  } else if (
     lower.includes("selesai") ||
     lower.includes("menandai") ||
     lower.includes("sepakat") ||
@@ -164,13 +171,6 @@ export function autoDetectTypeAndModule(action: string): {
     lower.includes("terpenuhi")
   ) {
     actionType = "STATUS";
-  } else if (
-    lower.includes("bayar") ||
-    lower.includes("termin") ||
-    lower.includes("amplop") ||
-    lower.includes("setoran")
-  ) {
-    actionType = "PAYMENT";
   } else if (lower.includes("klaim") || lower.includes("mengklaim")) {
     actionType = "CLAIM";
   } else if (lower.includes("mengosongkan") || lower.includes("mereset")) {
